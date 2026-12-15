@@ -1,0 +1,54 @@
+{
+  "id": "lc39b",
+  "name": "KSC LC-39B, FL (NASA SLS pad; Starship use hypothetical)",
+  "size_px": 2017,
+  "elev_min_m": -0.914,
+  "elev_max_m": 15.812,
+  "mapped_range_m": [
+    -0.914,
+    15.812
+  ],
+  "ref_elev_m": 3.017,
+  "nodata_filled_fraction": 0.0,
+  "ue_import": {
+    "scale_x_cm": 100.0,
+    "scale_y_cm": 100.0,
+    "scale_z_percent": 3.26693,
+    "location_z_cm": 443.18,
+    "footprint_m": 2016.0
+  },
+  "crs": "EPSG:32617",
+  "bbox_utm": [
+    536054.51,
+    3165736.19,
+    538071.51,
+    3167753.19
+  ],
+  "pixel_m": 1.0,
+  "ref": {
+    "lat": 28.62722,
+    "lon": -80.62083,
+    "note": "LC-39B pad coordinates, Wikipedia infobox: https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B"
+  },
+  "ref_pixel": [
+    1008,
+    1008
+  ],
+  "sources": {
+    "elevation": {
+      "name": "USGS 3D Elevation Program (3DEP) Bare Earth DEM, dynamic ImageServer (best available: 1 m lidar where flown, else 1/3 arc-second)",
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+      "license": "Public domain (US Government work). USGS asks for credit.",
+      "credit": "U.S. Geological Survey, 3D Elevation Program",
+      "commercial_ok": true
+    },
+    "imagery": {
+      "name": "USGS The National Map NAIP Plus orthoimagery (NAIP + high-resolution orthoimagery)",
+      "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer",
+      "license": "Public domain (US Government; NAIP is USDA FSA imagery). Check HRO tiles in the service metadata.",
+      "credit": "USGS The National Map; USDA Farm Service Agency NAIP",
+      "commercial_ok": true
+    }
+  },
+  "generated": "2026-12-15T12:45:48-0800"
+}

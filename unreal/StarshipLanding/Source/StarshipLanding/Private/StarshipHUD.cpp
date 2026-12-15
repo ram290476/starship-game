@@ -1,0 +1,139 @@
+#include "StarshipHUD.h"
+#include "SiteData.h"
+#include "StarshipGameMode.h"
+#include "StarshipPawn.h"
+#include "StarshipPlayerController.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+
+namespace StarshipHUDPrivate
+{
+	const FLinearColor Accent(0.35f, 0.75f, 1.f);
+	const FLinearColor Warn(1.f, 0.7f, 0.2f);
+	const FLinearColor Bad(1.f, 0.35f, 0.3f);
+	const FLinearColor Good(0.4f, 1.f, 0.5f);
+	constexpr float LineH = 22.f;
+}
+
+void AStarshipHUD::Line(const FString& Text, float X, float& Y, const FLinearColor& Color, float Scale)
+{
+	DrawText(Text, Color, X, Y, GEngine ? GEngine->GetMediumFont() : nullptr, Scale);
+	Y += StarshipHUDPrivate::LineH * Scale;
+}
+
+void AStarshipHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	const AStarshipPlayerController* PC = Cast<AStarshipPlayerController>(PlayerOwner);
+	const AStarshipGameMode* Mode = GetWorld()->GetAuthGameMode<AStarshipGameMode>();
+	if (PC && PC->bShowCredits) { DrawCredits(); return; }
+	if (!Mode || Mode->IsMenu()) { DrawMenu(); return; }
+	DrawFlight();
+}
+
+void AStarshipHUD::DrawMenu()
+{
+	using namespace StarshipHUDPrivate;
+	const AStarshipPlayerController* PC = Cast<AStarshipPlayerController>(PlayerOwner);
+	if (!PC) { return; }
+	const FSiteDatabase& Db = FSiteDatabase::Get();
+	const FFlightSelection& Sel = PC->MenuSelection;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), 40.f, 40.f, 900.f, 520.f);
+	float Y = 60.f;
+	const float X = 70.f;
+	Line(TEXT("STARSHIP LANDING - scenario setup"), X, Y, Accent, 1.4f);
+	Y += 10.f;
+	const FSiteInfo* Site = Db.FindSite(Sel.SiteId);
+	const FPadInfo* Pad = Site ? Site->Pads.FindByPredicate([&Sel](const FPadInfo& P) { return P.Id == Sel.PadId; }) : nullptr;
+	const FDestinationInfo* Dest = Db.FindDestination(Sel.Body);
+	const bool bEarth = Sel.Body == TEXT("earth");
+	auto Row = [&](EMenuRow R, const FString& Label, const FString& Value, bool bActive) {
+		const bool bSel = PC->MenuRow == R;
+		Line(FString::Printf(TEXT("%s %-12s  < %s >"), bSel ? TEXT(">") : TEXT(" "), *Label, *Value), X, Y,
+			!bActive ? FLinearColor(0.5f, 0.5f, 0.5f) : (bSel ? Accent : FLinearColor::White));
+	};
+	Row(EMenuRow::Vehicle, TEXT("Vehicle"), Sel.Vehicle == TEXT("ship") ? TEXT("Starship (ship, Block 3)") : TEXT("Super Heavy (booster, Block 3)"), true);
+	Row(EMenuRow::Destination, TEXT("Destination"), Dest ? Dest->Name : Sel.Body, true);
+	FString SiteLabel = Site ? Site->Name : TEXT("?");
+	if (Site && Site->bFictional) { SiteLabel += TEXT("  [FICTIONAL]"); }
+	if (Site && Site->bHypothetical) { SiteLabel += TEXT("  [HYPOTHETICAL]"); }
+	Row(EMenuRow::Site, TEXT("Launch site"), SiteLabel, bEarth);
+	FString PadLabel = Pad ? Pad->Name : TEXT("-");
+	if (Pad && Pad->bHasTower) { PadLabel += Pad->bShipCatch ? TEXT("  (tower: catches booster and ship)") : TEXT("  (tower: catches booster)"); }
+	else if (Pad) { PadLabel += TEXT("  (no tower: pad landing)"); }
+	Row(EMenuRow::Pad, TEXT("Pad"), PadLabel, bEarth);
+	Row(EMenuRow::Fly, TEXT(""), TEXT("FLY  (Enter)"), true);
+	Y += 10.f;
+	if (bEarth && Pad) { Line(TEXT("Status: ") + Pad->Status, X, Y, FLinearColor(0.8f, 0.8f, 0.8f), 0.85f); }
+	if (bEarth && Site && (Site->bFictional || Site->bHypothetical)) { Line(Site->Note.Left(150), X, Y, Warn, 0.85f); }
+	if (!bEarth && Dest) { Line(Dest->Note.Left(150), X, Y, FLinearColor(0.8f, 0.8f, 0.8f), 0.85f); }
+	Y += 10.f;
+	Line(TEXT("Up/Down choose a row, Left/Right change it, Enter flies, Tab shows credits."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
+	Line(TEXT("In flight: Space autopilot on/off, W/S throttle, arrows pitch/yaw, Q/E roll, Z/X engines, C camera, R restart, M menu."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
+}
+
+void AStarshipHUD::DrawCredits()
+{
+	using namespace StarshipHUDPrivate;
+	const AStarshipPlayerController* PC = Cast<AStarshipPlayerController>(PlayerOwner);
+	const TArray<FCreditLine>& Credits = FSiteDatabase::Get().Credits;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), 30.f, 30.f, Canvas->ClipX - 60.f, Canvas->ClipY - 60.f);
+	float Y = 45.f;
+	const float X = 50.f;
+	Line(TEXT("CREDITS AND LICENCES  (Tab closes, Up/Down scroll)"), X, Y, Accent, 1.2f);
+	Line(TEXT("[NC] = non-commercial licence: do not monetise any video that shows this item."), X, Y, Warn, 0.85f);
+	const int32 First = PC ? FMath::Clamp(PC->CreditScroll, 0, FMath::Max(0, Credits.Num() - 1)) : 0;
+	for (int32 I = First; I < Credits.Num() && Y < Canvas->ClipY - 60.f; ++I)
+	{
+		const FCreditLine& C = Credits[I];
+		Line(FString::Printf(TEXT("%s%s"), C.bNonCommercial ? TEXT("[NC] ") : TEXT(""), *C.Title.Left(110)), X, Y, C.bNonCommercial ? Warn : FLinearColor::White, 0.8f);
+		Line(FString::Printf(TEXT("      %s | %s | %s"), *C.Credit.Left(60), *C.License.Left(50), *C.Url.Left(90)), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.7f);
+	}
+}
+
+void AStarshipHUD::DrawFlight()
+{
+	using namespace StarshipHUDPrivate;
+	const AStarshipGameMode* Mode = GetWorld()->GetAuthGameMode<AStarshipGameMode>();
+	const AStarshipPawn* Vessel = PlayerOwner ? Cast<AStarshipPawn>(PlayerOwner->GetPawn()) : nullptr;
+	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;
+	if (!Mode || !Session) { return; }
+
+	float Y = 20.f;
+	const float X = 24.f;
+	Line(Mode->GetScenarioLabel(), X, Y, Accent, 1.1f);
+	const FString Disclaimer = Mode->GetDisclaimer();
+	if (!Disclaimer.IsEmpty()) { Line(Disclaimer.Left(160), X, Y, Warn, 0.85f); }
+
+	const FlightCore::FScenario& Sc = Session->GetScenario();
+	const FlightCore::FState& St = Session->GetState();
+	const FlightCore::FKinematics K = FlightCore::ComputeKinematics(St, Sc.Vehicle.Height);
+	const FlightCore::FStepInfo& Step = Session->GetLastStep();
+	const double HSpeed = FMath::Sqrt(K.BaseVel.X * K.BaseVel.X + K.BaseVel.Z * K.BaseVel.Z);
+	const double Dx = K.Base.X - Sc.TargetX, Dz = K.Base.Z - Sc.TargetZ;
+	Y += 6.f;
+	Line(FString::Printf(TEXT("ALT %8.1f m   (target base %.1f m)"), K.Base.Y, Sc.TargetBaseAlt), X, Y);
+	Line(FString::Printf(TEXT("V/S %8.1f m/s   H/S %6.1f m/s"), K.BaseVel.Y, HSpeed), X, Y);
+	Line(FString::Printf(TEXT("TILT %6.1f deg   TO PAD %7.1f m"), FlightCore::Deg(K.TiltRad), FMath::Sqrt(Dx * Dx + Dz * Dz)), X, Y);
+	Line(FString::Printf(TEXT("PROP %7.1f t   ENG %d   THR %3.0f%%"), St.Propellant / 1000.0, Step.Engines, Step.Throttle * 100.0), X, Y);
+	Line(FString::Printf(TEXT("MODE %s   PHASE %s   T+%.1f s"), Vessel->IsAutopilot() ? TEXT("AUTOPILOT") : TEXT("MANUAL"), UTF8_TO_TCHAR(Session->GetPhase().c_str()), Session->GetTime()), X, Y,
+		Vessel->IsAutopilot() ? Accent : Warn);
+	if (!Vessel->IsAutopilot())
+	{
+		Line(FString::Printf(TEXT("manual: throttle %3.0f%%  engines %d"), Vessel->GetCommandedThrottle() * 100.0, Vessel->GetCommandedEngines()), X, Y, Warn, 0.85f);
+	}
+
+	const FlightCore::EOutcome Outcome = Session->GetOutcome();
+	if (Outcome != FlightCore::EOutcome::Flying)
+	{
+		const FlightCore::FLandingScore& Score = Session->GetScore();
+		float RY = Canvas->ClipY * 0.35f;
+		const float RX = Canvas->ClipX * 0.5f - 260.f;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), RX - 20.f, RY - 10.f, 560.f, 60.f + 22.f * static_cast<float>(Score.Reasons.size() + 2));
+		Line(FString::Printf(TEXT("%s  -  %s  -  score %d / 1000"), UTF8_TO_TCHAR(FlightCore::OutcomeName(Outcome)), Score.bSuccess ? TEXT("SUCCESS") : TEXT("FAILED"), Score.Score),
+			RX, RY, Score.bSuccess ? Good : Bad, 1.3f);
+		for (const std::string& R : Score.Reasons) { Line(FString(UTF8_TO_TCHAR(R.c_str())), RX, RY, FLinearColor::White, 0.9f); }
+		Line(TEXT("R restart   M menu   C camera"), RX, RY, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
+	}
+}

@@ -1,0 +1,548 @@
+// FlightCore implementation. See FlightCore.h. No Unreal headers on purpose.
+#include "FlightCore/FlightCore.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace FlightCore
+{
+	static double Tf(double TonnesForce) { return TonnesForce * 1000.0 * G0; }
+
+	// ---------------------------------------------------------------- Bodies
+	// Mean surface gravity, NASA planetary fact sheets:
+	//   Earth 9.820  https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html
+	//   Moon  1.62   https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html
+	//   Mars  3.73   https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html
+	// Earth: surface density 1.217 kg/m^3, scale height 8.5 km (Earth fact sheet).
+	// Mars: surface density ~0.016 kg/m^3, scale height 11.0 km (Mars fact sheet).
+	// Moon: collisionless exosphere, no drag at landing speeds.
+	// Flat ground and constant g over the descent: game assumption.
+	static const FBodyConstants GBodies[3] = {
+		{ EBody::Earth, "Earth", 9.82, 1.217, 8500.0, true },
+		{ EBody::Moon, "Moon", 1.62, 0.0, 1.0, false },
+		{ EBody::Mars, "Mars", 3.73, 0.016, 11000.0, true },
+	};
+
+	// --------------------------------------------------------------- Engines
+	// Raptor 3: 250 tf sea level, 275 tf vacuum. https://en.wikipedia.org/wiki/SpaceX_Raptor
+	// Isp 330 s sea level / 350 s vacuum (Block 3 Super Heavy). https://en.wikipedia.org/wiki/SpaceX_Super_Heavy
+	// (The Starship infobox lists 327 s at sea level; no Raptor 3-specific Isp is published.)
+	static const FEngineConstants GRaptorSL = { "Raptor 3", Tf(250.0), Tf(275.0), 330.0, 350.0 };
+	// Raptor Vacuum Isp 380 s: https://en.wikipedia.org/wiki/SpaceX_Starship
+	// game assumption: RVac thrust (no RVac-specific figure in the grounding pack; SpaceX's ship total of
+	// 1,614 tf over 6 engines is ~269 tf each, https://www.spacex.com/vehicles/starship/). SL thrust unused.
+	static const FEngineConstants GRaptorVac = { "Raptor Vacuum", Tf(200.0), Tf(275.0), 330.0, 380.0 };
+
+	// -------------------------------------------------------------- Vehicles
+	// Block 3 dimensions, propellant and engine counts: https://www.spacex.com/vehicles/starship/
+	//   Ship 52 m x 9 m, 1,600 t propellant, 6 Raptors (3 sea-level + 3 vacuum).
+	//   Booster 72 m x 9 m, 3,650 t propellant, 33 Raptors, 13 maneuverable center engines.
+	// Dry masses are game assumptions: no official Block 3 figures exist.
+	//   Ship 100 t: Musk 2021 "roughly 100 t" (early ship), https://en.wikipedia.org/wiki/SpaceX_Starship
+	//   Booster 275 t: Wikipedia infobox, listed under Block 2, https://en.wikipedia.org/wiki/SpaceX_Super_Heavy
+	// Min throttle 40%, gimbal 15 deg (gimbal range per Wikipedia), RCS torque, Cd: game assumptions.
+	static const FVehicleConstants GVehicles[2] = {
+		{ EVehicle::Ship, "Starship", 52.0, 9.0, 100000.0, 1600000.0, 6, 3, GRaptorSL, 0.4, 15.0 * Pi / 180.0, 22000000.0, 0.5, 1.28 },
+		{ EVehicle::Booster, "Super Heavy", 72.0, 9.0, 275000.0, 3650000.0, 33, 13, GRaptorSL, 0.4, 15.0 * Pi / 180.0, 45000000.0, 0.5, 1.15 },
+	};
+
+	const FBodyConstants& GetBody(EBody Body) { return GBodies[static_cast<int>(Body)]; }
+	const FVehicleConstants& GetVehicle(EVehicle Vehicle) { return GVehicles[static_cast<int>(Vehicle)]; }
+	const FEngineConstants& RaptorSeaLevel() { return GRaptorSL; }
+	const FEngineConstants& RaptorVacuum() { return GRaptorVac; }
+
+	// game assumption: SpaceX publishes no catch or landing tolerances (grounding/GROUNDING.md section 3c).
+	FLandingTolerances PadTolerances() { return { 2.5, 2.0, 5.0, 15.0, 0.0, 1.5 }; }
+	FLandingTolerances CatchTolerances() { return { 1.2, 1.0, 3.0, 5.0, 0.0, 3.5 }; }
+
+	double CatchBaseAltitude(const FVehicleConstants& V) { return ChopstickAltitudeM - (V.Height - PinBelowNoseM); }
+
+	// ------------------------------------------------------------------ Math
+	double Clamp(double V, double Lo, double Hi) { return std::max(Lo, std::min(Hi, V)); }
+	FVec3 Add(const FVec3& A, const FVec3& B) { return { A.X + B.X, A.Y + B.Y, A.Z + B.Z }; }
+	FVec3 Sub(const FVec3& A, const FVec3& B) { return { A.X - B.X, A.Y - B.Y, A.Z - B.Z }; }
+	FVec3 Scale(const FVec3& A, double S) { return { A.X * S, A.Y * S, A.Z * S }; }
+	double Dot(const FVec3& A, const FVec3& B) { return A.X * B.X + A.Y * B.Y + A.Z * B.Z; }
+	FVec3 Cross(const FVec3& A, const FVec3& B) { return { A.Y * B.Z - A.Z * B.Y, A.Z * B.X - A.X * B.Z, A.X * B.Y - A.Y * B.X }; }
+	double Length(const FVec3& A) { return std::sqrt(A.X * A.X + A.Y * A.Y + A.Z * A.Z); }
+	FVec3 Normalize(const FVec3& A)
+	{
+		const double L = Length(A);
+		if (L < 1e-12) { return { 0, 1, 0 }; }
+		return Scale(A, 1.0 / L);
+	}
+	FQuat4 MulQuat(const FQuat4& A, const FQuat4& B)
+	{
+		return {
+			A.W * B.W - A.X * B.X - A.Y * B.Y - A.Z * B.Z,
+			A.W * B.X + A.X * B.W + A.Y * B.Z - A.Z * B.Y,
+			A.W * B.Y - A.X * B.Z + A.Y * B.W + A.Z * B.X,
+			A.W * B.Z + A.X * B.Y - A.Y * B.X + A.Z * B.W };
+	}
+	FQuat4 NormalizeQuat(const FQuat4& Q)
+	{
+		const double L = std::sqrt(Q.W * Q.W + Q.X * Q.X + Q.Y * Q.Y + Q.Z * Q.Z);
+		if (L < 1e-12) { return { 1, 0, 0, 0 }; }
+		return { Q.W / L, Q.X / L, Q.Y / L, Q.Z / L };
+	}
+	FQuat4 QuatAxisAngle(const FVec3& Axis, double Angle)
+	{
+		const FVec3 N = Normalize(Axis);
+		const double S = std::sin(Angle * 0.5);
+		return { std::cos(Angle * 0.5), N.X * S, N.Y * S, N.Z * S };
+	}
+	FVec3 RotateVec(const FQuat4& Q, const FVec3& V)
+	{
+		const double Tx = 2 * (Q.Y * V.Z - Q.Z * V.Y);
+		const double Ty = 2 * (Q.Z * V.X - Q.X * V.Z);
+		const double Tz = 2 * (Q.X * V.Y - Q.Y * V.X);
+		return { V.X + Q.W * Tx + (Q.Y * Tz - Q.Z * Ty), V.Y + Q.W * Ty + (Q.Z * Tx - Q.X * Tz), V.Z + Q.W * Tz + (Q.X * Ty - Q.Y * Tx) };
+	}
+	FVec3 InverseRotateVec(const FQuat4& Q, const FVec3& V) { return RotateVec({ Q.W, -Q.X, -Q.Y, -Q.Z }, V); }
+	FQuat4 IntegrateQuat(const FQuat4& Q, const FVec3& W, double Dt)
+	{
+		const double Mag = Length(W);
+		const double Angle = Mag * Dt;
+		FQuat4 Dq;
+		if (Angle < 1e-8) { Dq = { 1, W.X * Dt * 0.5, W.Y * Dt * 0.5, W.Z * Dt * 0.5 }; }
+		else
+		{
+			const double S = std::sin(Angle * 0.5) / Mag;
+			Dq = { std::cos(Angle * 0.5), W.X * S, W.Y * S, W.Z * S };
+		}
+		return NormalizeQuat(MulQuat(Q, Dq));
+	}
+
+	// ----------------------------------------------------- Kinematics, aero
+	FKinematics ComputeKinematics(const FState& S, double Length)
+	{
+		FKinematics K;
+		K.Nose = RotateVec(S.Q, { 0, 1, 0 });
+		const double Half = Length / 2;
+		const FVec3 OmegaW = RotateVec(S.Q, S.W);
+		const FVec3 R = Scale(K.Nose, -Half);
+		const FVec3 Spin = Cross(OmegaW, R);
+		K.Base = Add(S.P, R);
+		K.BaseVel = Add(S.V, Spin);
+		K.TiltRad = std::acos(Clamp(K.Nose.Y, -1, 1));
+		return K;
+	}
+
+	double AtmosphericDensity(const FBodyConstants& Body, double AltitudeM)
+	{
+		if (!Body.bAtmosphere || Body.Rho0 <= 0 || Body.ScaleHeight <= 0) { return 0; }
+		return Body.Rho0 * std::exp(-std::max(0.0, AltitudeM) / Body.ScaleHeight);
+	}
+
+	// Quadratic drag; area and Cd blend axial/broadside by angle of attack. No aero moment (flaps not modelled).
+	FVec3 AerodynamicDrag(const FBodyConstants& Body, double Altitude, const FVec3& Velocity, const FVec3& Nose, const FVehicleConstants& V)
+	{
+		const double Speed = Length(Velocity);
+		if (Speed < 1e-6) { return {}; }
+		const double Rho = AtmosphericDensity(Body, Altitude);
+		if (Rho <= 0) { return {}; }
+		const FVec3 VHat = Scale(Velocity, 1.0 / Speed);
+		const double CosA = Clamp(Dot(Nose, VHat), -1, 1);
+		const double Axial = std::fabs(CosA);
+		const double Broad = std::sqrt(std::max(0.0, 1 - CosA * CosA));
+		const double R = V.Diameter / 2;
+		const double Area = Pi * R * R * Axial + V.Diameter * V.Height * Broad;
+		const double Cd = V.CdAxial * Axial + V.CdBroadside * Broad;
+		return Scale(VHat, -0.5 * Cd * Rho * Area * Speed * Speed);
+	}
+
+	double MassFlowRate(double ThrustN, double IspS)
+	{
+		if (ThrustN <= 0 || IspS <= 0) { return 0; }
+		return ThrustN / (IspS * G0);
+	}
+
+	// game assumption: thrust and Isp blend linearly in density between the published SL and vacuum endpoints.
+	void EnginePerformance(const FEngineConstants& E, const FBodyConstants& Body, double AltitudeM, double& OutThrust, double& OutIsp)
+	{
+		const double Rho = AtmosphericDensity(Body, AltitudeM);
+		const double VacFrac = (Body.bAtmosphere && Body.Rho0 > 0) ? Clamp(1 - Rho / Body.Rho0, 0, 1) : 1.0;
+		OutThrust = E.ThrustSL + (E.ThrustVac - E.ThrustSL) * VacFrac;
+		OutIsp = E.IspSL + (E.IspVac - E.IspSL) * VacFrac;
+	}
+
+	FVec3 ThrustBodyDirection(double GimbalX, double GimbalZ)
+	{
+		const double Cx = std::cos(GimbalX), Sx = std::sin(GimbalX), Cz = std::cos(GimbalZ), Sz = std::sin(GimbalZ);
+		return { -Cx * Sz, Cx * Cz, Sx };
+	}
+
+	FVec3 GimbalMoment(double Height, double Thrust, double GimbalX, double GimbalZ)
+	{
+		return Cross({ 0, -Height / 2, 0 }, Scale(ThrustBodyDirection(GimbalX, GimbalZ), Thrust));
+	}
+
+	// game assumption: uniform-cylinder inertia.
+	double PitchInertia(const FVehicleConstants& V, double Mass)
+	{
+		const double R = V.Diameter / 2;
+		return Mass * (R * R / 4 + V.Height * V.Height / 12);
+	}
+	double RollInertia(const FVehicleConstants& V, double Mass)
+	{
+		const double R = V.Diameter / 2;
+		return Mass * (R * R / 2);
+	}
+
+	// ------------------------------------------------------------ Integrator
+	FState StepVehicle(const FState& S, const FControl& C, const FBodyConstants& Body, const FVehicleConstants& V, double Dt, FStepInfo* OutInfo)
+	{
+		const double Mass = V.DryMass + std::max(0.0, S.Propellant);
+		const FVec3 Nose = RotateVec(S.Q, { 0, 1, 0 });
+		const double Altitude = S.P.Y;
+
+		double PerfThrust = 0, PerfIsp = 0;
+		EnginePerformance(V.Engine, Body, std::max(0.0, Altitude), PerfThrust, PerfIsp);
+		int Engines = std::max(0, std::min(V.MaxLandingEngines, C.Engines));
+		double Throttle = Clamp(C.Throttle, 0, 1);
+		if (Throttle < V.MinThrottle) { Throttle = 0; Engines = 0; }
+		double Thrust = Engines * Throttle * PerfThrust;
+
+		double Propellant = std::max(0.0, S.Propellant);
+		if (Thrust > 0 && Dt > 0)
+		{
+			if (Propellant <= 0) { Thrust = 0; }
+			else
+			{
+				const double Want = MassFlowRate(Thrust, PerfIsp) * Dt;
+				if (Want <= Propellant) { Propellant -= Want; }
+				else { Thrust = Propellant * PerfIsp * G0 / Dt; Propellant = 0; }
+			}
+		}
+
+		const double Gx = Clamp(C.GimbalX, -V.MaxGimbal, V.MaxGimbal);
+		const double Gz = Clamp(C.GimbalZ, -V.MaxGimbal, V.MaxGimbal);
+		const FVec3 ForceB = Scale(ThrustBodyDirection(Gx, Gz), Thrust);
+		const FVec3 ForceW = RotateVec(S.Q, ForceB);
+		const FVec3 DragW = AerodynamicDrag(Body, Altitude, S.V, Nose, V);
+		const FVec3 Gravity = { 0, -Mass * Body.G, 0 };
+		const FVec3 Accel = Scale(Add(Add(ForceW, DragW), Gravity), 1.0 / Mass);
+
+		const FVec3 GimbalTorque = Cross({ 0, -V.Height / 2, 0 }, ForceB);
+		const FVec3 Rcs = { Clamp(C.RcsX, -V.RcsTorque, V.RcsTorque), Clamp(C.RcsY, -V.RcsTorque, V.RcsTorque), Clamp(C.RcsZ, -V.RcsTorque, V.RcsTorque) };
+		const FVec3 Torque = Add(GimbalTorque, Rcs);
+		const double IP = PitchInertia(V, Mass), IR = RollInertia(V, Mass);
+
+		FState N;
+		N.V = Add(S.V, Scale(Accel, Dt));
+		N.W = { S.W.X + Torque.X / IP * Dt, S.W.Y + Torque.Y / IR * Dt, S.W.Z + Torque.Z / IP * Dt };
+		N.Q = IntegrateQuat(S.Q, N.W, Dt);
+		N.P = Add(S.P, Scale(N.V, Dt));
+		N.Propellant = Propellant;
+		if (OutInfo) { OutInfo->Thrust = Thrust; OutInfo->Engines = Thrust > 0 ? Engines : 0; OutInfo->Throttle = Thrust > 0 ? Throttle : 0; }
+		return N;
+	}
+
+	// --------------------------------------------------------------- Scoring
+	static double Quality(double Ratio) { return Clamp(1 - Ratio, 0, 1); }
+
+	FLandingScore ScoreLanding(const FLandingSample& Sample, const FLandingTolerances& Tol)
+	{
+		const double RV = std::fabs(Sample.VerticalSpeed) / Tol.MaxAbsVerticalSpeed;
+		const double RH = Sample.HorizontalSpeed / Tol.MaxHorizontalSpeed;
+		const double RT = Sample.TiltDeg / Tol.MaxTiltDeg;
+		const double RP = Sample.PositionError / Tol.MaxPositionError;
+		const double RA = std::fabs(Sample.BaseAltitude - Tol.Altitude) / Tol.AltitudeBand;
+		FLandingScore Out;
+		if (Sample.bCrashed) { Out.Reasons.push_back("hard impact"); }
+		if (RV > 1) { Out.Reasons.push_back("vertical speed"); }
+		if (RH > 1) { Out.Reasons.push_back("horizontal speed"); }
+		if (RT > 1) { Out.Reasons.push_back("tilt"); }
+		if (RP > 1) { Out.Reasons.push_back("position"); }
+		if (RA > 1) { Out.Reasons.push_back("altitude"); }
+		const double Mean = (Quality(RV) + Quality(RH) + Quality(RT) + Quality(RP) + Quality(RA)) / 5;
+		Out.bSuccess = Out.Reasons.empty();
+		Out.Score = static_cast<int>(std::lround((Out.bSuccess ? 1000.0 : 250.0) * Mean));
+		Out.bCrashed = Sample.bCrashed;
+		return Out;
+	}
+
+	// ------------------------------------------------------------- Autopilot
+	static FVec3 LateralAccel(double Bx, double Bz, double Vx, double Vz, double H, bool bCatchLanding)
+	{
+		const double VMax = bCatchLanding ? (H < 22 ? 0.4 : H < 90 ? 2.2 : 5.0)
+			: (H < 28 ? 0.65 : H < 90 ? 3.0 : H < 280 ? 7.0 : 9.0);
+		const double VDesX = Clamp(-Bx / 4.5, -VMax, VMax);
+		const double VDesZ = Clamp(-Bz / 4.5, -VMax, VMax);
+		return { Clamp((VDesX - Vx) / 1.1, -4, 4), 0, Clamp((VDesZ - Vz) / 1.1, -4, 4) };
+	}
+
+	static FVec3 RotationVector(const FVec3& From, const FVec3& To)
+	{
+		const FVec3 C = Cross(From, To);
+		const double S = Length(C);
+		const double D = Clamp(Dot(From, To), -1, 1);
+		const double Angle = std::atan2(S, D);
+		if (S < 1e-8)
+		{
+			if (D > 0) { return {}; }
+			const FVec3 Axis = std::fabs(From.Y) < 0.85 ? Cross(From, { 0, 1, 0 }) : Cross(From, { 1, 0, 0 });
+			return Scale(Normalize(Axis), Pi);
+		}
+		return Scale(C, Angle / S);
+	}
+
+	void FAutopilot::PickThrottle(double DesiredThrust, double ThrustPerEngine, int& OutEngines, double& OutThrottle)
+	{
+		const FVehicleConstants& V = Target.Vehicle;
+		OutEngines = 0;
+		OutThrottle = 0;
+		if (DesiredThrust <= 50) { return; }
+		int N = 1;
+		while (N < V.MaxLandingEngines && N * ThrustPerEngine < DesiredThrust) { ++N; }
+		const double Full = N * ThrustPerEngine;
+		const double MinT = V.MinThrottle * Full;
+		if (DesiredThrust >= MinT)
+		{
+			OutEngines = N;
+			OutThrottle = Clamp(DesiredThrust / Full, V.MinThrottle, 1);
+			return;
+		}
+		// Below the throttle floor: pulse one engine at minimum throttle.
+		const double Duty = DesiredThrust / MinT;
+		const int Period = 8;
+		const int OnSteps = std::max(1, static_cast<int>(std::lround(Clamp(Duty, 0, 1) * Period)));
+		if (Tick % Period < OnSteps) { OutEngines = 1; OutThrottle = V.MinThrottle; }
+	}
+
+	FVec3 FAutopilot::RcsCommand(const FState& S, const FVec3& Nose, const FVec3& DesiredUp, double Mass) const
+	{
+		const FVehicleConstants& V = Target.Vehicle;
+		const FVec3 ErrB = InverseRotateVec(S.Q, RotationVector(Nose, DesiredUp));
+		const double Angle = Length(ErrB);
+		const FVec3 Axis = Angle > 1e-6 ? Scale(ErrB, 1 / Angle) : FVec3{};
+		const double RateMag = std::min(Angle > 0.35 ? 0.85 : 0.5, Angle * 2.6);
+		const FVec3 WCmd = Scale(Axis, RateMag);
+		const FVec3 WErr = Sub(WCmd, S.W);
+		const double IP = PitchInertia(V, Mass), IR = RollInertia(V, Mass);
+		const double MaxAlpha = 0.95 * V.RcsTorque / IP;
+		FVec3 Alpha = Scale(WErr, 5.5);
+		Alpha.Y = -4.5 * S.W.Y;
+		const double ALen = Length(Alpha);
+		if (ALen > MaxAlpha) { Alpha = Scale(Alpha, MaxAlpha / ALen); }
+		return { Alpha.X * IP, Alpha.Y * IR, Alpha.Z * IP };
+	}
+
+	FControl FAutopilot::Act(const FState& S, std::string& OutPhase)
+	{
+		++Tick;
+		const FBodyConstants& Body = Target.Body;
+		const FVehicleConstants& V = Target.Vehicle;
+		const double Mass = V.DryMass + std::max(0.0, S.Propellant);
+		const FKinematics K = ComputeKinematics(S, V.Height);
+		const double H = K.Base.Y - Target.TargetBaseAlt;
+		const double Bx = K.Base.X - Target.TargetX;
+		const double Bz = K.Base.Z - Target.TargetZ;
+		double TPer = 0, IspNow = 0;
+		EnginePerformance(V.Engine, Body, std::max(0.0, K.Base.Y), TPer, IspNow);
+		const double AMax = V.MaxLandingEngines * TPer / Mass;
+		const double ANetMax = std::max(0.3, AMax - Body.G);
+		const double Vy = S.V.Y;
+		const double APlan = Clamp(0.4 * ANetMax, 1.6, 6.5);
+		const double HStop = Vy < 0 ? Vy * Vy / (2 * APlan) : 0;
+		const double HIgnite = HStop * 1.15 + 40;
+		const double Tilt = K.TiltRad;
+		const double HorizSpd = std::sqrt(S.V.X * S.V.X + S.V.Z * S.V.Z);
+
+		if (Flipping < 0) { Flipping = Tilt > 0.2 ? 1 : 0; }
+		if (Tilt < 0.07) { Flipping = 0; }
+
+		const bool bCatchLanding = Target.bCatch;
+		std::string Phase = "coast";
+		double ANetY = -Body.G, AX = 0, AZ = 0;
+		bool bWantThrust = false;
+
+		if (Flipping == 1 && H > 45) { Phase = "flip"; }
+		else if (H > HIgnite + 60 && HorizSpd > 0.8)
+		{
+			Phase = "divert";
+			ANetY = Clamp((std::min(-6.0, Vy * 0.15) - Vy) / 2, -2, 3);
+			AX = Clamp(-S.V.X / 0.7, -6, 6);
+			AZ = Clamp(-S.V.Z / 0.7, -6, 6);
+			bWantThrust = true;
+		}
+		else if (H > HIgnite) { Phase = "coast"; }
+		else if (H > (bCatchLanding ? 16 : 24) || std::fabs(Vy) > 6)
+		{
+			Phase = "burn";
+			const double VDes = -std::sqrt(2 * APlan * std::max(H, 0.4));
+			ANetY = Clamp(APlan + (VDes - Vy) / 0.45, -1, ANetMax * 0.88);
+			const FVec3 L = LateralAccel(Bx, Bz, S.V.X, S.V.Z, H, bCatchLanding);
+			AX = L.X; AZ = L.Z;
+			bWantThrust = true;
+		}
+		else
+		{
+			Phase = bCatchLanding ? "catch" : "flare";
+			const double VDes = bCatchLanding ? Clamp(-0.28 * H, -1, 1.5) : -Clamp(0.16 + 0.045 * std::max(H, 0.0), 0.22, 1.6);
+			ANetY = Clamp((VDes - Vy) / 0.32, -2.5, ANetMax * 0.85);
+			const FVec3 L = LateralAccel(Bx, Bz, S.V.X, S.V.Z, H, bCatchLanding);
+			AX = L.X; AZ = L.Z;
+			bWantThrust = true;
+		}
+
+		const double HFull = Vy < 0 ? Vy * Vy / (2 * std::max(0.4, ANetMax * 0.8)) : 0;
+		if (Vy < -5 && H > 0 && H < HFull * 1.08 && Phase != "flip")
+		{
+			if (Phase != "catch" && Phase != "flare") { Phase = "burn"; }
+			ANetY = std::max(ANetY, std::min(APlan * 1.3, ANetMax * 0.8));
+			bWantThrust = true;
+		}
+
+		const FVec3 DesiredUp = { 0, 1, 0 };
+		FControl Out;
+		if (bWantThrust && Dot(K.Nose, DesiredUp) > std::cos(0.35))
+		{
+			const double ATy = std::max(0.0, ANetY + Body.G);
+			PickThrottle(ATy * Mass, TPer, Out.Engines, Out.Throttle);
+			const double TActual = Out.Engines * Out.Throttle * TPer;
+			if (TActual > 200)
+			{
+				const double AVert = std::max(0.4, TActual / Mass);
+				const double SinLim = 0.72 * V.RcsTorque / (TActual * (V.Height / 2));
+				const double GAllow = std::min(V.MaxGimbal, std::asin(Clamp(SinLim, 0, 0.99)));
+				const double ACap = AVert * std::sin(GAllow);
+				const double Mag = std::sqrt(AX * AX + AZ * AZ);
+				const double Sc = (Mag > ACap && Mag > 0) ? ACap / Mag : 1;
+				const FVec3 DirW = Normalize({ AX * Sc, AVert, AZ * Sc });
+				const FVec3 DirB = InverseRotateVec(S.Q, DirW);
+				Out.GimbalX = std::asin(Clamp(DirB.Z, -1, 1));
+				Out.GimbalZ = std::atan2(-DirB.X, std::max(0.2, DirB.Y));
+				const double GMag = std::sqrt(Out.GimbalX * Out.GimbalX + Out.GimbalZ * Out.GimbalZ);
+				if (GMag > GAllow) { Out.GimbalX *= GAllow / GMag; Out.GimbalZ *= GAllow / GMag; }
+			}
+		}
+
+		const FVec3 Pd = RcsCommand(S, K.Nose, DesiredUp, Mass);
+		const FVec3 Moment = GimbalMoment(V.Height, Out.Engines * Out.Throttle * TPer, Out.GimbalX, Out.GimbalZ);
+		const double Lim = V.RcsTorque;
+		Out.RcsX = Clamp(Pd.X - Moment.X, -Lim, Lim);
+		Out.RcsY = Clamp(Pd.Y - Moment.Y, -Lim, Lim);
+		Out.RcsZ = Clamp(Pd.Z - Moment.Z, -Lim, Lim);
+		OutPhase = Phase;
+		return Out;
+	}
+
+	// -------------------------------------------------------------- Scenario
+	struct FStart { double BaseAlt, Vy, Vx, Vz, OffX, OffZ, PitchDeg, Propellant; };
+
+	// game assumption: terminal-descent start states and propellant left (not full tanks). Ported from PR #2.
+	static const FStart GStarts[2][3] = {
+		{ { 2800, -45, 6, 2, 16, -10, 72, 140000 }, { 2200, -28, 3, -2, 12, 8, 16, 50000 }, { 2600, -36, 4, 2, 14, 8, 50, 110000 } },
+		{ { 1500, -38, 6, 3, 22, 14, 10, 200000 }, { 1600, -22, 3, 2, 10, -8, 8, 80000 }, { 1600, -28, 3, -2, 12, 6, 8, 140000 } },
+	};
+
+	FScenario MakeScenario(EVehicle Vehicle, EBody Body, double PadX, double PadZ, bool bPadHasTower, bool bPadShipCatch)
+	{
+		FScenario Sc;
+		Sc.VehicleId = Vehicle;
+		Sc.BodyId = Body;
+		Sc.Vehicle = GetVehicle(Vehicle);
+		// The lunar ship lands on its vacuum Raptors (no air; game assumption on which engines light).
+		if (Vehicle == EVehicle::Ship && Body == EBody::Moon) { Sc.Vehicle.Engine = GRaptorVac; }
+		Sc.bCatch = Body == EBody::Earth && bPadHasTower && (Vehicle == EVehicle::Booster || bPadShipCatch);
+		Sc.TargetBaseAlt = Sc.bCatch ? CatchBaseAltitude(Sc.Vehicle) : 0;
+		Sc.TargetX = PadX;
+		Sc.TargetZ = PadZ;
+		const FStart& St = GStarts[static_cast<int>(Vehicle)][static_cast<int>(Body)];
+		const FQuat4 Q = QuatAxisAngle({ 0, 0, 1 }, -Rad(St.PitchDeg));
+		const FVec3 Nose = RotateVec(Q, { 0, 1, 0 });
+		const double Half = Sc.Vehicle.Height / 2;
+		Sc.Initial.P = { PadX + St.OffX + Nose.X * Half, St.BaseAlt + Nose.Y * Half, PadZ + St.OffZ + Nose.Z * Half };
+		Sc.Initial.V = { St.Vx, St.Vy, St.Vz };
+		Sc.Initial.Q = Q;
+		Sc.Initial.W = {};
+		Sc.Initial.Propellant = St.Propellant;
+		Sc.Tolerances = Sc.bCatch ? CatchTolerances() : PadTolerances();
+		Sc.Tolerances.Altitude = Sc.TargetBaseAlt;
+		return Sc;
+	}
+
+	const char* OutcomeName(EOutcome O)
+	{
+		switch (O)
+		{
+		case EOutcome::Touchdown: return "Landed";
+		case EOutcome::HardImpact: return "Hard impact";
+		case EOutcome::Catch: return "Caught";
+		case EOutcome::MissedChopsticks: return "Missed the chopsticks";
+		case EOutcome::TimedOut: return "Timed out";
+		default: return "Flying";
+		}
+	}
+
+	// ---------------------------------------------------------- Flight loop
+	static const double HardImpactSpeed = 8.0; // game assumption, m/s
+
+	FFlightSession::FFlightSession(const FScenario& InScenario)
+		: Scenario(InScenario), Pilot(FGuidanceTarget{ GetBody(InScenario.BodyId), InScenario.Vehicle, InScenario.TargetX, InScenario.TargetZ, InScenario.TargetBaseAlt, InScenario.bCatch }), State(InScenario.Initial)
+	{
+	}
+
+	FLandingSample FFlightSession::Sample(bool bCrashed) const
+	{
+		const FKinematics K = ComputeKinematics(State, Scenario.Vehicle.Height);
+		FLandingSample S;
+		S.VerticalSpeed = K.BaseVel.Y;
+		S.HorizontalSpeed = std::sqrt(K.BaseVel.X * K.BaseVel.X + K.BaseVel.Z * K.BaseVel.Z);
+		S.TiltDeg = Deg(K.TiltRad);
+		const double Dx = K.Base.X - Scenario.TargetX, Dz = K.Base.Z - Scenario.TargetZ;
+		S.PositionError = std::sqrt(Dx * Dx + Dz * Dz);
+		S.BaseAltitude = K.Base.Y;
+		S.bCrashed = bCrashed;
+		return S;
+	}
+
+	EOutcome FFlightSession::Step(bool bAutopilot, const FControl& ManualControl)
+	{
+		if (Outcome != EOutcome::Flying) { return Outcome; }
+		std::string NewPhase = "manual";
+		FControl Cmd = Pilot.Act(State, NewPhase); // always run so guidance state stays warm for hand-back
+		if (!bAutopilot) { Cmd = ManualControl; NewPhase = "manual"; }
+		Phase = NewPhase;
+		State = StepVehicle(State, Cmd, GetBody(Scenario.BodyId), Scenario.Vehicle, FixedDt, &LastStep);
+		Time += FixedDt;
+
+		const FKinematics K = ComputeKinematics(State, Scenario.Vehicle.Height);
+		if (Scenario.bCatch)
+		{
+			const FLandingSample Preview = Sample(false);
+			const FLandingScore Scored = ScoreLanding(Preview, Scenario.Tolerances);
+			Hold = Scored.bSuccess ? Hold + FixedDt : 0;
+			if (Hold >= 0.45) { Score = Scored; Outcome = EOutcome::Catch; }
+			else if (K.Base.Y < Scenario.TargetBaseAlt - 25)
+			{
+				Score = ScoreLanding(Sample(true), Scenario.Tolerances);
+				Outcome = EOutcome::MissedChopsticks;
+			}
+		}
+		else if (K.Base.Y <= 0.15 && K.BaseVel.Y <= 0.6)
+		{
+			const bool bCrashed = K.BaseVel.Y < -HardImpactSpeed;
+			FLandingSample S = Sample(bCrashed);
+			S.BaseAltitude = std::max(0.0, S.BaseAltitude);
+			Score = ScoreLanding(S, Scenario.Tolerances);
+			Outcome = bCrashed ? EOutcome::HardImpact : EOutcome::Touchdown;
+		}
+		return Outcome;
+	}
+
+	FRunResult RunAutopilot(const FScenario& Scenario, double MaxTime)
+	{
+		FFlightSession Session(Scenario);
+		const FControl None;
+		while (Session.GetTime() < MaxTime)
+		{
+			if (Session.Step(true, None) != EOutcome::Flying)
+			{
+				return { Session.GetOutcome(), Session.GetScore(), Session.GetTime() };
+			}
+		}
+		return { EOutcome::TimedOut, ScoreLanding(Session.Sample(false), Scenario.Tolerances), Session.GetTime() };
+	}
+}

@@ -1,0 +1,391 @@
+{
+  "$comment": "Launch and catch sites. One object per site; add a site by adding an object. Positions are WGS84 {lat, lon, source} (OpenStreetMap, ODbL) or schematic {x, z, note} in metres (x east, z south) from the site origin. Ported from src/data/sites/*.ts in PR #2. Terrain for each site comes from tools/terrain (see unreal/README.md). 'fictional' = invented site (Illinois); 'hypothetical' = real place, but no public source says Starship uses it (LC-39B).",
+  "schemaVersion": 1,
+  "sites": [
+    {
+      "id": "starbase",
+      "name": "Starbase, Boca Chica",
+      "fictional": false,
+      "fictionalNote": "",
+      "level": "L_Starbase",
+      "terrainId": "starbase",
+      "origin": {
+        "lat": 25.9960802,
+        "lon": -97.154419,
+        "source": "https://www.openstreetmap.org/way/1549519359"
+      },
+      "pads": [
+        {
+          "id": "A",
+          "name": "Pad A \u00b7 OLP-1",
+          "position": {
+            "lat": 25.9960802,
+            "lon": -97.154419,
+            "source": "https://www.openstreetmap.org/way/1549519359"
+          },
+          "tower": {
+            "position": {
+              "lat": 25.9961423,
+              "lon": -97.1547385,
+              "source": "https://www.openstreetmap.org/way/968227813"
+            },
+            "heightM": 143,
+            "heightSource": "https://www.openstreetmap.org/way/968227813 (height tag)"
+          },
+          "shipCatchSource": "",
+          "status": "Decommissioned Oct 2025 for a Block 3 / V3 upgrade; listed as under construction",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase"
+        },
+        {
+          "id": "B",
+          "name": "Pad B \u00b7 OLP-2",
+          "position": {
+            "lat": 25.9967422,
+            "lon": -97.1580566,
+            "source": "https://www.openstreetmap.org/relation/20300851"
+          },
+          "tower": {
+            "position": {
+              "lat": 25.9970605,
+              "lon": -97.1580701,
+              "source": "https://www.openstreetmap.org/way/1207227015"
+            },
+            "heightM": 144.5,
+            "heightSource": "https://www.openstreetmap.org/way/1207227015 (height tag)"
+          },
+          "shipCatchSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
+          "status": "Active; first launch Flight 12 (May 22, 2026); the only tower described as able to catch a ship",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase"
+        }
+      ],
+      "tankFarm": {
+        "lat": 25.9970821,
+        "lon": -97.1547039,
+        "source": "https://www.openstreetmap.org/way/1002874668"
+      },
+      "sources": [
+        "https://en.wikipedia.org/wiki/SpaceX_Starbase",
+        "https://www.spacex.com/vehicles/starship/"
+      ],
+      "hypothetical": false
+    },
+    {
+      "id": "lc39a",
+      "name": "KSC LC-39A",
+      "fictional": false,
+      "fictionalNote": "",
+      "level": "L_LC39A",
+      "terrainId": "lc39a",
+      "origin": {
+        "lat": 28.6082721,
+        "lon": -80.6008052,
+        "source": "https://www.openstreetmap.org/relation/22914454"
+      },
+      "pads": [
+        {
+          "id": "A",
+          "name": "LC-39A Starship pad",
+          "position": {
+            "lat": 28.6082721,
+            "lon": -80.6008052,
+            "source": "https://www.openstreetmap.org/relation/22914454"
+          },
+          "tower": {
+            "position": {
+              "lat": 28.6082446,
+              "lon": -80.6011484,
+              "source": "https://www.openstreetmap.org/way/1445875980"
+            },
+            "heightM": 144.5,
+            "heightSource": "https://www.openstreetmap.org/way/1445875980 (height tag)"
+          },
+          "shipCatchSource": "",
+          "status": "Starship pad built to a configuration equivalent to Starbase Pad B; tower ready for pre-flight testing (Nov 16, 2026)",
+          "statusSource": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39A"
+        }
+      ],
+      "tankFarm": {
+        "x": -220,
+        "z": 80,
+        "note": "Position not taken from a public map (game assumption)"
+      },
+      "sources": [
+        "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39A",
+        "https://www.spacex.com/sites"
+      ],
+      "hypothetical": false
+    },
+    {
+      "id": "lc39b",
+      "name": "KSC LC-39B (HYPOTHETICAL for Starship)",
+      "fictional": false,
+      "hypothetical": true,
+      "fictionalNote": "HYPOTHETICAL. LC-39B is NASA's pad for the Space Launch System (SLS; operator NASA; last launch Artemis II, Apr 1, 2026, per Wikipedia). No public source found says SpaceX uses or plans LC-39B for Starship. Landing Starship or Super Heavy here is a what-if scenario; there is no catch tower.",
+      "level": "L_LC39B",
+      "terrainId": "lc39b",
+      "origin": {
+        "lat": 28.62722,
+        "lon": -80.62083,
+        "source": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B"
+      },
+      "pads": [
+        {
+          "id": "B",
+          "name": "LC-39B (NASA SLS pad)",
+          "position": {
+            "lat": 28.62722,
+            "lon": -80.62083,
+            "source": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Active NASA SLS pad; Starship use is hypothetical",
+          "statusSource": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B"
+        }
+      ],
+      "tankFarm": null,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B"
+      ]
+    },
+    {
+      "id": "slc37",
+      "name": "Cape Canaveral SLC-37",
+      "fictional": false,
+      "fictionalNote": "",
+      "level": "L_SLC37",
+      "terrainId": "slc37",
+      "origin": {
+        "lat": 28.5351387,
+        "lon": -80.5679417,
+        "source": "https://www.openstreetmap.org/way/1533416748"
+      },
+      "pads": [
+        {
+          "id": "A",
+          "name": "SLC-37A",
+          "position": {
+            "x": -26,
+            "z": 0,
+            "note": "Mount placed next to the mapped SLC-37A tower (game assumption)"
+          },
+          "tower": {
+            "position": {
+              "lat": 28.5351387,
+              "lon": -80.5679417,
+              "source": "https://www.openstreetmap.org/way/1533416748"
+            },
+            "heightM": 144.5,
+            "heightSource": "https://www.openstreetmap.org/way/1533416748 (height tag)"
+          },
+          "shipCatchSource": "",
+          "status": "Under construction; future Starship",
+          "statusSource": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37"
+        },
+        {
+          "id": "B",
+          "name": "SLC-37B",
+          "position": {
+            "x": -700,
+            "z": -40,
+            "note": "SLC-37B has no public coordinates; spacing is schematic (game assumption)"
+          },
+          "tower": {
+            "position": {
+              "x": 26,
+              "z": 0,
+              "note": "Tower offset from the mount (game assumption)"
+            },
+            "heightM": 144.5,
+            "heightSource": "game assumption: same as the SLC-37A tower height tag"
+          },
+          "shipCatchSource": "",
+          "status": "Undergoing renovation; future Starship",
+          "statusSource": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37"
+        }
+      ],
+      "tankFarm": {
+        "x": -330,
+        "z": 160,
+        "note": "Position not taken from a public map (game assumption)"
+      },
+      "sources": [
+        "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37",
+        "https://www.spacex.com/sites"
+      ],
+      "hypothetical": false
+    },
+    {
+      "id": "illinois",
+      "name": "Illinois (FICTIONAL)",
+      "fictional": true,
+      "fictionalNote": "FICTIONAL. No public source found for a SpaceX Starship launch site in Illinois. The real ten-pad plan is Starbase Louisiana near Pecan Island, announced Aug 25, 2026 (https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana). These ten pads are a fictional scenario.",
+      "level": "L_Illinois_Fictional",
+      "terrainId": "",
+      "origin": null,
+      "pads": [
+        {
+          "id": "1",
+          "name": "Fictional pad 1",
+          "position": {
+            "x": -560,
+            "z": -180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "2",
+          "name": "Fictional pad 2",
+          "position": {
+            "x": -280,
+            "z": -180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "3",
+          "name": "Fictional pad 3",
+          "position": {
+            "x": 0,
+            "z": -180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "4",
+          "name": "Fictional pad 4",
+          "position": {
+            "x": 280,
+            "z": -180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "5",
+          "name": "Fictional pad 5",
+          "position": {
+            "x": 560,
+            "z": -180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "6",
+          "name": "Fictional pad 6",
+          "position": {
+            "x": -560,
+            "z": 180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "7",
+          "name": "Fictional pad 7",
+          "position": {
+            "x": -280,
+            "z": 180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "8",
+          "name": "Fictional pad 8",
+          "position": {
+            "x": 0,
+            "z": 180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "9",
+          "name": "Fictional pad 9",
+          "position": {
+            "x": 280,
+            "z": 180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        },
+        {
+          "id": "10",
+          "name": "Fictional pad 10",
+          "position": {
+            "x": 560,
+            "z": 180,
+            "note": "Fictional layout"
+          },
+          "tower": null,
+          "shipCatchSource": "",
+          "status": "Fictional",
+          "statusSource": ""
+        }
+      ],
+      "tankFarm": {
+        "x": -860,
+        "z": 0,
+        "note": "Fictional"
+      },
+      "sources": [
+        "https://www.spacex.com/sites"
+      ],
+      "hypothetical": false
+    }
+  ],
+  "destinations": [
+    {
+      "body": "earth",
+      "name": "Earth return",
+      "level": "",
+      "note": "Lands at the selected launch site's level."
+    },
+    {
+      "body": "moon",
+      "name": "Moon: LOLA south pole Site 01 (connecting ridge)",
+      "level": "L_Moon",
+      "terrainId": "moon_site01",
+      "note": "Terrain: NASA GSFC PGDA high-resolution LOLA 5 m/pix DEM, Site01. https://pgda.gsfc.nasa.gov/products/78"
+    },
+    {
+      "body": "mars",
+      "name": "Mars: Jezero crater",
+      "level": "L_Mars",
+      "terrainId": "mars_jezero",
+      "note": "Terrain: USGS Mars 2020 TRN HiRISE DTM mosaic (CC0), or MOLA 463 m fallback. https://doi.org/10.5066/P9REJ9JN"
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+# Starship Landing — Unreal Engine 5.9
+
+A C++ Unreal Engine 5.9 project that flies the Block 3 Starship (ship) and Super Heavy (booster) through
+terminal descent and landing or tower catch, on real terrain built from free government data.
+
+**Status: written and unit-tested on Linux, but never opened in the Unreal Editor.** The box that built it
+cannot run UE. The physics core compiles and passes tests on Linux (GCC) and, through CI, on Windows (MSVC
+/W4 /WX). The Unreal gameplay classes (pawn, game mode, HUD, input) have **not** been compiled against the
+engine yet. See "What is verified" at the end before you rely on it.
+
+## Locations
+
+| Site (Sites.json id) | What it is | Terrain tile | In-game label |
+|---|---|---|---|
+| Starbase, Boca Chica TX (`starbase`) | SpaceX Pads A (OLP-1, decommissioned Oct 2025 for a Block 3 upgrade) and B (OLP-2, active). Pad B is the only tower a source says can catch the ship | 4033 px at 1 m (4 km) | sourced |
+| KSC LC-39A, FL (`lc39a`) | SpaceX Starship pad; tower ready for pre-flight testing (Nov 16, 2026, per Sites.json source) | 2017 px at 1 m | sourced |
+| KSC LC-39B, FL (`lc39b`) | **NASA's SLS pad** (operator NASA; last launch Artemis II, Apr 1 2026, per [Wikipedia](https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B)). No public source found says SpaceX uses or plans 39B for Starship | 2017 px at 1 m, centred on 28.62722 N, 80.62083 W (Wikipedia infobox) | **HYPOTHETICAL** (banner in menu and HUD; pad landing only, no tower) |
+| Cape Canaveral SLC-37, FL (`slc37`) | Future SpaceX Starship pads 37A/37B (under construction / renovation) | 2017 px at 1 m | sourced |
+| Illinois (`illinois`) | No public source | none | **FICTIONAL** |
+| Moon | LOLA south-pole Site 01 (connecting ridge) | 2017 px at 5 m (10 km) | — |
+| Mars | Jezero crater | 4033 px at 1 m | — |
+
+The "three locations" Ram named are read as the three real Earth launch and catch sites in the web game:
+Starbase, LC-39A and SLC-37. LC-39B was added on Ram's request (Dec 15, 12:43 PM PT). Starbase Louisiana
+(announced Aug 25, 2026) is not added; it could replace fictional Illinois later by adding one object to
+`Sites.json` and one tile to `terrain_sites.json`.
+
+## Windows setup (step by step)
+
+Hardware, from Epic's UE 5.9 [hardware and software specifications](https://dev.epicgames.com/documentation/en-us/unreal-engine/hardware-and-software-specifications-for-unreal-engine):
+Windows 11 (Windows 10 22H2 minimum), quad-core 2.5 GHz+, **32 GB RAM**, **DirectX 12 GPU with 8 GB+ VRAM**.
+Lumen and Nanite want a recent GPU (for example NVIDIA RTX 20-series or AMD RX 6000 or newer). Budget about
+150 GB of disk for the engine, Visual Studio and the terrain cache.
+
+1. **Epic Games Launcher**: install from https://www.epicgames.com/store/download, sign in, open
+   *Unreal Engine → Library*, click **+** next to *Engine Versions* and install **5.9**.
+2. **Visual Studio**: Epic's 5.9 page says *"Use Visual Studio 2026 for general development"* (2022 is listed
+   only for Nintendo and older AGDE). Install **Visual Studio 2026 Community** with the workloads
+   **Game development with C++** (tick *Unreal Engine installer* and *Unreal Engine Test Adapter*) and
+   **Desktop development with C++**, plus the latest **Windows 11 SDK** and **.NET 8 SDK**. If you already have
+   VS 2022 with the same workloads, try it first; switch if UnrealBuildTool rejects it.
+3. **Git and Python**: install Git for Windows and Python 3.11+ (tick *Add to PATH*).
+4. **Clone**: `git clone https://github.com/ram290476/starship-game && cd starship-game && git checkout unreal/initial`
+5. **Generate project files**: right-click `unreal/StarshipLanding/StarshipLanding.uproject` → *Generate Visual Studio
+   project files*. (If 5.9 is not offered, use *Switch Unreal Engine version…* and pick 5.9.)
+6. **Build**: open `StarshipLanding.sln`, set configuration **Development Editor | Win64**, *Build → Build Solution*.
+   Or double-click the `.uproject` and answer **Yes** when asked to rebuild modules.
+7. **Play right away**: the editor opens on an empty map. Press **Play**. The game mode adds sun, sky, fog and a
+   flat ground plane when a map has none, so the setup menu and every scenario run with zero assets.
+   Up/Down pick a row, Left/Right change it, Enter flies, Tab shows credits.
+8. **Real terrain** (optional, about 1 hour the first time): see "Terrain" below, then build one level per site.
+9. **Real models and plume** (optional): see "3D models" and "Niagara plume".
+
+If the build fails, send the first error from the *Output* window. The likeliest spots are noted under
+"What is verified".
+
+## Controls
+
+| Key | Action |
+|---|---|
+| Space / P | autopilot on/off (taking over keeps the autopilot's current engines and throttle) |
+| W / S | throttle up/down (slews, full range in 2 s) |
+| Up / Down | pitch (gimbal + RCS) |
+| Left / Right | yaw (gimbal + RCS) |
+| Q / E | roll (RCS) |
+| Z / X | fewer/more engines (1 up to 3 for the ship, 13 for the booster) |
+| C | chase camera / cinematic ground camera |
+| R | restart the same scenario |
+| M | back to the setup menu |
+| Tab | credits and licences |
+
+You can also launch straight into a scenario with URL options, for example from the editor console
+(`` ` `` key): `open /Engine/Maps/Entry?Site=starbase?Pad=B?Vehicle=ship?Dest=earth`.
+Values: `Site` = any id in Sites.json, `Pad` = a pad id, `Vehicle` = ship | booster, `Dest` = earth | moon | mars.
+
+## Physics (ported from the web build, PR #2)
+
+`Source/StarshipLanding/{Public,Private}/FlightCore/` is plain C++17 with no Unreal headers, so the same code runs in
+the game and in CI. Fixed 120 Hz step, semi-implicit Euler, quaternion attitude, exponential atmosphere,
+mass flow from Isp, gimbal and RCS torques, suicide-burn autopilot, landing and catch scoring.
+
+Block 3 figures: ship 52 m, 1,600 t propellant, 6 Raptors; booster 72 m, 3,650 t propellant, 33 Raptor 3 at
+250 tf sea level and 275 tf vacuum; Isp 330 s SL, 350 s vac, 380 s for Raptor Vacuum; g 9.82 / 1.62 / 3.73 m/s²;
+atmosphere Earth 8.5 km at 1.217 kg/m³, Mars 11.0 km at about 0.016 kg/m³. Each constant carries its source
+URL in `FlightCore.cpp`; dry masses, landing tolerances and catch geometry are marked *game assumption*.
+Catch rules: Super Heavy can be caught at any tower; the ship only at Starbase Pad B (OLP-2). No catches off
+Earth or at pads without a tower (Illinois, LC-39B).
+
+## Terrain
+
+`tools/terrain/build_terrain.py` downloads free elevation and imagery and writes Unreal Landscape inputs to
+`unreal/TerrainData/<id>/` (git-ignored): `heightmap.png` (16-bit), `heightmap.r16`, `color.jpg`, `preview.jpg` and
+`landscape.json` with the exact import numbers. The small `landscape.json` files are also committed in
+`Content/Data/Terrain/` (they feed the Credits screen) and previews are in `unreal/docs/terrain-previews/`.
+
+```
+python -m venv .venv && .venvScriptsactivate
+pip install -r tools/terrain/requirements.txt
+python tools/terrain/build_terrain.py --tiles all            # or --tiles starbase,lc39b
+```
+
+Outputs built on the box on Dec 15, 2026 (all reference points at their pad centre; no nodata left):
+
+| Tile | Size | m/px | Elevation (m) | XY scale (cm) | Z scale (%) | Location Z (cm) |
+|---|---|---|---|---|---|---|
+| starbase | 4033 | 1 | -1.01 .. 9.22 | 100 | 1.998218 | 125.66 |
+| lc39a | 2017 | 1 | -0.91 .. 14.25 | 100 | 2.960784 | 346.32 |
+| lc39b | 2017 | 1 | -0.91 .. 15.81 | 100 | 3.26693 | 443.18 |
+| slc37 | 2017 | 1 | -1.01 .. 10.11 | 100 | 2.170379 | 23.22 |
+| moon_site01 | 2017 | 5 | 464.7 .. 1959.5 | 500 | 291.94659 | -73265.41 |
+| mars_jezero | 4033 | 1 | -2579.4 .. -2410.4 | 100 | 33.000803 | -1931.36 |
+
+**Build a site level** (repeat per site; level names come from `Sites.json`, e.g. `L_Starbase`, `L_LC39B`, `L_Moon`):
+1. *File → New Level → Empty Open World* (or *Basic*), save as `/Game/Maps/L_Starbase`.
+2. *Landscape mode → Manage → Import from File*, pick `TerrainData/starbase/heightmap.png`. Unreal fills in the
+   matching resolution. Set **Location** to X 0, Y 0, Z = *Location Z*; **Scale** X/Y = *XY scale*, Z = *Z scale*,
+   from the table or `landscape.json`. Import. The pad centre is now at world (0, 0, 0), which is where the
+   game puts the pad.
+3. Import `color.jpg` as a texture and make a landscape material that maps it with
+   `LandscapeCoords` (mapping scale = landscape size), or project it in world XY over the footprint.
+4. Delete nothing else; the game mode skips its fallback sky and ground once the level has a light and a landscape.
+   Moon has no atmosphere: leave Sky Atmosphere out of `L_Moon`.
+5. The menu now opens your level instead of the flat fallback. Missing levels still fall back to flat ground.
+
+Sources and licences:
+* Earth elevation: [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) dynamic ImageServer (best available: 1 m lidar where flown, else 1/3 arc-second). Public domain; credit USGS.
+* Earth imagery: [USGS NAIP Plus](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer) (USDA FSA NAIP plus high-resolution orthoimagery). Public domain.
+* Moon: [NASA GSFC PGDA high-resolution LOLA 5 m DEM, Site 01](https://pgda.gsfc.nasa.gov/products/78). NASA data, no copyright.
+* Mars: [USGS Mars 2020 TRN HiRISE DTM mosaic, Jezero](https://doi.org/10.5066/P9REJ9JN) (CC0); colour from the USGS Viking colourised global mosaic (public domain), which is far coarser than the DTM, tinted by a hillshade. MOLA 463 m is the fallback (`--mars-source mola`).
+
+Other free options (not used here):
+* **Cesium for Unreal + Cesium World Terrain**: the free Cesium ion **Community** plan is "for individual projects and evaluation, personal and non-commercial use", 15 GB/month streaming ([pricing](https://cesium.com/platform/cesium-ion/pricing/), checked Dec 15, 2026). Monetised use needs the Commercial plan ($149/month individual). The plugin is listed in the `.uproject` but disabled; enable it in *Edit → Plugins* after installing it from Fab. Its imagery layers (Bing) have their own terms.
+* NOAA coastal lidar (Digital Coast), OpenTopography, Copernicus GLO-30 (30 m) and Sentinel-2 (10 m, free with attribution).
+* **Not used**: Google Photorealistic 3D Tiles.
+
+## Media (photos, videos, models)
+
+`tools/media/fetch_media.py` reads `tools/media/media_sources.json` (64 items: 28 SpaceX Flickr photos, NASA and
+USGS images and textures, 15 video links, 3 Sketchfab models), re-checks each licence at the source, downloads
+what is allowed into `unreal/ExternalMedia/` (git-ignored) and writes
+`Content/Data/MediaManifest.json`, which the Credits screen reads.
+
+```
+pip install requests
+python tools/media/fetch_media.py                     # all images, textures; models need a token
+set SKETCHFAB_API_TOKEN=...  &&  python tools/media/fetch_media.py --only model
+```
+
+Rules it enforces: only open licences (public domain, US Government, CC0, CC BY, CC BY-SA, CC BY-NC, CC BY-NC-SA,
+NASA media guidelines); no-derivatives and all-rights-reserved are rejected; **videos are link-only and are
+never downloaded** (SpaceX and NASA YouTube videos alike). To add other internet media, add an item with an
+explicit licence (Wikimedia Commons items can use `"fetch": "download", "verify": "commons", "commons_title": "File:..."`).
+
+### 3D models
+
+No NASA 3D Resources model of Starship was found. These Sketchfab models are **CC BY 4.0** (licence and UIDs
+checked through the Sketchfab API on Dec 15, 2026). They are fan-made, not SpaceX assets.
+* Ship: "SpaceX Starship Block 3" by clarence365 (913k faces) — https://sketchfab.com/3d-models/6f6c6f88a3eb4b4d822fdca66733fbb2
+* Booster (game-friendly): "Super Heavy rocket stage for Starship" by Sharpraptor (44k faces) — https://sketchfab.com/3d-models/ee8644e6f8c94931b09d03b498be6fc6
+* Booster (render-only, Nanite): "SpaceX Starship Superheavy V3" by Ijsz23 (3.8M faces) — https://sketchfab.com/3d-models/12c91924d743465aac22f29ad8ba2e45
+
+Import the glTF (*File → Import Into Level* or drag in; enable **Nanite**), save as `/Game/Vehicles/SM_Starship` and
+`/Game/Vehicles/SM_SuperHeavy`, with the pivot at the engine end and +Z toward the nose. The pawn scales the mesh
+to the sourced height (52 m / 72 m). Until then it draws a parametric placeholder (cylinder plus nose cone).
+
+### Niagara plume
+
+Create `/Game/FX/NS_RaptorPlume` (start from the *Fountain* or *Simple Sprite Burst* template) with three float
+**User** parameters the pawn sets every frame: `Throttle` (0–1), `Engines` (count lit) and
+`AmbientDensity` (air density / Earth sea level: 1 at the pad on Earth, about 0.013 on Mars, 0 on the Moon).
+Drive spawn rate and velocity from `Throttle × Engines`, and cone angle / sprite size up as `AmbientDensity` falls,
+so the plume balloons in vacuum like a real one. Emit along local −Z. Until it exists, a grey cone stands in.
+
+## Recording video (Sequencer and Movie Render Queue)
+
+1. Fly the scenario once with the cinematic camera (C): it sits 450 m from the pad, follows the vehicle and
+   zooms to keep it about a third of the frame high, with tracking focus.
+2. To record, open *Window → Cinematics → Take Recorder*, add the player pawn and the `StarshipCinematicCamera`
+   actor as sources, hit Record, then fly. This bakes the flight into a Level Sequence.
+3. Open the sequence, add your own Cine Camera tracks if wanted (Sequencer *Camera Cuts*), and render with
+   *Window → Cinematics → Movie Render Queue*: Deferred Rendering, anti-aliasing with 8–16 temporal samples,
+   EXR or ProRes output, a console variable `r.MotionBlurQuality 4`.
+4. Plugins needed (already enabled): Movie Render Pipeline, Niagara.
+
+## Licensing — read before publishing anything
+
+* **SpaceX Flickr photos are CC BY-NC 2.0**: credit "SpaceX", and **no commercial use**. Any video that shows
+  one (as a texture, loading screen or B-roll) **cannot be monetised** (no YouTube ads, sponsorships or sales).
+  They are flagged **[NC]** on the Credits screen and `"noncommercial": true` in the manifest.
+* SpaceX and NASA **YouTube videos are links only**. They are never downloaded or rehosted here.
+* NASA media is generally not copyrighted, but NASA's name, logos and the "meatball" may not suggest endorsement,
+  and some NASA pages carry third-party material (SpaceX concept art on NASA pages is credited as such).
+* The Sketchfab models are CC BY 4.0 (commercial use allowed with credit), but SpaceX names and vehicle likeness
+  may carry trademark rights separate from the model licence.
+* Government terrain (USGS 3DEP, NAIP, NASA LOLA, USGS HiRISE CC0) can be used commercially; credit is on the
+  Credits screen.
+* Cesium ion Community is personal and non-commercial only.
+
+## Tests
+
+```
+cmake -S unreal/tests/flightcore -B build && cmake --build build --config Release && ctest --test-dir build -C Release
+python -m unittest discover -s tools/tests -v
+```
+The C++ harness checks constants, free fall, drag, mass flow, throttle floor, gimbal, scoring, catch rules, manual
+throttle, and runs the autopilot for every pad × vehicle × destination (7 pads × 2 × 3 = 42 runs, LC-39B
+included). The Python tests check Sites.json (only Starbase Pad B catches ships, Illinois fictional, LC-39B
+hypothetical with no tower), that the C++ test table matches Sites.json, terrain sizes and encoding, media
+licence rules (videos link-only, SpaceX flagged non-commercial) and that the committed manifest is in sync.
+CI (`.github/workflows/unreal-ci.yml`) runs both, on Linux and Windows, plus a 50 MB / no-media guard.
+
+## What is verified
+
+Verified on the box: FlightCore builds with -Wall -Wextra -Wshadow -Wconversion -Werror; 75 checks pass,
+42/42 autopilot runs land or catch. Python tests pass. All six terrain tiles downloaded and built, sizes and
+elevation ranges checked, hillshades inspected (LC-39B shows the pad and flame trench at the centre).
+Sketchfab licences and UIDs checked via API.
+
+**Not verified (no Unreal Editor here):** the Unreal module has never been compiled. Code was written against
+the UE 5.x APIs as documented; the spots most likely to need a small fix on 5.9 are Enhanced Input built in code
+(`UInputMappingContext::MapKey`, `UEnhancedPlayerInput::GetActionValue`), the Niagara `SetVariableFloat` names, and
+the runtime sky/fog spawning. No level, landscape, material, Niagara system or imported mesh exists yet; those
+are editor steps above. Visual quality, plume look, camera framing and frame rate are untested.

@@ -1,0 +1,5 @@
+numpy>=1.26
+pillow>=10
+tifffile>=2024.1
+requests>=2.31
+pyproj>=3.6

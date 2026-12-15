@@ -1,0 +1,12 @@
+# Unreal build products
+StarshipLanding/Binaries/
+StarshipLanding/Intermediate/
+StarshipLanding/Saved/
+StarshipLanding/DerivedDataCache/
+StarshipLanding/.vs/
+StarshipLanding/*.sln
+StarshipLanding/*.vsconfig
+# Large generated / downloaded data: rebuild with tools/terrain and tools/media
+TerrainData/
+ExternalMedia/
+tests/flightcore/build/

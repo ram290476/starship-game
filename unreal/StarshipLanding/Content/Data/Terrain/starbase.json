@@ -1,0 +1,54 @@
+{
+  "id": "starbase",
+  "name": "Starbase, Boca Chica, TX",
+  "size_px": 4033,
+  "elev_min_m": -1.01,
+  "elev_max_m": 9.221,
+  "mapped_range_m": [
+    -1.01,
+    9.221
+  ],
+  "ref_elev_m": 2.849,
+  "nodata_filled_fraction": 0.0,
+  "ue_import": {
+    "scale_x_cm": 100.0,
+    "scale_y_cm": 100.0,
+    "scale_z_percent": 1.998218,
+    "location_z_cm": 125.66,
+    "footprint_m": 4032.0
+  },
+  "crs": "EPSG:32614",
+  "bbox_utm": [
+    682528.06,
+    2874571.55,
+    686561.06,
+    2878604.55
+  ],
+  "pixel_m": 1.0,
+  "ref": {
+    "lat": 25.9960802,
+    "lon": -97.154419,
+    "note": "Pad A flame trench (https://www.openstreetmap.org/way/1549519359)"
+  },
+  "ref_pixel": [
+    2050,
+    2199
+  ],
+  "sources": {
+    "elevation": {
+      "name": "USGS 3D Elevation Program (3DEP) Bare Earth DEM, dynamic ImageServer (best available: 1 m lidar where flown, else 1/3 arc-second)",
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+      "license": "Public domain (US Government work). USGS asks for credit.",
+      "credit": "U.S. Geological Survey, 3D Elevation Program",
+      "commercial_ok": true
+    },
+    "imagery": {
+      "name": "USGS The National Map NAIP Plus orthoimagery (NAIP + high-resolution orthoimagery)",
+      "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer",
+      "license": "Public domain (US Government; NAIP is USDA FSA imagery). Check HRO tiles in the service metadata.",
+      "credit": "USGS The National Map; USDA Farm Service Agency NAIP",
+      "commercial_ok": true
+    }
+  },
+  "generated": "2026-12-15T12:45:17-0800"
+}
