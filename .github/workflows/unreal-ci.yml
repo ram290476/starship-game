@@ -14,13 +14,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake -S unreal/tests/flightcore -B build -DCMAKE_BUILD_TYPE=Release
-      - name: Build (warnings are errors; MSVC /W4 matches the UE compiler on Ram's PC)
+      - name: Build (warnings are errors; MSVC /W4 on Windows, Apple clang with extra Mac conversion checks)
         run: cmake --build build --config Release
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure

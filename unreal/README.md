@@ -54,6 +54,57 @@ Lumen and Nanite want a recent GPU (for example NVIDIA RTX 20-series or AMD RX 6
 If the build fails, send the first error from the *Output* window. The likeliest spots are noted under
 "What is verified".
 
+## macOS setup (Mac mini, Apple Silicon, big files on an external drive)
+
+Epic's [UE 5.9 macOS requirements](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine)
+(checked Dec 15, 2026): **macOS Sonoma 14.5 or later**; **Xcode 26.0 minimum, 26.1.1 recommended, and Xcode 26.4
+is not compatible**; Apple Silicon is native (the Launcher ships universal editor binaries); memory 16 GB minimum,
+32 GB recommended. Lumen software ray tracing needs M1+, Nanite and virtual shadow maps need M2+ (beta on Mac).
+An M4 Pro with 24 GB meets these. macOS 27 is newer than anything Epic lists, so Xcode 26.1.1 on macOS 27 is
+untested. If it won't launch, try the newest 26.x **below 26.4**.
+
+Layout on the external drive (`/Volumes/backuphome`):
+
+| Path | What |
+|---|---|
+| `starship/starship-game` | this repo |
+| `starship/venv` | Python for the terrain and media scripts |
+| `starship/terrain-cache` | downloaded DEMs and imagery (about 2 GB) |
+| `starship/starship-game/unreal/TerrainData` | landscape heightmaps and textures |
+| `starship/UE-Cache/{Zen/Data,DDC,XcodeDerivedData}` | Unreal derived-data cache (Zen), local DDC, Xcode build products |
+| `Applications/Xcode.app` | Xcode, expanded from the .xip |
+| `EpicGames/UE_5.9` | the engine |
+
+1. **One-time setup** (no sign-in, safe to re-run): `zsh tools/mac/setup_backuphome.sh`. It clones the repo,
+   makes the venv, builds all terrain tiles, runs the physics tests with Apple clang, and keeps caches off the
+   internal disk. It writes `[Zen.AutoLaunch] DataPath` to `~/Library/Preferences/Unreal Engine/Engine/Config/UserEngine.ini`
+   and to the project's git-ignored `Config/UserEngine.ini`, sets `UE-LocalDataCachePath` with a LaunchAgent
+   (`~/Library/LaunchAgents/com.ram.ue-cache-env.plist`), and points Xcode DerivedData at the drive.
+2. **Xcode from a .xip** (needs your Apple ID):
+   * Sign in at https://developer.apple.com/download/all/ and search for **Xcode 26.1.1**. Download the `.xip`
+     and save it to `/Volumes/backuphome/Downloads` (Safari → Settings → General → File download location).
+   * In Terminal:
+     ```
+     cd /Volumes/backuphome/Applications
+     xip --expand /Volumes/backuphome/Downloads/Xcode_26.1.1.xip      # takes 10-20 min
+     sudo xcode-select -s /Volumes/backuphome/Applications/Xcode.app/Contents/Developer
+     sudo xcodebuild -license accept
+     sudo xcodebuild -runFirstLaunch
+     xcodebuild -downloadComponent MetalToolchain                    # Xcode 26 ships the Metal compiler separately
+     xcodebuild -version
+     ```
+   * Keep the drive plugged in. If it's unplugged, `xcode-select` points at a missing folder; `sudo xcode-select -r`
+     resets it to the Command Line Tools.
+3. **Epic Games Launcher** (already in `/Applications`; otherwise `brew install --cask epic-games`): open it and sign
+   in. Go to **Unreal Engine → Library**, click **+** next to *Engine Versions* and pick **5.9**. Click **Install**,
+   then **Browse…** and choose `/Volumes/backuphome/EpicGames`. Under **Options**, untick the iOS, Android and
+   Linux target platforms (Mac only saves tens of GB). Click Install.
+4. **Build**: `zsh tools/mac/build_mac.sh`. It checks Xcode, generates `StarshipLanding (Mac).xcworkspace` and
+   builds the `StarshipLandingEditor` target. Then double-click `StarshipLanding.uproject`, or run the `open`
+   command the script prints. To use Xcode instead, open the workspace and build the *StarshipLandingEditor*
+   scheme with *My Mac* as the destination.
+5. Press **Play**, then follow "Terrain" below to build the site levels.
+
 ## Controls
 
 | Key | Action |
@@ -207,7 +258,7 @@ throttle, and runs the autopilot for every pad × vehicle × destination (7 pads
 included). The Python tests check Sites.json (only Starbase Pad B catches ships, Illinois fictional, LC-39B
 hypothetical with no tower), that the C++ test table matches Sites.json, terrain sizes and encoding, media
 licence rules (videos link-only, SpaceX flagged non-commercial) and that the committed manifest is in sync.
-CI (`.github/workflows/unreal-ci.yml`) runs both, on Linux and Windows, plus a 50 MB / no-media guard.
+CI (`.github/workflows/unreal-ci.yml`) runs both, on Linux, Windows and macOS (Apple clang), plus a 50 MB / no-media guard.
 
 ## What is verified
 
