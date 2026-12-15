@@ -1,0 +1,93 @@
+{
+  "$comment": "Terrain tiles for Unreal Landscapes. size_px must be a valid UE landscape size (127, 253, 505, 1009, 2017, 4033, 8129). ref = the point that becomes Unreal Z=0 (the pad).",
+  "tiles": [
+    {
+      "id": "starbase",
+      "kind": "earth",
+      "name": "Starbase, Boca Chica, TX",
+      "center": {
+        "lat": 25.99641,
+        "lon": -97.15624
+      },
+      "ref": {
+        "lat": 25.9960802,
+        "lon": -97.154419,
+        "note": "Pad A flame trench (https://www.openstreetmap.org/way/1549519359)"
+      },
+      "size_px": 4033,
+      "resolution_m": 1
+    },
+    {
+      "id": "lc39a",
+      "kind": "earth",
+      "name": "KSC LC-39A, FL",
+      "center": {
+        "lat": 28.6082721,
+        "lon": -80.6008052
+      },
+      "ref": {
+        "lat": 28.6082721,
+        "lon": -80.6008052,
+        "note": "LC-39A Starship pad (https://www.openstreetmap.org/relation/22914454)"
+      },
+      "size_px": 2017,
+      "resolution_m": 1
+    },
+    {
+      "id": "lc39b",
+      "kind": "earth",
+      "name": "KSC LC-39B, FL (NASA SLS pad; Starship use hypothetical)",
+      "center": {
+        "lat": 28.62722,
+        "lon": -80.62083
+      },
+      "ref": {
+        "lat": 28.62722,
+        "lon": -80.62083,
+        "note": "LC-39B pad coordinates, Wikipedia infobox: https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B"
+      },
+      "size_px": 2017,
+      "resolution_m": 1
+    },
+    {
+      "id": "slc37",
+      "kind": "earth",
+      "name": "Cape Canaveral SLC-37, FL",
+      "center": {
+        "lat": 28.5351387,
+        "lon": -80.5679417
+      },
+      "ref": {
+        "lat": 28.5351387,
+        "lon": -80.5679417,
+        "note": "SLC-37A tower (https://www.openstreetmap.org/way/1533416748)"
+      },
+      "size_px": 2017,
+      "resolution_m": 1
+    },
+    {
+      "id": "moon_site01",
+      "kind": "moon",
+      "name": "Moon, south pole LOLA Site 01 (connecting ridge)",
+      "dem_url": "https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_final_adj_5mpp_surf.tif",
+      "size_px": 2017,
+      "note": "Native 5 m/pix polar stereographic; centre crop."
+    },
+    {
+      "id": "mars_jezero",
+      "kind": "mars",
+      "name": "Mars, Jezero crater (Mars 2020 TRN HiRISE DTM mosaic)",
+      "dem_url": "https://planetarymaps.usgs.gov/mosaic/mars2020_trn/HiRISE/JEZ_hirise_soc_006_DTM_MOLAtopography_DeltaGeoid_1m_Eqc_latTs0_lon0_blend40.tif",
+      "size_px": 4033,
+      "resolution_m": 1,
+      "fallback": {
+        "center": {
+          "lat": 18.38,
+          "lon": 77.58,
+          "source": "https://en.wikipedia.org/wiki/Jezero_(crater)"
+        },
+        "size_px": 1009
+      }
+    }
+  ]
+}

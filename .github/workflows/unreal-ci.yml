@@ -1,0 +1,42 @@
+name: unreal-ci
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  flightcore:
+    name: FlightCore physics (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S unreal/tests/flightcore -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build (warnings are errors; MSVC /W4 matches the UE compiler on Ram's PC)
+        run: cmake --build build --config Release
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  pipelines:
+    name: Terrain, media and site data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy pillow
+      - run: python -m unittest discover -s tools/tests -v
+      - name: No file over 50 MB, no media committed
+        run: |
+          big=$(git ls-files -z | xargs -0 du -k | awk '$1 > 51200 {print $2}')
+          if [ -n "$big" ]; then echo "too large: $big"; exit 1; fi
+          if git ls-files | grep -Ei '\.(mp4|mov|webm|r16|zip|glb|fbx)$'; then echo "media or raw data committed"; exit 1; fi

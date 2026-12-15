@@ -1,0 +1,244 @@
+// FlightCore: engine-independent flight physics for the Starship landing sim.
+//
+// Plain C++17 with no Unreal headers, so the same code compiles inside the UE module
+// and in the CI test harness (unreal/tests/flightcore). Ported from the Three.js build
+// (PR #2, src/physics and src/sim). Units are SI. Frame: +Y up, X east, Z south.
+// The Unreal side converts to centimetres and Z-up (see StarshipPawn.cpp).
+//
+// Every constant has a source URL or is marked "game assumption".
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace FlightCore
+{
+	constexpr double Pi = 3.14159265358979323846;
+
+	// Conventional standard gravity, used only to turn Isp into mass flow.
+	// https://physics.nist.gov/cgi-bin/cuu/Value?gn
+	constexpr double G0 = 9.80665;
+
+	// game assumption: fixed 120 Hz physics step.
+	constexpr double FixedDt = 1.0 / 120.0;
+
+	enum class EBody { Earth, Moon, Mars };
+	enum class EVehicle { Ship, Booster };
+
+	struct FVec3 { double X = 0, Y = 0, Z = 0; };
+	struct FQuat4 { double W = 1, X = 0, Y = 0, Z = 0; };
+
+	struct FBodyConstants
+	{
+		EBody Id;
+		const char* Name;
+		double G;           // m/s^2
+		double Rho0;        // kg/m^3 at the surface; 0 means no drag
+		double ScaleHeight; // m
+		bool bAtmosphere;
+	};
+
+	struct FEngineConstants
+	{
+		const char* Name;
+		double ThrustSL;  // N, one engine
+		double ThrustVac; // N, one engine
+		double IspSL;     // s
+		double IspVac;    // s
+	};
+
+	struct FVehicleConstants
+	{
+		EVehicle Id;
+		const char* Name;
+		double Height;             // m
+		double Diameter;           // m
+		double DryMass;            // kg (game assumption, see .cpp)
+		double PropellantCapacity; // kg
+		int EngineCount;
+		int MaxLandingEngines;
+		FEngineConstants Engine;
+		double MinThrottle;
+		double MaxGimbal;  // rad
+		double RcsTorque;  // N*m
+		double CdAxial;
+		double CdBroadside;
+	};
+
+	struct FLandingTolerances
+	{
+		double MaxAbsVerticalSpeed;
+		double MaxHorizontalSpeed;
+		double MaxTiltDeg;
+		double MaxPositionError;
+		double Altitude;     // target base altitude, m
+		double AltitudeBand; // allowed |altitude error|, m
+	};
+
+	const FBodyConstants& GetBody(EBody Body);
+	const FVehicleConstants& GetVehicle(EVehicle Vehicle);
+	const FEngineConstants& RaptorSeaLevel();
+	const FEngineConstants& RaptorVacuum();
+	FLandingTolerances PadTolerances();
+	FLandingTolerances CatchTolerances();
+
+	// game assumption: chopstick pin line height on a ~144 m tower, and pins 4 m below the nose.
+	constexpr double ChopstickAltitudeM = 100.0;
+	constexpr double PinBelowNoseM = 4.0;
+	double CatchBaseAltitude(const FVehicleConstants& V);
+
+	// Math
+	double Clamp(double V, double Lo, double Hi);
+	FVec3 Add(const FVec3& A, const FVec3& B);
+	FVec3 Sub(const FVec3& A, const FVec3& B);
+	FVec3 Scale(const FVec3& A, double S);
+	double Dot(const FVec3& A, const FVec3& B);
+	FVec3 Cross(const FVec3& A, const FVec3& B);
+	double Length(const FVec3& A);
+	FVec3 Normalize(const FVec3& A);
+	FQuat4 MulQuat(const FQuat4& A, const FQuat4& B);
+	FQuat4 NormalizeQuat(const FQuat4& Q);
+	FQuat4 QuatAxisAngle(const FVec3& Axis, double Angle);
+	FVec3 RotateVec(const FQuat4& Q, const FVec3& V);
+	FVec3 InverseRotateVec(const FQuat4& Q, const FVec3& V);
+	FQuat4 IntegrateQuat(const FQuat4& Q, const FVec3& W, double Dt);
+	inline double Deg(double R) { return R * 180.0 / Pi; }
+	inline double Rad(double D) { return D * Pi / 180.0; }
+
+	// State: CG position, world velocity, body-to-world quaternion, body angular velocity.
+	struct FState
+	{
+		FVec3 P;
+		FVec3 V;
+		FQuat4 Q;
+		FVec3 W; // body frame, rad/s
+		double Propellant = 0; // kg
+	};
+
+	struct FControl
+	{
+		int Engines = 0;
+		double Throttle = 0;
+		double GimbalX = 0;
+		double GimbalZ = 0;
+		double RcsX = 0, RcsY = 0, RcsZ = 0;
+	};
+
+	struct FKinematics
+	{
+		FVec3 Nose;
+		FVec3 Base;
+		FVec3 BaseVel;
+		double TiltRad = 0;
+	};
+
+	FKinematics ComputeKinematics(const FState& S, double Length);
+	double AtmosphericDensity(const FBodyConstants& Body, double AltitudeM);
+	FVec3 AerodynamicDrag(const FBodyConstants& Body, double Altitude, const FVec3& Velocity, const FVec3& Nose,
+		const FVehicleConstants& V);
+	double MassFlowRate(double ThrustN, double IspS);
+	void EnginePerformance(const FEngineConstants& E, const FBodyConstants& Body, double AltitudeM, double& OutThrust, double& OutIsp);
+	FVec3 ThrustBodyDirection(double GimbalX, double GimbalZ);
+	FVec3 GimbalMoment(double Height, double Thrust, double GimbalX, double GimbalZ);
+	double PitchInertia(const FVehicleConstants& V, double Mass);
+	double RollInertia(const FVehicleConstants& V, double Mass);
+
+	struct FStepInfo { double Thrust = 0; int Engines = 0; double Throttle = 0; };
+	FState StepVehicle(const FState& S, const FControl& C, const FBodyConstants& Body, const FVehicleConstants& V, double Dt, FStepInfo* OutInfo = nullptr);
+
+	struct FLandingSample
+	{
+		double VerticalSpeed = 0;
+		double HorizontalSpeed = 0;
+		double TiltDeg = 0;
+		double PositionError = 0;
+		double BaseAltitude = 0;
+		bool bCrashed = false;
+	};
+
+	struct FLandingScore
+	{
+		bool bSuccess = false;
+		int Score = 0; // 0..1000
+		bool bCrashed = false;
+		std::vector<std::string> Reasons;
+	};
+
+	FLandingScore ScoreLanding(const FLandingSample& Sample, const FLandingTolerances& Tol);
+
+	struct FGuidanceTarget
+	{
+		FBodyConstants Body;
+		FVehicleConstants Vehicle;
+		double TargetX = 0;
+		double TargetZ = 0;
+		double TargetBaseAlt = 0;
+		bool bCatch = false;
+	};
+
+	// Suicide-burn guidance plus a rate-command attitude loop (port of src/physics/autopilot.ts).
+	class FAutopilot
+	{
+	public:
+		explicit FAutopilot(const FGuidanceTarget& InTarget) : Target(InTarget) {}
+		FControl Act(const FState& S, std::string& OutPhase);
+	private:
+		void PickThrottle(double DesiredThrust, double ThrustPerEngine, int& OutEngines, double& OutThrottle);
+		FVec3 RcsCommand(const FState& S, const FVec3& Nose, const FVec3& DesiredUp, double Mass) const;
+		FGuidanceTarget Target;
+		long long Tick = 0;
+		int Flipping = -1; // -1 unset, 0 no, 1 yes
+	};
+
+	// Scenario: where and how the terminal descent starts.
+	struct FScenario
+	{
+		EVehicle VehicleId = EVehicle::Ship;
+		EBody BodyId = EBody::Earth;
+		FVehicleConstants Vehicle{};
+		bool bCatch = false;
+		double TargetX = 0;
+		double TargetZ = 0;
+		double TargetBaseAlt = 0;
+		FState Initial;
+		FLandingTolerances Tolerances{};
+	};
+
+	// bPadHasTower / bPadShipCatch come from the site data (Content/Data/Sites.json).
+	// Earth catches: Super Heavy at any tower; the ship only where a source says the tower can catch it
+	// (Starbase Pad B / OLP-2: https://en.wikipedia.org/wiki/SpaceX_Starbase).
+	FScenario MakeScenario(EVehicle Vehicle, EBody Body, double PadX, double PadZ, bool bPadHasTower, bool bPadShipCatch);
+
+	enum class EOutcome { Flying, Touchdown, HardImpact, Catch, MissedChopsticks, TimedOut };
+	const char* OutcomeName(EOutcome O);
+
+	// Live flight session: used by the pawn every tick and by the headless test runner.
+	class FFlightSession
+	{
+	public:
+		explicit FFlightSession(const FScenario& InScenario);
+		// Advance one fixed step. If bAutopilot is false, ManualControl is used.
+		EOutcome Step(bool bAutopilot, const FControl& ManualControl);
+		const FState& GetState() const { return State; }
+		const FScenario& GetScenario() const { return Scenario; }
+		const FLandingScore& GetScore() const { return Score; }
+		const std::string& GetPhase() const { return Phase; }
+		const FStepInfo& GetLastStep() const { return LastStep; }
+		double GetTime() const { return Time; }
+		EOutcome GetOutcome() const { return Outcome; }
+		FLandingSample Sample(bool bCrashed) const;
+	private:
+		FScenario Scenario;
+		FAutopilot Pilot;
+		FState State;
+		FLandingScore Score;
+		FStepInfo LastStep;
+		std::string Phase = "init";
+		double Time = 0;
+		double Hold = 0;
+		EOutcome Outcome = EOutcome::Flying;
+	};
+
+	struct FRunResult { EOutcome Outcome; FLandingScore Score; double Time; };
+	FRunResult RunAutopilot(const FScenario& Scenario, double MaxTime = 180.0);
+}

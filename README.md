@@ -14,4 +14,6 @@ A playable 3D game that simulates SpaceX Starship landings.
 Visual reference comes only from SpaceX's official public images and videos, SpaceX render videos, and NASA images and videos for Moon content. Each asset keeps its license and attribution. NASA media is generally public domain. SpaceX Flickr images are CC BY-NC. This project is for personal, non-commercial use, and nothing is redistributed publicly.
 
 ## Status
-Work in progress. How to launch each scenario will be added here once the first playable build lands.
+Work in progress.
+* **Unreal Engine 5.9 (C++)** — the current direction, in [`unreal/`](unreal/README.md): Windows setup, build steps, terrain and media pipelines, controls and licensing.
+* Three.js web version — PR #2 (`arena/final`), kept for reference.

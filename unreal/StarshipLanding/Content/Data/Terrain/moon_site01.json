@@ -1,0 +1,40 @@
+{
+  "id": "moon_site01",
+  "name": "Moon, south pole LOLA Site 01 (connecting ridge)",
+  "size_px": 2017,
+  "elev_min_m": 464.73,
+  "elev_max_m": 1959.496,
+  "mapped_range_m": [
+    464.73,
+    1959.496
+  ],
+  "ref_elev_m": 1944.767,
+  "nodata_filled_fraction": 0.0,
+  "ue_import": {
+    "scale_x_cm": 500.0,
+    "scale_y_cm": 500.0,
+    "scale_z_percent": 291.94659,
+    "location_z_cm": -73265.41,
+    "footprint_m": 10080.0
+  },
+  "crs": "Moon south polar stereographic (MOON_ME, DE421), metres",
+  "pixel_m": 5.0,
+  "window_xy_m": [
+    -16040.0,
+    -6960.0
+  ],
+  "ref": {
+    "note": "tile centre"
+  },
+  "color_note": "Hillshade-derived grey; LOLA has no colour. Replace with an LROC NAC mosaic if you have one.",
+  "sources": {
+    "elevation": {
+      "name": "NASA GSFC PGDA High-Resolution LOLA Topography for Lunar South Pole Sites (5 m/pix)",
+      "url": "https://pgda.gsfc.nasa.gov/products/78",
+      "license": "NASA data; generally not subject to US copyright. Acknowledge NASA. Cite Barker et al. (2021), doi:10.1016/j.pss.2020.105119.",
+      "credit": "NASA GSFC / LRO LOLA team (Barker et al. 2021)",
+      "commercial_ok": true
+    }
+  },
+  "generated": "2026-12-15T12:44:48-0800"
+}

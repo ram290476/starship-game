@@ -1,0 +1,47 @@
+{
+  "id": "mars_jezero",
+  "name": "Mars, Jezero crater (Mars 2020 TRN HiRISE DTM mosaic)",
+  "size_px": 4033,
+  "elev_min_m": -2579.412,
+  "elev_max_m": -2410.448,
+  "mapped_range_m": [
+    -2579.412,
+    -2410.448
+  ],
+  "ref_elev_m": -2475.616,
+  "nodata_filled_fraction": 0.0,
+  "ue_import": {
+    "scale_x_cm": 100.0,
+    "scale_y_cm": 100.0,
+    "scale_z_percent": 33.000803,
+    "location_z_cm": -1931.36,
+    "footprint_m": 4032.0
+  },
+  "crs": "Mars equirectangular (sphere R=3396190 m, lat_ts=0, lon_0=0), metres",
+  "pixel_m": 1.0,
+  "center_latlon": [
+    18.48144,
+    77.42377
+  ],
+  "ref": {
+    "note": "tile centre"
+  },
+  "color_note": "Viking MDIM 2.1 colour (1 km/pix, upsampled) multiplied by a hillshade of the DEM.",
+  "sources": {
+    "elevation": {
+      "name": "USGS Mars 2020 Terrain Relative Navigation HiRISE DTM Mosaic (1 m)",
+      "url": "https://doi.org/10.5066/P9REJ9JN",
+      "license": "CC0 1.0 (USGS data release)",
+      "credit": "USGS Astrogeology Science Center (Fergason et al. 2020); HiRISE: NASA/JPL/University of Arizona",
+      "commercial_ok": true
+    },
+    "color": {
+      "name": "USGS Astropedia Mars Viking Colorized Global Mosaic (MDIM 2.1), 1 km/pix",
+      "url": "https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m",
+      "license": "Public domain",
+      "credit": "USGS Astrogeology Science Center / NASA",
+      "commercial_ok": true
+    }
+  },
+  "generated": "2026-12-15T12:45:00-0800"
+}
