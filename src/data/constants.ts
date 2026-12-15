@@ -29,23 +29,17 @@ export interface BodyConstants {
 }
 
 /**
- * Gravity values follow the scenario spec (Earth 9.81, Moon 1.62, Mars 3.71).
- * They match public figures at the stated precision:
- * - Earth 9.81 is standard gravity 9.80665 rounded to three significant figures.
- *   NASA's Earth fact sheet lists mean surface gravity 9.820 and notes the
- *   CODATA standard value 9.80665:
- *   https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html
- * - Moon surface gravity 1.62:
- *   https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html
- * - Mars equatorial gravity 3.71 (JPL). NASA's mean surface gravity is 3.73:
- *   https://ssd.jpl.nasa.gov/planets/phys_par.html
- *   https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html
+ * Mean surface gravity from the NASA planetary fact sheets:
+ * - Earth 9.820 m/s^2: https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html
+ * - Moon 1.62 m/s^2: https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html
+ * - Mars 3.73 m/s^2: https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html
+ * Flat-surface, constant-g model (game assumption; fine over a few km of descent).
  */
 export const BODIES: Record<BodyId, BodyConstants> = {
   earth: {
     id: "earth",
     name: "Earth",
-    g: 9.81,
+    g: 9.82,
     // NASA Earth fact sheet: surface density 1.217 kg/m^3, scale height 8.5 km.
     // https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html
     rho0: 1.217,
@@ -68,11 +62,11 @@ export const BODIES: Record<BodyId, BodyConstants> = {
   mars: {
     id: "mars",
     name: "Mars",
-    g: 3.71,
+    g: 3.73,
     // NASA Mars fact sheet: surface density ~0.016 kg/m^3, scale height 11.0 km.
     // https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html
     rho0: 0.016,
-    scaleHeight: 11100,
+    scaleHeight: 11000,
     atmosphere: true,
     sky: "#c46a45",
   },
@@ -98,6 +92,8 @@ const tf = (tonnesForce: number) => tonnesForce * 1000 * G0;
  * https://en.wikipedia.org/wiki/SpaceX_Raptor
  * Block 3 Super Heavy specific impulse SL 330 s / vac 350 s:
  * https://en.wikipedia.org/wiki/SpaceX_Super_Heavy
+ * (The Starship infobox lists 327 s at sea level; the ship's sea-level Raptors use
+ * the Block 3 330 s figure here too. No Raptor 3-specific Isp is published.)
  * Raptor Vacuum specific impulse 380 s (upper-stage vacuum engines):
  * https://en.wikipedia.org/wiki/SpaceX_Starship
  */
@@ -109,6 +105,11 @@ export const RAPTOR_SL: EngineConstants = {
   ispVac: 350,
 };
 
+/**
+ * // game assumption: no Raptor Vacuum thrust figure is in the grounding pack.
+ * 275 tf matches Raptor 3 vacuum thrust; SpaceX's ship total of 1,614 tf over
+ * 6 engines is about 269 tf each (https://www.spacex.com/vehicles/starship/).
+ */
 export const RAPTOR_VAC: EngineConstants = {
   name: "Raptor Vacuum",
   // game assumption: sea-level thrust of the vacuum nozzle is not separately
@@ -130,6 +131,8 @@ export interface VehicleConstants {
   dryMass: number;
   /** Kilograms. Full-tank capacity, not the terminal-descent load. */
   propellantCapacity: number;
+  /** Total engines on the vehicle (sourced). */
+  engineCount: number;
   /** How many engines the landing burn may light. */
   maxLandingEngines: number;
   engine: EngineConstants;
@@ -169,8 +172,13 @@ export const VEHICLES: Record<VehicleId, VehicleConstants> = {
     name: "Starship",
     height: 52,
     diameter: 9,
+    // game assumption: no official Block 3 ship dry mass is published. 100 t is Musk's 2021
+    // "roughly 100 t" for an early ship: https://en.wikipedia.org/wiki/SpaceX_Starship
     dryMass: 100_000,
+    // Block 3 ship propellant 1,600 t: https://www.spacex.com/vehicles/starship/
     propellantCapacity: 1_600_000,
+    // 6 Raptors: three sea-level Raptors and three Raptor Vacuum: https://www.spacex.com/vehicles/starship/
+    engineCount: 6,
     // game assumption: Earth and Mars landing burns light the three sea-level
     // engines. The lunar case swaps in the three vacuum engines (see scenario).
     maxLandingEngines: 3,
@@ -188,8 +196,13 @@ export const VEHICLES: Record<VehicleId, VehicleConstants> = {
     name: "Super Heavy",
     height: 72,
     diameter: 9,
+    // game assumption: no official Block 3 booster dry mass. 275 t is the Wikipedia infobox figure
+    // (listed under Block 2; a note there says 200 t): https://en.wikipedia.org/wiki/SpaceX_Super_Heavy
     dryMass: 275_000,
+    // Block 3 booster propellant 3,650 t: https://www.spacex.com/vehicles/starship/
     propellantCapacity: 3_650_000,
+    // 33 Raptors, 13 maneuverable in the center: https://www.spacex.com/vehicles/starship/
+    engineCount: 33,
     // 13 center engines are the maneuverable set (SpaceX spec page above).
     maxLandingEngines: 13,
     engine: RAPTOR_SL,
@@ -203,14 +216,10 @@ export const VEHICLES: Record<VehicleId, VehicleConstants> = {
 };
 
 /**
- * Original Starbase integration tower height, 146 m.
- * https://www.guinnessworldrecords.com/world-records/694843-tallest-launch-tower
- * Later towers are publicly described as the same stacked-module design.
- */
-export const TOWER_HEIGHT_M = 146;
-
-/**
- * // game assumption: height of the chopstick pin line on a 146 m tower.
+ * Tower heights are per pad, from OpenStreetMap height tags (143 m to 144.5 m);
+ * see src/data/sites/*.ts.
+ *
+ * // game assumption: height of the chopstick pin line on a ~144 m tower.
  * Real catch photos show the arms well above the mount and below the tower top.
  */
 export const CHOPSTICK_ALTITUDE_M = 100;
@@ -264,7 +273,8 @@ export interface LandingTolerances {
 
 /**
  * Playable success windows.
- * // game assumption. Public catch footage is a precision task; these bands are
+ * // game assumption. SpaceX publishes no catch or landing tolerances
+ * (position, speed, tilt); see grounding/GROUNDING.md section 3c. Public catch footage is a precision task; these bands are
  * wider than a real chopstick window so a keyboard landing is possible, and
  * still tight enough that a crash or a miss fails.
  */

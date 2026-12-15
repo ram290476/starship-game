@@ -135,7 +135,8 @@ export function makeScenario(sel: Selection): Scenario {
   const baseVehicle = VEHICLES[sel.vehicle];
   const vehicle: VehicleConstants =
     sel.vehicle === "ship" && sel.dest === "moon" ? { ...baseVehicle, engine: RAPTOR_VAC } : baseVehicle;
-  const catchLanding = sel.vehicle === "booster" && sel.dest === "earth" && pad.tower;
+  // Earth catches: Super Heavy at any tower; the ship only where a source says the tower can catch it.
+  const catchLanding = sel.dest === "earth" && pad.tower && (sel.vehicle === "booster" || pad.shipCatch);
   const targetBaseAlt = catchLanding ? catchBaseAltitude(vehicle) : 0;
   const start = STARTS[sel.vehicle][sel.dest];
   const pitch = (-start.pitchDeg * Math.PI) / 180;

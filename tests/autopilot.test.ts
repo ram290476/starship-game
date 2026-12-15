@@ -13,35 +13,38 @@ function tail(result: ReturnType<typeof runAutopilot>): string {
     result.outcome,
     `t=${result.time.toFixed(1)} phase=${result.phase}`,
     `score=${result.score.score} reasons=${result.score.reasons.join(",") || "none"}`,
-    `ratios vy=${result.score.ratios.vertical.toFixed(2)} hs=${result.score.ratios.horizontal.toFixed(2)} tilt=${result.score.ratios.tilt.toFixed(2)} pos=${result.score.ratios.position.toFixed(2)} alt=${result.score.ratios.altitude.toFixed(2)}`,
     ...rows.map((row) => `${row.t}s h=${row.h} vy=${row.vy} hs=${row.horiz} tilt=${row.tilt} ${row.phase} eng=${row.engines} prop=${row.prop}`),
   ].join("\n");
 }
 
-describe("autopilot landings", () => {
-  for (const vehicle of vehicles) {
-    for (const dest of dests) {
-      it(`${vehicle} on ${dest}`, () => {
-        const scenario = makeScenario({
-          vehicle,
-          site: "starbase",
-          pad: "A",
-          dest,
-          autopilot: true,
-        });
-        const result = runAutopilot(scenario);
-        expect(result.success, tail(result)).toBe(true);
-        expect(result.score.score).toBeGreaterThan(400);
-      });
+describe("autopilot lands every vehicle x destination from every site and pad", () => {
+  for (const site of Object.values(SITES)) {
+    for (const pad of site.pads) {
+      for (const vehicle of vehicles) {
+        for (const dest of dests) {
+          it(`${vehicle} -> ${dest} from ${site.id}/${pad.id}`, () => {
+            const scenario = makeScenario({ vehicle, site: site.id, pad: pad.id, dest, autopilot: true });
+            const result = runAutopilot(scenario);
+            expect(result.success, tail(result)).toBe(true);
+            expect(result.score.score).toBeGreaterThan(400);
+          });
+        }
+      }
     }
   }
 });
 
-describe("illinois site", () => {
-  it("is fictional and has ten pads", () => {
-    expect(SITES.illinois.fictional).toBe(true);
-    expect(SITES.illinois.pads).toHaveLength(10);
-    expect(SITES.illinois.pads.every((pad) => pad.tower === false)).toBe(true);
-    expect(SITES.illinois.fictionalNote.toLowerCase()).toContain("illinois");
+describe("catch rules", () => {
+  it("catches Super Heavy at a tower on Earth", () => {
+    expect(makeScenario({ vehicle: "booster", site: "starbase", pad: "A", dest: "earth", autopilot: true }).catch).toBe(true);
+  });
+  it("catches the ship only at Starbase Pad B (OLP-2)", () => {
+    expect(makeScenario({ vehicle: "ship", site: "starbase", pad: "B", dest: "earth", autopilot: true }).catch).toBe(true);
+    expect(makeScenario({ vehicle: "ship", site: "starbase", pad: "A", dest: "earth", autopilot: true }).catch).toBe(false);
+    expect(makeScenario({ vehicle: "ship", site: "lc39a", pad: "A", dest: "earth", autopilot: true }).catch).toBe(false);
+  });
+  it("never catches off Earth or without a tower", () => {
+    expect(makeScenario({ vehicle: "booster", site: "starbase", pad: "A", dest: "mars", autopilot: true }).catch).toBe(false);
+    expect(makeScenario({ vehicle: "booster", site: "illinois", pad: "1", dest: "earth", autopilot: true }).catch).toBe(false);
   });
 });

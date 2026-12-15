@@ -2,10 +2,9 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
   CHOPSTICK_ALTITUDE_M,
-  TOWER_HEIGHT_M,
   type BodyId,
 } from "../data/constants";
-import type { Site } from "../game/sites";
+import type { Pad, Site } from "../game/sites";
 import { SITES } from "../game/sites";
 import { kinematics } from "../physics/kinematics";
 import type { State } from "../physics/state";
@@ -150,9 +149,10 @@ export function createWorld(host: HTMLElement, scenario: Scenario): WorldView {
       } else {
         const alt = Math.max(0, focus.y - length * 0.42);
         if (alt < 640) {
-          const lookY = THREE.MathUtils.clamp(alt * 0.58, 36, 260);
+          // Frame both the vehicle and the pad: aim halfway up and back off with altitude.
+          const lookY = THREE.MathUtils.clamp((alt + length) * 0.5, 36, 360);
           camTarget.set(scenario.targetX, lookY, scenario.targetZ);
-          const back = 170 + alt * 0.62;
+          const back = 150 + (alt + length) * 1.1;
           camDesired.set(scenario.targetX + 78, lookY * 0.42 + 12, scenario.targetZ + back);
         } else {
           camDesired.set(focus.x + 48, focus.y + 16, focus.z + 64);
@@ -222,6 +222,8 @@ function buildTerrain(body: BodyId, site: Site, textures: { earth: THREE.Texture
     map = textures.moon;
     color = 0xd5d2cc;
   } else if (body === "mars") {
+    // USGS Viking MDIM 2.1 crop (not tileable), so mirror it to hide seams.
+    textures.mars.wrapS = textures.mars.wrapT = THREE.MirroredRepeatWrapping;
     textures.mars.repeat.set(5, 5);
     map = textures.mars;
     color = 0xe7b09a;
@@ -372,7 +374,7 @@ function buildSiteScenery(root: THREE.Group, site: Site, body: BodyId, arms: THR
     ring.position.set(pad.x, 1.25, pad.z);
     root.add(ring);
     if (showTowers && pad.tower) {
-      root.add(buildTower(pad.x, pad.z, arms));
+      root.add(buildTower(pad, arms));
     }
   }
   if (body === "earth" && site.tankFarm) {
@@ -386,9 +388,15 @@ function buildSiteScenery(root: THREE.Group, site: Site, body: BodyId, arms: THR
   }
 }
 
-function buildTower(x: number, z: number, arms: THREE.Group[]) {
+function buildTower(pad: Pad, arms: THREE.Group[]) {
   const g = new THREE.Group();
-  g.position.set(x + 26, 0, z);
+  const TOWER_HEIGHT_M = pad.towerHeight;
+  g.position.set(pad.towerX, 0, pad.towerZ);
+  // Local -X faces the launch mount, so the chopsticks swing over the pad.
+  const dx = pad.x - pad.towerX;
+  const dz = pad.z - pad.towerZ;
+  const mountDist = Math.hypot(dx, dz) || 26;
+  g.rotation.y = Math.atan2(dz, -dx);
   const steel = new THREE.MeshStandardMaterial({ color: 0xb7bcc2, roughness: 0.46, metalness: 0.85 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x6d737a, roughness: 0.5, metalness: 0.7 });
   const cols: Array<[number, number]> = [
@@ -411,7 +419,7 @@ function buildTower(x: number, z: number, arms: THREE.Group[]) {
     }
   }
   const mount = new THREE.Mesh(new THREE.CylinderGeometry(16, 18, 6, 6), dark);
-  mount.position.set(-26, 3, 0);
+  mount.position.set(-mountDist, 3, 0);
   g.add(mount);
 
   const armY = CHOPSTICK_ALTITUDE_M;
@@ -440,7 +448,7 @@ function buildTankFarm(x: number, z: number) {
   for (let i = 0; i < 8; i += 1) {
     const h = 18 + (i % 3) * 6;
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, h, 20), shell);
-    tank.position.set(x + (i % 4) * 18, h / 2, z + Math.floor(i / 4) * 20);
+    tank.position.set(x - 27 + (i % 4) * 18, h / 2, z - 10 + Math.floor(i / 4) * 20);
     tank.castShadow = true;
     g.add(tank);
     const stripe = new THREE.Mesh(new THREE.CylinderGeometry(6.7, 6.7, 1.2, 20), band);

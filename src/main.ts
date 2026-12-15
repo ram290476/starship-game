@@ -40,7 +40,16 @@ app.innerHTML = `
       <button id="random" class="btn ghost" type="button">Randomize</button>
     </div>
     <p id="fictional" class="note" hidden></p>
+    <p id="pad-status" class="brief"></p>
     <p id="brief" class="brief"></p>
+    <details class="controls-help">
+      <summary>Manual controls</summary>
+      <ul>
+        <li><kbd>Shift</kbd>/<kbd>F</kbd> throttle up · <kbd>Ctrl</kbd>/<kbd>V</kbd> down · <kbd>X</kbd> cut engines</li>
+        <li><kbd>W</kbd>/<kbd>S</kbd> pitch · <kbd>A</kbd>/<kbd>D</kbd> yaw · <kbd>Q</kbd>/<kbd>E</kbd> roll (gimbal + RCS)</li>
+        <li><kbd>T</kbd> toggle autopilot · <kbd>C</kbd> camera · <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>Esc</kbd> setup</li>
+      </ul>
+    </details>
     <div class="links">
       <button id="open-credits" type="button">Credits</button>
     </div>
@@ -88,8 +97,11 @@ app.innerHTML = `
       <li><a href="https://www.flickr.com/photos/spacex/51370391101/" target="_blank" rel="noreferrer">Flickr photo 51370391101</a> — Official SpaceX Photos, CC BY-NC 2.0. Non-commercial use.</li>
       <li><a href="https://svs.gsfc.nasa.gov/2915/" target="_blank" rel="noreferrer">Blue Marble</a> — NASA SVS, public domain. Earth globe and color reference.</li>
       <li><a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noreferrer">CGI Moon Kit / LRO color</a> — NASA SVS, public domain. Lunar surface and the Moon in the Earth sky.</li>
-      <li><a href="https://science.nasa.gov/photojournal/global-color-views-of-mars/" target="_blank" rel="noreferrer">PIA00407</a> — NASA/JPL/USGS Viking global color, public domain. Mars surface.</li>
+      <li><a href="https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m" target="_blank" rel="noreferrer">Mars Viking Colorized Global Mosaic (MDIM 2.1)</a> — USGS Astrogeology / NASA, public domain. Mars ground, cropped over Isidis Planitia.</li>
+      <li>Pad, tower and tank-farm positions: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, ODbL.</li>
+      <li>Gravity and atmosphere: <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noreferrer">NASA planetary fact sheets</a>. Vehicle figures: <a href="https://www.spacex.com/vehicles/starship/" target="_blank" rel="noreferrer">SpaceX Starship page</a> and Wikipedia (sources are in src/data/constants.ts).</li>
     </ul>
+    <p>Dry masses, landing and catch tolerances, and schematic positions are game assumptions. The Illinois site is fictional.</p>
     <p>No SpaceX video is hosted here. Official films stay on SpaceX and NASA sites, for example <a href="https://www.youtube.com/watch?v=hI9HQfCAw64" target="_blank" rel="noreferrer">Starship Flight 5</a> and the <a href="https://www.spacex.com/launches/starship-flight-5" target="_blank" rel="noreferrer">Flight 5 mission page</a>.</p>
     <p>Vehicle geometry in the sim is procedural. It is not a SpaceX model.</p>
     <button id="close-credits" class="btn" type="button">Close</button>
@@ -108,6 +120,7 @@ const destSel = must<HTMLSelectElement>("#dest");
 const autoBox = must<HTMLInputElement>("#autopilot");
 const fictionalEl = must("#fictional");
 const briefEl = must("#brief");
+const padStatusEl = must("#pad-status");
 
 for (const site of Object.values(SITES)) {
   const opt = document.createElement("option");
@@ -154,7 +167,7 @@ function fillPads() {
   for (const pad of site.pads) {
     const opt = document.createElement("option");
     opt.value = pad.id;
-    opt.textContent = pad.name;
+    opt.textContent = pad.name + (pad.shipCatch ? " (booster + ship catch)" : pad.tower ? " (booster catch)" : " (no tower)");
     padSel.append(opt);
   }
   if (site.pads.some((pad) => pad.id === previous)) padSel.value = previous;
@@ -167,6 +180,12 @@ function refreshBrief() {
   try {
     const next = makeScenario(currentSelection());
     briefEl.textContent = next.briefing;
+    const site = SITES[siteSel.value as SiteId];
+    const pad = findPad(site, padSel.value);
+    if (pad) {
+      const where = pad.lat !== null && pad.lon !== null ? `${pad.lat.toFixed(4)}°, ${pad.lon.toFixed(4)}° · ` : "";
+      padStatusEl.textContent = `${where}${pad.status}${next.bodyId !== "earth" ? " · Off Earth the pad layout is reused as the landing zone." : ""}`;
+    }
     if (mode === "setup") mountPreview(next);
   } catch {
     briefEl.textContent = "";
@@ -227,7 +246,7 @@ function launch(sel: Selection) {
   resultEl.hidden = true;
   hudEl.hidden = false;
   must("#mission-title").textContent = `${scenario.vehicle.name} · ${BODIES[scenario.bodyId].name}`;
-  must("#mission-sub").textContent = `${scenario.siteName} · ${scenario.padName}${scenario.catch ? " · chopstick catch" : " · pad landing"}`;
+  must("#mission-sub").textContent = `${scenario.bodyId === "earth" ? "" : "Landing zone laid out like "}${scenario.siteName} · ${scenario.padName}${scenario.catch ? " · chopstick catch" : " · pad landing"}`;
   const badge = must("#mission-badge");
   badge.hidden = !scenario.fictional;
   world?.dispose();
