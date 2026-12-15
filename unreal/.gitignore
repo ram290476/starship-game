@@ -6,6 +6,9 @@ StarshipLanding/DerivedDataCache/
 StarshipLanding/.vs/
 StarshipLanding/*.sln
 StarshipLanding/*.vsconfig
+StarshipLanding/*.xcworkspace/
+# Per-machine overrides (cache paths); see tools/mac/setup_backuphome.sh
+StarshipLanding/Config/UserEngine.ini
 # Large generated / downloaded data: rebuild with tools/terrain and tools/media
 TerrainData/
 ExternalMedia/
