@@ -13,7 +13,7 @@ class STARSHIPLANDING_API AStarshipCinematicCamera : public ACineCameraActor
 {
 	GENERATED_BODY()
 public:
-	AStarshipCinematicCamera();
+	explicit AStarshipCinematicCamera(const FObjectInitializer& ObjectInitializer);
 	void SetTarget(AStarshipPawn* InTarget);
 	virtual void Tick(float DeltaSeconds) override;
 	// Fraction of the frame height the vehicle should fill.
