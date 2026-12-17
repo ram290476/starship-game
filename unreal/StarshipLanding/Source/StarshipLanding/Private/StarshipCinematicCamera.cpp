@@ -2,7 +2,8 @@
 #include "StarshipPawn.h"
 #include "CineCameraComponent.h"
 
-AStarshipCinematicCamera::AStarshipCinematicCamera()
+AStarshipCinematicCamera::AStarshipCinematicCamera(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
 {
 	PrimaryActorTick.bCanEverTick = true;
 }
