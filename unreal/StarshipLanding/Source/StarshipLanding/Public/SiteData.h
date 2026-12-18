@@ -20,6 +20,9 @@ struct FPadInfo
 	UPROPERTY(BlueprintReadOnly) bool bShipCatch = false;
 	UPROPERTY(BlueprintReadOnly) FString Status;
 	UPROPERTY(BlueprintReadOnly) FString Source;
+	// Optional EnvKit variant names (empty -> fallback to procedural ALaunchTowerProp / ALaunchPadProp).
+	UPROPERTY(BlueprintReadOnly) FString TowerVariant;
+	UPROPERTY(BlueprintReadOnly) FString MountVariant;
 };
 
 USTRUCT(BlueprintType)

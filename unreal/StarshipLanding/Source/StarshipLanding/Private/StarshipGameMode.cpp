@@ -1,5 +1,6 @@
 #include "StarshipGameMode.h"
 #include "LaunchSiteProps.h"
+#include "TowerKitActor.h"
 #include "StarshipCinematicCamera.h"
 #include "StarshipHUD.h"
 #include "StarshipLanding.h"
@@ -233,9 +234,20 @@ void AStarshipGameMode::SpawnSiteProps()
 	for (const FPadInfo& Pad : Site->Pads)
 	{
 		const FVector PadCm(Pad.LocalM.X * 100.0, Pad.LocalM.Y * 100.0, -50.0);
-		ALaunchPadProp* PadActor = GetWorld()->SpawnActor<ALaunchPadProp>(ALaunchPadProp::StaticClass(), FTransform(PadCm));
-		if (PadActor) { PadActor->Configure(Pad.bHasTower); }
-		if (Pad.bHasTower)
+		const bool bUseTowerKit = Pad.bHasTower && ATowerKitActor::HasTowerKit(Pad.TowerVariant);
+		const bool bUseMountKit = bUseTowerKit && ATowerKitActor::HasMountKit(Pad.MountVariant);
+		if (!bUseMountKit)
+		{
+			ALaunchPadProp* PadActor = GetWorld()->SpawnActor<ALaunchPadProp>(ALaunchPadProp::StaticClass(), FTransform(PadCm));
+			if (PadActor) { PadActor->Configure(Pad.bHasTower); }
+		}
+		if (bUseTowerKit)
+		{
+			const FVector TowerCm(Pad.TowerLocalM.X * 100.0, Pad.TowerLocalM.Y * 100.0, 0.0);
+			ATowerKitActor* Kit = GetWorld()->SpawnActor<ATowerKitActor>(ATowerKitActor::StaticClass(), FTransform(TowerCm));
+			if (Kit) { Kit->Configure(Pad.TowerVariant, bUseMountKit ? Pad.MountVariant : FString(), Pad.TowerHeightM, PadCm, Pad.bShipCatch); }
+		}
+		else if (Pad.bHasTower)
 		{
 			const FVector TowerCm(Pad.TowerLocalM.X * 100.0, Pad.TowerLocalM.Y * 100.0, 0.0);
 			ALaunchTowerProp* Tower = GetWorld()->SpawnActor<ALaunchTowerProp>(ALaunchTowerProp::StaticClass(), FTransform(TowerCm));
