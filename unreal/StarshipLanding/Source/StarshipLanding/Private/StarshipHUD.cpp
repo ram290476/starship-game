@@ -100,6 +100,7 @@ void AStarshipHUD::DrawFlight()
 	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;
 	if (!Mode || !Session) { return; }
 
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, 0.55f), 14.f, 12.f, 520.f, 165.f);
 	float Y = 20.f;
 	const float X = 24.f;
 	Line(Mode->GetScenarioLabel(), X, Y, Accent, 1.1f);

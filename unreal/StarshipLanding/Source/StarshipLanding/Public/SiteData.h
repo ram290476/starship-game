@@ -35,6 +35,8 @@ struct FSiteInfo
 	UPROPERTY(BlueprintReadOnly) FString Level;
 	UPROPERTY(BlueprintReadOnly) FString TerrainId;
 	UPROPERTY(BlueprintReadOnly) TArray<FPadInfo> Pads;
+	UPROPERTY(BlueprintReadOnly) bool bHasTankFarm = false;
+	UPROPERTY(BlueprintReadOnly) FVector2D TankFarmLocalM = FVector2D::ZeroVector;
 	UPROPERTY(BlueprintReadOnly) TArray<FString> Sources;
 };
 

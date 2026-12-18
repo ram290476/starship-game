@@ -1,25 +1,66 @@
 #include "LaunchSiteProps.h"
 #include "FlightCore/FlightCore.h"
 #include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace LaunchSitePropsPrivate
 {
-	// game assumptions for placeholder geometry (no public engineering drawings are used).
-	constexpr double PadDiameterM = 40.0;
-	constexpr double MastWidthM = 9.0;
-	constexpr double ArmLengthM = 30.0;
-	constexpr double ArmGapM = 10.0;
+	constexpr double PadDiameterM = 56.0;
+	constexpr double BlastDiameterM = 20.0;
+	constexpr double TowerHalfSpanM = 5.5;  // 11 m square lattice truss
+	constexpr double ColumnWidthM = 1.35;
+	constexpr double ArmLengthM = 32.0;
+	constexpr double ArmGapM = 10.2;
+
+	UMaterialInterface* TryMat(const TCHAR* Path)
+	{
+		return LoadObject<UMaterialInterface>(nullptr, Path);
+	}
 }
 
 ALaunchPadProp::ALaunchPadProp()
 {
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
 	Slab = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Slab"));
-	SetRootComponent(Slab);
+	Slab->SetupAttachment(Root);
 	if (Cylinder.Succeeded()) { Slab->SetStaticMesh(Cylinder.Object); }
-	const double D = LaunchSitePropsPrivate::PadDiameterM;
-	Slab->SetRelativeScale3D(FVector(D, D, 1.0));
+	Slab->SetRelativeScale3D(FVector(LaunchSitePropsPrivate::PadDiameterM, LaunchSitePropsPrivate::PadDiameterM, 1.2));
+
+	BlastCircle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BlastCircle"));
+	BlastCircle->SetupAttachment(Root);
+	if (Cylinder.Succeeded()) { BlastCircle->SetStaticMesh(Cylinder.Object); }
+	BlastCircle->SetRelativeScale3D(FVector(LaunchSitePropsPrivate::BlastDiameterM, LaunchSitePropsPrivate::BlastDiameterM, 1.25));
+	BlastCircle->SetRelativeLocation(FVector(0.0, 0.0, 4.0));
+}
+
+void ALaunchPadProp::Configure(bool bWithOlmRing)
+{
+	using namespace LaunchSitePropsPrivate;
+	if (UMaterialInterface* Concrete = TryMat(TEXT("/Game/Materials/M_ConcretePad.M_ConcretePad"))) { Slab->SetMaterial(0, Concrete); }
+	UMaterialInterface* Dark = TryMat(TEXT("/Game/Materials/M_DarkMetal.M_DarkMetal"));
+	if (Dark) { BlastCircle->SetMaterial(0, Dark); }
+
+	if (!bWithOlmRing) { return; }
+	// 6-legged Orbital Launch Mount ring around the pad center (height ~18 m, radius ~9 m).
+	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UMaterialInterface* Steel = TryMat(TEXT("/Game/Materials/M_TowerSteel.M_TowerSteel"));
+	if (!Cyl) { return; }
+	for (int32 I = 0; I < 6; ++I)
+	{
+		const double A = 2.0 * UE_DOUBLE_PI * I / 6.0;
+		UStaticMeshComponent* Leg = NewObject<UStaticMeshComponent>(this);
+		Leg->SetupAttachment(Root);
+		Leg->SetStaticMesh(Cyl);
+		if (Steel) { Leg->SetMaterial(0, Steel); }
+		Leg->SetRelativeScale3D(FVector(2.2, 2.2, 18.0));
+		Leg->SetRelativeLocation(FVector(950.0 * FMath::Cos(A), 950.0 * FMath::Sin(A), 900.0));
+		Leg->RegisterComponent();
+		OlmParts.Add(Leg);
+	}
 }
 
 ALaunchTowerProp::ALaunchTowerProp()
@@ -27,10 +68,11 @@ ALaunchTowerProp::ALaunchTowerProp()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
-	Mast = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mast"));
+
+	Carriage = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Carriage"));
 	ArmLeft = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ArmLeft"));
 	ArmRight = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ArmRight"));
-	for (UStaticMeshComponent* C : { Mast.Get(), ArmLeft.Get(), ArmRight.Get() })
+	for (UStaticMeshComponent* C : { Carriage.Get(), ArmLeft.Get(), ArmRight.Get() })
 	{
 		C->SetupAttachment(Root);
 		if (Cube.Succeeded()) { C->SetStaticMesh(Cube.Object); }
@@ -40,16 +82,83 @@ ALaunchTowerProp::ALaunchTowerProp()
 void ALaunchTowerProp::Configure(float HeightM, const FVector& PadWorldCm)
 {
 	using namespace LaunchSitePropsPrivate;
-	Mast->SetRelativeScale3D(FVector(MastWidthM, MastWidthM, HeightM));
-	Mast->SetRelativeLocation(FVector(0, 0, HeightM * 50.0));
-	// Face the pad so the chopsticks reach over it.
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UMaterialInterface* Steel = TryMat(TEXT("/Game/Materials/M_TowerSteel.M_TowerSteel"));
+	UMaterialInterface* Dark = TryMat(TEXT("/Game/Materials/M_DarkMetal.M_DarkMetal"));
+
 	FVector ToPad = PadWorldCm - GetActorLocation();
-	ToPad.Z = 0;
+	ToPad.Z = 0.0;
 	if (!ToPad.IsNearlyZero()) { SetActorRotation(ToPad.Rotation()); }
+
+	auto AddBeam = [&](const FVector& LocCm, const FVector& ScaleM, UMaterialInterface* Mat)
+	{
+		if (!Cube) { return; }
+		UStaticMeshComponent* B = NewObject<UStaticMeshComponent>(this);
+		B->SetupAttachment(Root);
+		B->SetStaticMesh(Cube);
+		if (Mat) { B->SetMaterial(0, Mat); }
+		B->SetRelativeLocation(LocCm);
+		B->SetRelativeScale3D(ScaleM);
+		B->RegisterComponent();
+		StructuralParts.Add(B);
+	};
+
+	// 4 vertical corner columns of the open-lattice Mechazilla tower.
+	const double SpanCm = TowerHalfSpanM * 100.0;
+	for (double SX : { -1.0, 1.0 })
+	{
+		for (double SY : { -1.0, 1.0 })
+		{
+			AddBeam(FVector(SX * SpanCm, SY * SpanCm, HeightM * 50.0), FVector(ColumnWidthM, ColumnWidthM, HeightM), Steel);
+		}
+	}
+	// Horizontal cross-bracing decks every 12 m up the tower.
+	const double FullSpanM = TowerHalfSpanM * 2.0 + ColumnWidthM;
+	for (double ZM = 12.0; ZM <= HeightM; ZM += 12.0)
+	{
+		const double ZCm = ZM * 100.0;
+		AddBeam(FVector(0.0, +SpanCm, ZCm), FVector(FullSpanM, 0.8, 0.9), Steel);
+		AddBeam(FVector(0.0, -SpanCm, ZCm), FVector(FullSpanM, 0.8, 0.9), Steel);
+		AddBeam(FVector(+SpanCm, 0.0, ZCm), FVector(0.8, FullSpanM, 0.9), Steel);
+		AddBeam(FVector(-SpanCm, 0.0, ZCm), FVector(0.8, FullSpanM, 0.9), Steel);
+	}
+	// Top crown frame + lightning mast.
+	AddBeam(FVector(0.0, 0.0, HeightM * 100.0), FVector(FullSpanM, FullSpanM, 1.5), Dark);
+	AddBeam(FVector(0.0, 0.0, (HeightM + 8.0) * 100.0), FVector(0.45, 0.45, 16.0), Dark);
+
+	// Chopstick carriage and dual tapered catch arms at ChopstickAltitudeM.
 	const double ArmZ = FlightCore::ChopstickAltitudeM * 100.0;
-	const double ArmX = (MastWidthM * 0.5 + ArmLengthM * 0.5) * 100.0;
-	ArmLeft->SetRelativeScale3D(FVector(ArmLengthM, 1.5, 2.0));
-	ArmRight->SetRelativeScale3D(FVector(ArmLengthM, 1.5, 2.0));
+	const double ArmX = (TowerHalfSpanM + ArmLengthM * 0.5) * 100.0;
+	if (Dark) { Carriage->SetMaterial(0, Dark); }
+	if (Steel) { ArmLeft->SetMaterial(0, Steel); ArmRight->SetMaterial(0, Steel); }
+	Carriage->SetRelativeLocation(FVector(SpanCm + 120.0, 0.0, ArmZ));
+	Carriage->SetRelativeScale3D(FVector(3.2, FullSpanM + 2.0, 7.5));
+	ArmLeft->SetRelativeScale3D(FVector(ArmLengthM, 1.6, 2.4));
+	ArmRight->SetRelativeScale3D(FVector(ArmLengthM, 1.6, 2.4));
 	ArmLeft->SetRelativeLocation(FVector(ArmX, -ArmGapM * 50.0, ArmZ));
-	ArmRight->SetRelativeLocation(FVector(ArmX, ArmGapM * 50.0, ArmZ));
+	ArmRight->SetRelativeLocation(FVector(ArmX, +ArmGapM * 50.0, ArmZ));
+}
+
+ATankFarmProp::ATankFarmProp()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
+	// 6 vertical cryo LOX/CH4 storage tanks (2 rows of 3, each 9 m x 24 m).
+	for (int32 I = 0; I < 6; ++I)
+	{
+		UStaticMeshComponent* T = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("CryoTank_%d"), I));
+		T->SetupAttachment(Root);
+		if (Cylinder.Succeeded()) { T->SetStaticMesh(Cylinder.Object); }
+		const double X = (I % 3 - 1) * 1600.0;
+		const double Y = (I / 3 - 0.5) * 1600.0;
+		T->SetRelativeLocation(FVector(X, Y, 1200.0));
+		T->SetRelativeScale3D(FVector(9.0, 9.0, 24.0));
+		if (UMaterialInterface* White = LaunchSitePropsPrivate::TryMat(TEXT("/Game/Materials/M_CryoTank.M_CryoTank")))
+		{
+			T->SetMaterial(0, White);
+		}
+		Tanks.Add(T);
+	}
 }

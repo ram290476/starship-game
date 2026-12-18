@@ -124,6 +124,12 @@ void FSiteDatabase::Load()
 				Pad.Source = StringOr(PO, TEXT("statusSource"));
 				Site.Pads.Add(Pad);
 			}
+			const TSharedPtr<FJsonObject>* TankPtr = nullptr;
+			if (SO->TryGetObjectField(TEXT("tankFarm"), TankPtr) && TankPtr && TankPtr->IsValid())
+			{
+				Site.bHasTankFarm = true;
+				Site.TankFarmLocalM = ReadPosition(Origin, *TankPtr);
+			}
 			const TArray<TSharedPtr<FJsonValue>>* Src = nullptr;
 			if (SO->TryGetArrayField(TEXT("sources"), Src))
 			{

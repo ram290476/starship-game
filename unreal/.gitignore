@@ -13,3 +13,8 @@ StarshipLanding/Config/UserEngine.ini
 TerrainData/
 ExternalMedia/
 tests/flightcore/build/
+# Generated editor assets (rebuild reproducibly with tools/unreal/build_levels.py)
+StarshipLanding/Content/Maps/
+StarshipLanding/Content/Terrain/
+StarshipLanding/Content/Materials/
+StarshipLanding/Content/FX/

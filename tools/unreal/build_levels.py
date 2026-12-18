@@ -1,0 +1,404 @@
+"""Headless Unreal Engine 5.9 editor script: builds PBR materials, Niagara plume asset,
+and all 6 per-site levels (L_Starbase, L_LC39A, L_LC39B, L_SLC37, L_Moon, L_Mars) from
+the free government terrain tiles in unreal/TerrainData/.
+
+Run headless on Mac or Windows (never commits large generated .uasset/.umap files):
+  UnrealEditor-Cmd unreal/StarshipLanding/StarshipLanding.uproject \
+    -ExecutePythonScript=tools/unreal/build_levels.py -unattended -nosplash -nullrhi
+"""
+from __future__ import annotations
+
+import array
+import json
+import math
+import os
+import tempfile
+from pathlib import Path
+
+import unreal
+
+REPO = Path(__file__).resolve().parents[2]
+TERRAIN_DIR = REPO / "unreal" / "TerrainData"
+
+# Map terrain tile id -> (Level name, body kind, has coastal ocean)
+TILES = [
+    ("starbase", "L_Starbase", "earth", True),
+    ("lc39a", "L_LC39A", "earth", True),
+    ("lc39b", "L_LC39B", "earth", True),
+    ("slc37", "L_SLC37", "earth", True),
+    ("moon_site01", "L_Moon", "moon", False),
+    ("mars_jezero", "L_Mars", "mars", False),
+]
+
+MEL = unreal.MaterialEditingLibrary
+EAL = unreal.EditorAssetLibrary
+AT = unreal.AssetToolsHelpers.get_asset_tools()
+
+
+def log(msg: str) -> None:
+    unreal.log(f"[StarshipBuilder] {msg}")
+
+
+def ensure_dir(path: str) -> None:
+    if not EAL.does_directory_exist(path):
+        EAL.make_directory(path)
+
+
+def new_material(pkg_dir: str, name: str):
+    full = f"{pkg_dir}/{name}"
+    if EAL.does_asset_exist(full):
+        EAL.delete_asset(full)
+    ensure_dir(pkg_dir)
+    mat = AT.create_asset(name, pkg_dir, unreal.Material, unreal.MaterialFactoryNew())
+    return mat
+
+
+def make_pbr_material(name: str, rgb: tuple[float, float, float], metallic: float, roughness: float, specular: float = 0.5):
+    mat = new_material("/Game/Materials", name)
+    c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, 0)
+    c.set_editor_property("constant", unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    m = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 120)
+    m.set_editor_property("r", metallic)
+    MEL.connect_material_property(m, "", unreal.MaterialProperty.MP_METALLIC)
+
+    r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 200)
+    r.set_editor_property("r", roughness)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    s = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 280)
+    s.set_editor_property("r", specular)
+    MEL.connect_material_property(s, "", unreal.MaterialProperty.MP_SPECULAR)
+
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    return mat
+
+
+def make_plume_materials() -> None:
+    # 1. M_RaptorPlume: additive emissive blue-violet methalox exhaust driven by Throttle & AmbientDensity
+    mat = new_material("/Game/Materials", "M_RaptorPlume")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+
+    thr = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -500, -100)
+    thr.set_editor_property("parameter_name", "Throttle")
+    thr.set_editor_property("default_value", 0.8)
+
+    amb = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -500, 40)
+    amb.set_editor_property("parameter_name", "AmbientDensity")
+    amb.set_editor_property("default_value", 1.0)
+
+    # Color blends from violet-blue in vacuum to intense cyan-white-amber at sea level
+    c_vac = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -500, 160)
+    c_vac.set_editor_property("constant", unreal.LinearColor(1.4, 0.9, 2.8, 1.0))
+    c_sl = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -500, 280)
+    c_sl.set_editor_property("constant", unreal.LinearColor(3.2, 2.6, 4.5, 1.0))
+
+    lerp = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -280, 180)
+    MEL.connect_material_expressions(c_vac, "", lerp, "A")
+    MEL.connect_material_expressions(c_sl, "", lerp, "B")
+    MEL.connect_material_expressions(amb, "", lerp, "Alpha")
+
+    # Soft Fresnel falloff so edges of the cone look volumetric rather than hard geometry
+    fres = MEL.create_material_expression(mat, unreal.MaterialExpressionFresnel, -500, 420)
+    fres.set_editor_property("exponent", 2.0)
+    inv_f = MEL.create_material_expression(mat, unreal.MaterialExpressionOneMinus, -320, 420)
+    MEL.connect_material_expressions(fres, "", inv_f, "")
+
+    mul1 = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -140, 120)
+    MEL.connect_material_expressions(lerp, "", mul1, "A")
+    MEL.connect_material_expressions(thr, "", mul1, "B")
+
+    mul2 = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 20, 180)
+    MEL.connect_material_expressions(mul1, "", mul2, "A")
+    MEL.connect_material_expressions(inv_f, "", mul2, "B")
+
+    MEL.connect_material_property(mul2, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+
+    # 2. M_MachDiamond: bright cyan-white luminous shock nodes
+    md = new_material("/Game/Materials", "M_MachDiamond")
+    md.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    md.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+
+    inten = MEL.create_material_expression(mat=md, expression_class=unreal.MaterialExpressionScalarParameter, node_pos_x=-400, node_pos_y=0)
+    inten.set_editor_property("parameter_name", "Intensity")
+    inten.set_editor_property("default_value", 1.0)
+
+    col = MEL.create_material_expression(md, unreal.MaterialExpressionConstant3Vector, -400, 120)
+    col.set_editor_property("constant", unreal.LinearColor(8.0, 9.5, 14.0, 1.0))
+
+    f2 = MEL.create_material_expression(md, unreal.MaterialExpressionFresnel, -400, 260)
+    f2.set_editor_property("exponent", 2.5)
+    inv2 = MEL.create_material_expression(md, unreal.MaterialExpressionOneMinus, -240, 260)
+    MEL.connect_material_expressions(f2, "", inv2, "")
+
+    m1 = MEL.create_material_expression(md, unreal.MaterialExpressionMultiply, -180, 80)
+    MEL.connect_material_expressions(col, "", m1, "A")
+    MEL.connect_material_expressions(inten, "", m1, "B")
+
+    m2 = MEL.create_material_expression(md, unreal.MaterialExpressionMultiply, -20, 120)
+    MEL.connect_material_expressions(m1, "", m2, "A")
+    MEL.connect_material_expressions(inv2, "", m2, "B")
+
+    MEL.connect_material_property(m2, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(md)
+    EAL.save_loaded_asset(md)
+
+    # 3. M_ExhaustDust: translucent ground steam / dust / regolith impingement cloud
+    dust = new_material("/Game/Materials", "M_ExhaustDust")
+    dust.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    dust.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+
+    dcol = MEL.create_material_expression(dust, unreal.MaterialExpressionVectorParameter, -400, 0)
+    dcol.set_editor_property("parameter_name", "DustColor")
+    dcol.set_editor_property("default_value", unreal.LinearColor(0.86, 0.84, 0.80, 1.0))
+    MEL.connect_material_property(dcol, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    dr = MEL.create_material_expression(dust, unreal.MaterialExpressionConstant, -400, 140)
+    dr.set_editor_property("r", 0.95)
+    MEL.connect_material_property(dr, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    dop = MEL.create_material_expression(dust, unreal.MaterialExpressionScalarParameter, -400, 220)
+    dop.set_editor_property("parameter_name", "Opacity")
+    dop.set_editor_property("default_value", 0.35)
+
+    df = MEL.create_material_expression(dust, unreal.MaterialExpressionFresnel, -400, 340)
+    df.set_editor_property("exponent", 2.0)
+    dinv = MEL.create_material_expression(dust, unreal.MaterialExpressionOneMinus, -240, 340)
+    MEL.connect_material_expressions(df, "", dinv, "")
+
+    dmul = MEL.create_material_expression(dust, unreal.MaterialExpressionMultiply, -80, 260)
+    MEL.connect_material_expressions(dop, "", dmul, "A")
+    MEL.connect_material_expressions(dinv, "", dmul, "B")
+    MEL.connect_material_property(dmul, "", unreal.MaterialProperty.MP_OPACITY)
+
+    MEL.recompile_material(dust)
+    EAL.save_loaded_asset(dust)
+
+
+def build_base_materials() -> None:
+    log("Building PBR materials in /Game/Materials ...")
+    make_pbr_material("M_StainlessSteel", (0.76, 0.78, 0.81), metallic=0.92, roughness=0.24, specular=0.8)
+    make_pbr_material("M_HeatShield", (0.025, 0.027, 0.032), metallic=0.04, roughness=0.82, specular=0.25)
+    make_pbr_material("M_DarkMetal", (0.08, 0.09, 0.11), metallic=0.78, roughness=0.40, specular=0.6)
+    make_pbr_material("M_TowerSteel", (0.18, 0.20, 0.23), metallic=0.65, roughness=0.48, specular=0.55)
+    make_pbr_material("M_ConcretePad", (0.34, 0.33, 0.31), metallic=0.0, roughness=0.90, specular=0.25)
+    make_pbr_material("M_CryoTank", (0.82, 0.84, 0.87), metallic=0.15, roughness=0.35, specular=0.5)
+    make_pbr_material("M_OceanWater", (0.015, 0.055, 0.095), metallic=0.0, roughness=0.08, specular=0.85)
+    make_plume_materials()
+
+
+def build_niagara_plume() -> None:
+    full = "/Game/FX/NS_RaptorPlume"
+    if EAL.does_asset_exist(full):
+        EAL.delete_asset(full)
+    ensure_dir("/Game/FX")
+    try:
+        factory = unreal.NiagaraSystemFactoryNew()
+        ns = AT.create_asset("NS_RaptorPlume", "/Game/FX", unreal.NiagaraSystem, factory)
+        if ns:
+            EAL.save_loaded_asset(ns)
+            log("Created /Game/FX/NS_RaptorPlume")
+    except Exception as exc:
+        log(f"Niagara asset creation skipped ({exc}); emissive Mach-diamond plume still active.")
+
+
+def write_terrain_obj(tile_dir: Path, obj_path: Path, grid_n: int = 257) -> dict:
+    """Downsample heightmap.r16 to grid_n x grid_n and emit a Y-up OBJ mesh with exact world cm coords."""
+    meta = json.loads((tile_dir / "landscape.json").read_text(encoding="utf-8"))
+    size = int(meta["size_px"])
+    pixel_m = float(meta["pixel_m"])
+    z_scale = float(meta["ue_import"]["scale_z_percent"])
+    loc_z_cm = float(meta["ue_import"]["location_z_cm"])
+    ref_col, ref_row = meta.get("ref_pixel", [size // 2, size // 2])
+
+    raw = array.array("H")
+    raw.frombytes((tile_dir / "heightmap.r16").read_bytes())
+
+    step = (size - 1) / (grid_n - 1)
+    with open(obj_path, "w", encoding="utf-8") as f:
+        f.write(f"# StarshipLanding terrain {meta['id']}\n")
+        for r in range(grid_n):
+            row = min(size - 1, int(round(r * step)))
+            y_cm = (row - ref_row) * pixel_m * 100.0
+            v = 1.0 - r / (grid_n - 1)
+            for c in range(grid_n):
+                col = min(size - 1, int(round(c * step)))
+                x_cm = (col - ref_col) * pixel_m * 100.0
+                u16 = raw[row * size + col]
+                z_cm = (u16 - 32768.0) / 128.0 * z_scale + loc_z_cm
+                # OBJ Y-up -> UE Z-up: (obj_x, obj_y, obj_z) = (x_cm, z_cm, y_cm)
+                f.write(f"v {x_cm:.2f} {z_cm:.2f} {y_cm:.2f}\n")
+        for r in range(grid_n):
+            v = 1.0 - r / (grid_n - 1)
+            for c in range(grid_n):
+                u = c / (grid_n - 1)
+                f.write(f"vt {u:.5f} {v:.5f}\n")
+        for r in range(grid_n - 1):
+            row0 = r * grid_n + 1
+            row1 = (r + 1) * grid_n + 1
+            for c in range(grid_n - 1):
+                i00 = row0 + c
+                i10 = i00 + 1
+                i01 = row1 + c
+                i11 = i01 + 1
+                f.write(f"f {i00}/{i00} {i01}/{i01} {i11}/{i11}\n")
+                f.write(f"f {i00}/{i00} {i11}/{i11} {i10}/{i10}\n")
+    return meta
+
+
+def import_asset(src_path: Path, dest_dir: str, dest_name: str):
+    ensure_dir(dest_dir)
+    full = f"{dest_dir}/{dest_name}"
+    if EAL.does_asset_exist(full):
+        EAL.delete_asset(full)
+    task = unreal.AssetImportTask()
+    task.filename = str(src_path)
+    task.destination_path = dest_dir
+    task.destination_name = dest_name
+    task.replace_existing = True
+    task.automated = True
+    task.save = True
+    AT.import_asset_tasks([task])
+    return EAL.load_asset(full)
+
+
+def make_terrain_material(tile_id: str, tex):
+    mat = new_material("/Game/Terrain", f"M_{tile_id}_Terrain")
+    ts = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -340, 0)
+    ts.texture = tex
+    MEL.connect_material_property(ts, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -340, 220)
+    r.set_editor_property("r", 0.90)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    s = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -340, 300)
+    s.set_editor_property("r", 0.25)
+    MEL.connect_material_property(s, "", unreal.MaterialProperty.MP_SPECULAR)
+
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    return mat
+
+
+def build_site_level(tile_id: str, level_name: str, body: str, has_ocean: bool, tmp_dir: Path) -> None:
+    tdir = TERRAIN_DIR / tile_id
+    if not (tdir / "heightmap.r16").exists():
+        log(f"SKIP {tile_id}: {tdir / 'heightmap.r16'} not found (run tools/terrain/build_terrain.py first)")
+        return
+
+    log(f"Building {level_name} from {tile_id} ({body}) ...")
+    obj_path = tmp_dir / f"SM_{tile_id}_Terrain.obj"
+    meta = write_terrain_obj(tdir, obj_path, grid_n=257)
+
+    tex = import_asset(tdir / "color.jpg", "/Game/Terrain", f"T_{tile_id}_Color")
+    mesh = import_asset(obj_path, "/Game/Terrain", f"SM_{tile_id}_Terrain")
+    if mesh is None or tex is None:
+        log(f"ERROR: failed to import mesh or texture for {tile_id}")
+        return
+
+    tmat = make_terrain_material(tile_id, tex)
+    mesh.set_material(0, tmat)
+    EAL.save_loaded_asset(mesh)
+
+    bb = mesh.get_bounding_box()
+    log(f"  {tile_id} mesh bounds: min=({bb.min.x:.0f},{bb.min.y:.0f},{bb.min.z:.0f}) max=({bb.max.x:.0f},{bb.max.y:.0f},{bb.max.z:.0f})")
+
+    ensure_dir("/Game/Maps")
+    level_path = f"/Game/Maps/{level_name}"
+    if EAL.does_asset_exist(level_path):
+        EAL.delete_asset(level_path)
+
+    lvl_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    actor_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    lvl_sub.new_level(level_path)
+
+    # 1. Terrain mesh actor (tagged "Terrain" so StarshipGameMode skips its flat fallback plane)
+    terrain_actor = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0))
+    terrain_actor.set_actor_label(f"Terrain_{tile_id}")
+    terrain_actor.tags = [unreal.Name("Terrain")]
+    smc = terrain_actor.static_mesh_component
+    smc.set_static_mesh(mesh)
+    smc.set_material(0, tmat)
+
+    # 2. Coastal ocean plane at sea level (Z = -ref_elev_m * 100 cm) for Earth launch sites
+    if has_ocean:
+        sea_z = -float(meta["ref_elev_m"]) * 100.0 - 15.0
+        plane_mesh = EAL.load_asset("/Engine/BasicShapes/Plane.Plane")
+        ocean_mat = EAL.load_asset("/Game/Materials/M_OceanWater.M_OceanWater")
+        ocean = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, sea_z))
+        ocean.set_actor_label("OceanPlane")
+        ocean.set_actor_scale3d(unreal.Vector(15000.0, 15000.0, 1.0))
+        ocean.static_mesh_component.set_static_mesh(plane_mesh)
+        if ocean_mat:
+            ocean.static_mesh_component.set_material(0, ocean_mat)
+
+    # 3. Per-body sun, atmosphere, clouds, fog, skylight
+    sun_rot = unreal.Rotator(pitch=-22.0, yaw=-45.0, roll=0.0) if body == "moon" else (unreal.Rotator(pitch=-20.0, yaw=-55.0, roll=0.0) if body == "mars" else unreal.Rotator(pitch=-18.0, yaw=-52.0, roll=0.0))
+    sun = actor_sub.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 50000), sun_rot)
+    sun.set_actor_label("Sun")
+    sl = sun.light_component
+    sl.set_mobility(unreal.ComponentMobility.MOVABLE)
+    sl.set_editor_property("atmosphere_sun_light", body != "moon")
+    sl.set_intensity(6.5 if body == "mars" else (12.0 if body == "moon" else 10.0))
+    sl.set_light_color(
+        unreal.LinearColor(1.0, 0.85, 0.72, 1.0) if body == "mars"
+        else (unreal.LinearColor(1.0, 1.0, 1.0, 1.0) if body == "moon" else unreal.LinearColor(1.0, 0.94, 0.86, 1.0))
+    )
+
+    if body != "moon":
+        sky = actor_sub.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
+        sky.set_actor_label("SkyAtmosphere")
+        if body == "mars":
+            sky.sky_atmosphere_component.set_rayleigh_scattering(unreal.LinearColor(0.24, 0.11, 0.05, 1.0))
+            sky.sky_atmosphere_component.set_mie_scattering_scale(0.09)
+        else:
+            clouds = actor_sub.spawn_actor_from_class(unreal.VolumetricCloud, unreal.Vector(0, 0, 0))
+            clouds.set_actor_label("VolumetricCloud")
+        fog = actor_sub.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0))
+        fog.set_actor_label("HeightFog")
+        fog.component.set_fog_density(0.008 if body == "mars" else 0.0018)
+
+    skylight = actor_sub.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 50000))
+    skylight.set_actor_label("SkyLight")
+    skylight.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    skylight.light_component.set_editor_property("real_time_capture", body != "moon")
+    skylight.light_component.set_intensity(0.12 if body == "moon" else 1.0)
+
+    # 4. Unbound PostProcessVolume: ACES filmic tonemap, histogram physical exposure, subtle bloom & vignette
+    pp = actor_sub.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
+    pp.set_actor_label("PostProcess_Filmic")
+    pp.set_editor_property("unbound", True)
+    settings = pp.settings
+    settings.set_editor_property("override_auto_exposure_method", True)
+    settings.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
+    settings.set_editor_property("override_auto_exposure_bias", True)
+    settings.set_editor_property("auto_exposure_bias", -0.4 if body == "moon" else 0.15)
+    settings.set_editor_property("override_bloom_intensity", True)
+    settings.set_editor_property("bloom_intensity", 0.45)
+    settings.set_editor_property("override_vignette_intensity", True)
+    settings.set_editor_property("vignette_intensity", 0.25)
+    pp.settings = settings
+
+    lvl_sub.save_current_level()
+    log(f"  Saved {level_path}")
+
+
+def main() -> None:
+    build_base_materials()
+    build_niagara_plume()
+    with tempfile.TemporaryDirectory(prefix="starship_obj_") as td:
+        tmp_dir = Path(td)
+        for tile_id, level_name, body, has_ocean in TILES:
+            build_site_level(tile_id, level_name, body, has_ocean, tmp_dir)
+    log("All levels built.")
+
+
+if __name__ == "__main__":
+    main()

@@ -57,5 +57,6 @@ private:
 
 	FFlightSelection Selection;
 	bool bMenu = true;
+	bool bStartCinematic = false;
 	UPROPERTY() TObjectPtr<AStarshipCinematicCamera> CinematicCamera;
 };
