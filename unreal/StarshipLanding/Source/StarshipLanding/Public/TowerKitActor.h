@@ -1,4 +1,5 @@
 // High-fidelity modular Starbase tower and mount actor assembled from /Game/EnvKit/ StaticMeshes.
+// Includes Pad 2 water deluge spray and bilateral flame-trench steam effects timed for static fire and launch.
 // Falls back cleanly to ALaunchTowerProp / ALaunchPadProp in SpawnSiteProps when kit assets are absent.
 #pragma once
 
@@ -7,6 +8,8 @@
 #include "TowerKitActor.generated.h"
 
 class UHierarchicalInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UNiagaraComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class AStarshipPawn;
@@ -25,6 +28,9 @@ public:
 
 	void Configure(const FString& InTowerVariant, const FString& InMountVariant, float HeightM, const FVector& PadWorldCm, bool bInShipCatch);
 
+	// Manually trigger or release Pad 2 water deluge & trench steam (e.g. booster static fire sequence).
+	void SetDelugeOverride(bool bActive, float Intensity = 1.f);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
@@ -39,10 +45,28 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ShipQDArm;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ElevatorCar;
 
+	// Lightweight Mac-memory-safe deluge spray & bilateral flame-trench steam effects (Pad 2).
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> DelugeWaterSpray;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> DelugeSteamNorth;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> DelugeSteamSouth;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UNiagaraComponent> DelugeNiagara;
+	UPROPERTY(Config, EditAnywhere, Category = "Starship|Deluge") FSoftObjectPath DelugeSystemPath;
+
 private:
+	void UpdateDelugeEffects(float DeltaSeconds, const AStarshipPawn* Pawn);
+
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> DelugeWaterMid;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> DelugeSteamMid;
+
 	FString TowerVariant;
 	FString MountVariant;
 	bool bShipCatch = false;
+	bool bHasDeluge = false;
+	bool bDelugeOverride = false;
+	float DelugeOverrideIntensity = 0.f;
+	float DelugeWaterAlpha = 0.f;
+	float DelugeSteamAlpha = 0.f;
+	float DelugeTailTimerS = 0.f;
 	float TowerHeightM = 144.5f;
 	float CarriageZCm = 10000.f;
 	float ArmOpenAngleDeg = 16.f;

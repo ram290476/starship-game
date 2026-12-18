@@ -217,7 +217,7 @@ class Kit(unittest.TestCase):
             if not is_url:
                 self.assertTrue(entry.get("method", "").strip(), f"{path}: method required for {prov}")
 
-        for sec in ("axis_probe", "shared", "tank_farm"):
+        for sec in ("axis_probe", "shared", "tank_farm", "deluge"):
             for k, v in dims[sec].items():
                 check_entry(f"{sec}.{k}", v)
 
@@ -344,6 +344,40 @@ class Kit(unittest.TestCase):
             self.assertIn("MI_KitCryo_CH4", ch4_mats)
             self.assertNotIn("MI_KitCryo_LOX", ch4_mats)
             self.assertTrue({"MI_KitCryo_LOX", "MI_KitCryo_CH4", "MI_KitConcrete", "MI_KitSteel_Dark"}.issubset(sb_mats))
+
+
+
+
+    def test_deluge_deflector_and_farm_kit_parts(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        import build_kit  # noqa: E402
+        import glb  # noqa: E402
+
+        dims_path = REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json"
+        dims = json.loads(dims_path.read_text(encoding="utf-8"))
+        self.assertIn("not visible in references", dims["variants"]["starbase_t1_upgrade"].get("deluge_status", ""))
+        self.assertIn("split water-cooled", dims["variants"]["starbase_t2_asbuilt"].get("deluge_status", ""))
+
+        layout = dims["deluge_farm_layout"]
+        self.assertTrue(layout["anchor_source"].startswith("https://www.openstreetmap.org/way/"))
+        self.assertEqual(len(layout["tanks"]), int(dims["deluge"]["deluge_water_tank_count"]["value"]))
+        for t in layout["tanks"]:
+            self.assertTrue(t["osm_way"].startswith("https://www.openstreetmap.org/way/"), t)
+
+        with tempfile.TemporaryDirectory() as d:
+            rep = build_kit.build_all(out_dir=Path(d))
+            for part in ("SM_DelugeDeflector_PadB", "SM_DelugeFarm_Starbase", "SM_OLM_PadA", "SM_OLM_PadB"):
+                self.assertIn(part, rep["parts"], part)
+                self.assertGreater(rep["parts"][part]["triangles"], 0, part)
+                parsed = glb.validate_glb((Path(d) / f"{part}.glb").read_bytes())
+                self.assertEqual(parsed["asset"]["version"], "2.0")
+            def_mats = {m["name"] for m in glb.validate_glb((Path(d) / "SM_DelugeDeflector_PadB.glb").read_bytes())["materials"]}
+            farm_mats = {m["name"] for m in glb.validate_glb((Path(d) / "SM_DelugeFarm_Starbase.glb").read_bytes())["materials"]}
+            self.assertIn("MI_KitDeluge_Steel", def_mats)
+            self.assertIn("MI_KitDeluge_WaterTank", def_mats)
+            self.assertIn("MI_KitDeluge_WaterTank", farm_mats)
+            self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
 
 
 if __name__ == "__main__":

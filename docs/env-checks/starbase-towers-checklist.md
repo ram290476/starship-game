@@ -22,7 +22,8 @@ Generated for issue #17. Every dimension in `unreal/StarshipLanding/Content/Data
 | Hold-down clamps | Present (20 clamps arrayed around OLM ring) | Not visible in references (under V3 upgrade, Dec 2026) |
 | Water-cooled deck / deluge plate | Present (water-cooled deck collar around aperture) | Not visible in references (under V3 upgrade, Dec 2026) |
 | Flame trench / deflector | Present (concrete trench + split water-cooled deflector: two buckets + ridge cap) | Open excavated trench walls + staged pier stubs; new diverter/OLM not yet installed as of Dec 2026 |
-| Deluge outlets | Present (radial deluge manifold pipes around aperture) | Not visible in references (under V3 upgrade, Dec 2026) |
+| Deluge outlets & ring header | Present (20 radial outlets, beneath-deck ring header, twin supply mains; `SM_OLM_PadB` + `SM_DelugeDeflector_PadB`) | Not visible in references (under V3 upgrade, Dec 2026) |
+| Deluge water tank & pump farm | Present (11 OSM horizontal water tanks, GN2 rack, pump skid; `SM_DelugeFarm_Starbase`) | Shared Starbase deluge farm (Pad 1 V3 trench OSM `way/1549519359` only) |
 | Side service structure | Present | Not visible in references (under V3 upgrade, Dec 2026) |
 
 ## 3. Dimension & offset checks (`docs/env-checks/starbase-dims-check.csv`)

@@ -78,6 +78,8 @@ DEFAULT_MATERIALS: Dict[str, Tuple[Tuple[float, float, float, float], float, flo
     "MI_KitEmissive_White": ((0.98, 0.96, 0.90, 1.0), 0.0, 0.25),
     "MI_KitCryo_LOX": ((0.91, 0.93, 0.95, 1.0), 0.12, 0.34),
     "MI_KitCryo_CH4": ((0.84, 0.80, 0.72, 1.0), 0.15, 0.42),
+    "MI_KitDeluge_Steel": ((0.46, 0.49, 0.52, 1.0), 0.85, 0.30),
+    "MI_KitDeluge_WaterTank": ((0.68, 0.74, 0.78, 1.0), 0.25, 0.38),
 }
 
 

@@ -360,14 +360,83 @@ def build_ship_qd(dims: dict, variant_key: str) -> MeshBuilder:
 
 
 
+def _add_pad_b_deluge_deflector(mb: MeshBuilder, dims: dict) -> None:
+    """Add Pad 2 (OLP-2) stainless-clad flame trench liners, double-sided water-cooled split
+    flame deflector (water-cooled ridge cap + two curved/ribbed angled flame buckets + side
+    cheek plates), internal bucket water-supply headers, and twin high-pressure supply mains.
+    """
+    sh = dims["shared"]
+    dg = dims["deluge"]
+    tr_l = val(sh["trench_length_m"])
+    tr_w = val(sh["trench_width_m"])
+    tr_h = val(sh["trench_wall_height_m"])
+    ridge_h = val(dg["pad2_deflector_ridge_height_m"])
+    ridge_w = val(dg["pad2_deflector_ridge_width_m"])
+    bucket_run = val(dg["pad2_deflector_bucket_run_m"])
+    clad_t = val(dg["pad2_trench_cladding_thickness_m"])
+    main_r = val(dg["pad2_supply_main_diameter_m"]) * 0.5
+
+    # Stainless steel flame trench floor cladding and lower trench wall liners (NSF Pad 2 design)
+    mb.add_box((0.0, 0.0, 0.25 + clad_t * 0.5), (tr_w - 0.1, tr_l, clad_t), "MI_KitDeluge_Steel")
+    for sx in (-1.0, 1.0):
+        mb.add_box((sx * (tr_w * 0.5 - clad_t * 0.5), 0.0, tr_h * 0.42), (clad_t, tr_l - 0.4, tr_h * 0.82), "MI_KitDeluge_Steel")
+
+    # Central water-cooled ridge cap (apex at ridge_h) + longitudinal spray manifold bars
+    mb.add_box((0.0, 0.0, ridge_h - 1.3), (ridge_w, 2.4, 2.6), "MI_KitHeatStain")
+    mb.add_box((0.0, 0.0, ridge_h - 0.08), (ridge_w * 0.96, 1.5, 0.36), "MI_KitDeluge_Steel")
+    # Longitudinal water-cooled ridge spray manifold pipes along X
+    for sy_m in (-0.55, 0.55):
+        mb.add_tube((-ridge_w * 0.48, sy_m, ridge_h - 0.25), (ridge_w * 0.48, sy_m, ridge_h - 0.25), 0.18, "MI_KitDeluge_WaterTank", segments=8)
+
+    # Double-sided water-cooled flame buckets curving/sloping out along +-Y
+    for sy in (-1.0, 1.0):
+        # Upper steep deflector ramp (from central ridge down to mid-bucket)
+        mb.add_beam((0.0, sy * 0.9, ridge_h - 0.6), (0.0, sy * (bucket_run * 0.52), ridge_h * 0.42), ridge_w * 0.96, 1.35, "MI_KitHeatStain")
+        # Lower flared exit bucket sweeping exhaust horizontally out the trench mouth
+        mb.add_beam((0.0, sy * (bucket_run * 0.50), ridge_h * 0.40), (0.0, sy * bucket_run, 1.05), ridge_w * 0.98, 1.25, "MI_KitDeluge_Steel")
+        # Transverse water-cooling manifold ribs across each bucket face (4 ribs per side)
+        for k in range(1, 5):
+            frac = k / 5.0
+            ry = sy * (1.2 + frac * (bucket_run - 1.8))
+            rz = (1.0 - frac) * (ridge_h - 1.0) + frac * 1.15
+            mb.add_tube((-ridge_w * 0.47, ry, rz + 0.55), (ridge_w * 0.47, ry, rz + 0.55), 0.16, "MI_KitDeluge_Steel", segments=8)
+        # Deflector side cheek plates sealing the buckets to the trench walls
+        for sx in (-1.0, 1.0):
+            mb.add_box((sx * (ridge_w * 0.5 + 0.35), sy * (bucket_run * 0.5), ridge_h * 0.48), (0.8, bucket_run * 0.88, ridge_h * 0.64), "MI_KitSteel_Dark")
+
+    # Internal high-pressure water-supply headers beneath the central ridge feeding both buckets & ridge
+    for sx in (-1.0, 1.0):
+        mb.add_tube((sx * (ridge_w * 0.36), -bucket_run * 0.35, 1.6), (sx * (ridge_w * 0.36), bucket_run * 0.35, 1.6), 0.38, "MI_KitDeluge_WaterTank", segments=10)
+        mb.add_tube((sx * (ridge_w * 0.36), 0.0, 1.6), (sx * (ridge_w * 0.36), 0.0, ridge_h - 1.2), 0.34, "MI_KitDeluge_WaterTank", segments=10)
+
+    # Twin high-pressure water deluge supply mains entering from the -X/+X pad apron into the deflector & OLM risers
+    for sy_p in (-2.4, 2.4):
+        mb.add_tube((-28.0, sy_p, 1.1), (-tr_w * 0.5 - 3.0, sy_p, 1.1), main_r, "MI_KitDeluge_WaterTank", segments=10)
+        mb.add_box((-tr_w * 0.5 - 4.2, sy_p, 1.4), (1.8, 1.8, 2.2), "MI_KitSteel_Dark")  # isolation valve vault
+
+
+def build_deluge_deflector_pad_b(dims: dict) -> MeshBuilder:
+    """Standalone modular Starbase Pad B (OLP-2) flame deflector & deluge manifold assembly.
+
+    Contains the stainless-clad flame trench floor/walls, split water-cooled deflector
+    (ridge cap + two ribbed flame buckets + cheek plates), internal bucket water headers,
+    and twin high-pressure deluge supply mains.
+    """
+    mb = MeshBuilder()
+    _add_pad_b_deluge_deflector(mb, dims)
+    return mb
+
+
 def build_olm_pad_b(dims: dict) -> MeshBuilder:
     """Starbase Pad B (OLP-2) Orbital Launch Mount — as built.
 
-    Includes: concrete flame trench, split water-cooled deflector (two buckets + ridge cap),
-    OLM deck ring, 20 hold-down clamps, water-cooled deluge plate & outlets, split LOX/LCH4
-    booster QDs opposite the tower (+X), and side service structure.
+    Includes: concrete flame trench with stainless cladding, split water-cooled deflector
+    (two ribbed buckets + water-cooled ridge cap + supply mains), OLM deck ring, 20 hold-down
+    clamps, water-cooled deluge plate & 20 radial outlets, beneath-deck ring header, split
+    LOX/LCH4 booster QDs opposite the tower (+X), and side service structure.
     """
     sh = dims["shared"]
+    dg = dims["deluge"]
     r_out = val(sh["olm_ring_outer_radius_m"])
     r_in = val(sh["olm_ring_inner_radius_m"])
     deck_z = val(sh["olm_deck_height_m"])
@@ -375,6 +444,11 @@ def build_olm_pad_b(dims: dict) -> MeshBuilder:
     tr_l = val(sh["trench_length_m"])
     tr_w = val(sh["trench_width_m"])
     tr_h = val(sh["trench_wall_height_m"])
+    plate_r_out = val(dg["pad2_deluge_plate_outer_radius_m"])
+    plate_t = val(dg["pad2_deluge_plate_thickness_m"])
+    hdr_r = val(dg["pad2_deluge_header_radius_m"])
+    hdr_pipe_r = val(dg["pad2_deluge_header_pipe_diameter_m"]) * 0.5
+    outlets = int(val(dg["pad2_deluge_outlet_count"]))
 
     mb = MeshBuilder()
     # Concrete pad apron slab (58 m x 58 m, base at Z=-0.5 m to anchor into terrain)
@@ -387,14 +461,8 @@ def build_olm_pad_b(dims: dict) -> MeshBuilder:
         # Sloped outer concrete berm buttresses supporting the OLM deck
         mb.add_box((sx * (tr_w * 0.5 + wall_t + 3.0), 0.0, tr_h * 0.35), (6.0, tr_l * 0.72, tr_h * 0.7), "MI_KitConcrete")
 
-    # Split water-cooled flame deflector inside trench (ridge cap + two angled water-cooled buckets)
-    mb.add_box((0.0, 0.0, 6.2), (tr_w * 0.85, 2.2, 2.6), "MI_KitHeatStain")  # central ridge cap
-    for sy in (-1.0, 1.0):
-        # Angled bucket ramp deflecting exhaust toward +-Y
-        mb.add_beam((0.0, sy * 0.8, 6.8), (0.0, sy * 15.0, 1.0), tr_w * 0.82, 1.4, "MI_KitHeatStain")
-        # Deflector side cheek plates
-        for sx in (-1.0, 1.0):
-            mb.add_box((sx * (tr_w * 0.43), sy * 7.5, 3.6), (0.8, 13.0, 4.8), "MI_KitSteel_Dark")
+    # Stainless-clad flame trench liners, split water-cooled deflector, and twin supply mains
+    _add_pad_b_deluge_deflector(mb, dims)
 
     # Heavy OLM deck piers spanning from trench walls up to deck_z
     for sx in (-1.0, 1.0):
@@ -404,37 +472,40 @@ def build_olm_pad_b(dims: dict) -> MeshBuilder:
     # Main OLM annular ring deck (thickness 3.0 m, top at deck_z)
     mb.add_ring((0.0, 0.0, deck_z - 3.0), r_in, r_out, 3.0, "MI_KitSteel_Dark", segments=24)
     # Water-cooled steel deck plate collar + deluge manifold ring around aperture
-    mb.add_ring((0.0, 0.0, deck_z), r_in - 0.3, r_in + 1.8, 0.55, "MI_KitHeatStain", segments=24)
+    mb.add_ring((0.0, 0.0, deck_z), r_in - 0.3, plate_r_out, plate_t, "MI_KitDeluge_Steel", segments=24)
+    mb.add_ring((0.0, 0.0, deck_z + plate_t), r_in - 0.25, r_in + 0.55, 0.18, "MI_KitHeatStain", segments=24)
 
-    # 20 Booster hold-down clamps + deluge outlet nozzles arrayed around inner ring
+    # 20 Booster hold-down clamps + 20 radial water deluge outlet nozzles arrayed around inner ring
     for i in range(clamps):
         ang = 2.0 * math.pi * i / clamps
         ca, sa = math.cos(ang), math.sin(ang)
         rc = r_in + 0.85
         mb.add_box((rc * ca, rc * sa, deck_z + 1.0), (1.1, 0.75, 1.8), "MI_KitSteel_Painted", yaw_deg=math.degrees(ang))
-        # Radial water deluge outlet pipe every 2nd clamp
-        if i % 2 == 0:
-            mb.add_tube(((r_out - 0.8) * ca, (r_out - 0.8) * sa, deck_z - 1.2),
-                        ((r_in + 0.2) * ca, (r_in + 0.2) * sa, deck_z - 0.6), 0.26, "MI_KitSteel_Painted", 8)
+    for i in range(outlets):
+        ang = 2.0 * math.pi * (i + 0.5) / outlets
+        ca, sa = math.cos(ang), math.sin(ang)
+        mb.add_tube(((r_out - 0.8) * ca, (r_out - 0.8) * sa, deck_z - 1.2),
+                    ((r_in + 0.15) * ca, (r_in + 0.15) * sa, deck_z - 0.55), 0.24, "MI_KitDeluge_WaterTank", 8)
 
     # Split LOX and LCH4 Booster Quick Disconnects (BQDs) opposite the tower (+X side of mount)
     for sy in (-1.0, 1.0):
-        # Armoured BQD housing & retractable hood on +X deck edge
         mb.add_box((r_out + 1.6, sy * 3.8, deck_z + 1.8), (3.6, 2.8, 4.4), "MI_KitSteel_Painted")
         mb.add_box((r_in + 1.8, sy * 3.2, deck_z + 2.2), (3.8, 1.9, 2.8), "MI_KitHeatStain")
-        # Cryogenic riser pipes from pad apron up to BQD
         mb.add_tube((r_out + 2.4, sy * 3.8, 0.5), (r_out + 2.4, sy * 3.8, deck_z + 1.5), 0.45, "MI_KitSteel_Painted", 10)
 
     # High-pressure water deluge ring header pipe beneath OLM deck + 20 vertical feed risers
-    hdr_r = r_out - 1.4
     hdr_z = deck_z - 3.9
-    for i in range(20):
-        a0 = 2.0 * math.pi * i / 20
-        a1 = 2.0 * math.pi * (i + 1) / 20
+    for i in range(outlets):
+        a0 = 2.0 * math.pi * i / outlets
+        a1 = 2.0 * math.pi * (i + 1) / outlets
         p0 = (hdr_r * math.cos(a0), hdr_r * math.sin(a0), hdr_z)
         p1 = (hdr_r * math.cos(a1), hdr_r * math.sin(a1), hdr_z)
-        mb.add_tube(p0, p1, 0.42, "MI_KitSteel_Painted", segments=8)
-        mb.add_tube(p0, (p0[0], p0[1], deck_z - 0.5), 0.20, "MI_KitSteel_Dark", segments=6)
+        mb.add_tube(p0, p1, hdr_pipe_r, "MI_KitDeluge_WaterTank", segments=8)
+        mb.add_tube(p0, (p0[0], p0[1], deck_z - 0.4), 0.20, "MI_KitDeluge_Steel", segments=6)
+
+    # Twin vertical supply risers connecting trench deluge mains up into the beneath-deck ring header
+    for sy_r in (-2.4, 2.4):
+        mb.add_tube((-hdr_r, sy_r, 1.1), (-hdr_r, sy_r, hdr_z), 0.44, "MI_KitDeluge_WaterTank", segments=10)
 
     # Diagonal structural steel gussets bracing OLM ring deck to concrete piers
     for sx in (-1.0, 1.0):
@@ -460,30 +531,80 @@ def build_olm_pad_a(dims: dict) -> MeshBuilder:
     """Starbase Pad A (OLP-1) — Under V3 upgrade (dated Dec 2026).
 
     OLP-1 was decommissioned Oct 14, 2025 for a V3 upgrade (flame trench + diverter + water-cooled deck).
-    Models concrete foundation, open trench walls, and staged pier stubs; uninstalled OLM ring and
-    diverter are omitted and flagged as under construction / not visible in references.
+    Uses OSM way/1549519359 excavated flame trench footprint (83.92 m x 18.34 m) and staged concrete pier
+    stubs; uninstalled diverter, deluge plate, outlets, and deluge header are omitted and marked
+    'not visible in references' in kit_dims.json.
     """
     sh = dims["shared"]
-    tr_l = val(sh["trench_length_m"]) * 0.92
-    tr_w = val(sh["trench_width_m"])
+    dg = dims["deluge"]
+    tr_l = val(dg["pad1_upgrade_trench_length_m"])
+    tr_w = val(dg["pad1_upgrade_trench_width_m"])
     tr_h = val(sh["trench_wall_height_m"]) * 0.72
 
     mb = MeshBuilder()
-    # Concrete pad apron slab
-    mb.add_box((0.0, 0.0, -0.25), (56.0, 56.0, 1.0), "MI_KitConcrete")
-    # Open V3 upgrade trench retaining walls (no finished OLM deck installed yet as of Dec 2026)
+    # Concrete pad apron slab framing the excavated V3 flame trench
+    mb.add_box((0.0, 0.0, -0.25), (56.0, tr_l + 6.0, 1.0), "MI_KitConcrete")
+    # Open V3 upgrade trench retaining walls (no finished OLM deck or diverter installed as of Dec 2026)
     wall_t = 3.0
     for sx in (-1.0, 1.0):
         mb.add_box((sx * (tr_w * 0.5 + wall_t * 0.5), 0.0, tr_h * 0.5), (wall_t, tr_l, tr_h), "MI_KitConcrete")
     # Staged concrete foundation pier stubs for upcoming V3 OLM
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
-            mb.add_box((sx * 9.0, sy * 7.2, tr_h * 0.65), (4.2, 4.2, tr_h * 1.3), "MI_KitConcrete")
+            mb.add_box((sx * (tr_w * 0.5 + 1.8), sy * 7.8, tr_h * 0.65), (4.2, 4.2, tr_h * 1.3), "MI_KitConcrete")
     # Construction crane/service pad marker strip on apron edge
-    mb.add_box((18.0, 0.0, 0.6), (4.0, 14.0, 0.5), "MI_KitSteel_Painted")
+    mb.add_box((20.0, 0.0, 0.6), (4.0, 14.0, 0.5), "MI_KitSteel_Painted")
     return mb
 
 
+def build_deluge_farm_starbase(dims: dict) -> MeshBuilder:
+    """Modular Starbase water deluge tank & pump farm (OSM ways 1454334531-1454334538, 1527519851-1527519853).
+
+    Models the 11 horizontal water deluge storage tanks (5 long ~39.2 m x 3.41 m + 6 short ~25.96 m x 3.51 m)
+    on concrete cradles, high-pressure nitrogen pressurization bottle bank, deluge pump/valve skid house,
+    and twin high-pressure discharge manifold headers.
+    """
+    dg = dims["deluge"]
+    long_l = val(dg["deluge_water_tank_long_length_m"])
+    long_d = val(dg["deluge_water_tank_long_diameter_m"])
+    short_l = val(dg["deluge_water_tank_short_length_m"])
+    short_d = val(dg["deluge_water_tank_short_diameter_m"])
+    main_r = val(dg["pad2_supply_main_diameter_m"]) * 0.5
+
+    mb = MeshBuilder()
+    # Concrete tank farm foundation pad
+    mb.add_box((0.0, 0.0, 0.25), (54.0, long_l + 10.0, 0.5), "MI_KitConcrete")
+
+    # 5 long horizontal water deluge tanks (left bank, X = -22..-6 m, pitch 4.0 m)
+    pitch = 4.0
+    for i in range(5):
+        cx = -21.0 + i * pitch
+        _add_horizontal_cryo_tank(mb, cx, 0.0, long_l, long_d, 90.0, 1.0, "MI_KitDeluge_WaterTank", commodity="water", segments=14)
+        # Drop riser into discharge header at +Y end
+        mb.add_tube((cx, long_l * 0.5 - 0.8, 1.3), (cx, long_l * 0.5 + 2.2, 1.3), 0.26, "MI_KitDeluge_Steel", segments=8)
+
+    # 6 short horizontal water deluge tanks (right bank, X = 1..21 m, pitch 4.0 m)
+    for i in range(6):
+        cx = 1.0 + i * pitch
+        cy = (long_l - short_l) * 0.5
+        _add_horizontal_cryo_tank(mb, cx, cy, short_l, short_d, 90.0, 1.0, "MI_KitDeluge_WaterTank", commodity="water", segments=14)
+        mb.add_tube((cx, long_l * 0.5 - 0.8, 1.3), (cx, long_l * 0.5 + 2.2, 1.3), 0.26, "MI_KitDeluge_Steel", segments=8)
+
+    # Twin high-pressure water deluge collector headers along the +Y manifold edge
+    hdr_y = long_l * 0.5 + 2.2
+    mb.add_tube((-23.0, hdr_y, 1.3), (23.0, hdr_y, 1.3), main_r, "MI_KitDeluge_WaterTank", segments=10)
+    mb.add_tube((-23.0, hdr_y + 1.4, 1.3), (23.0, hdr_y + 1.4, 1.3), main_r * 0.82, "MI_KitDeluge_Steel", segments=10)
+
+    # Deluge pump / high-pressure valve skid house beside the short tank bank
+    mb.add_box((11.0, -long_l * 0.5 + 4.5, 2.4), (18.0, 6.2, 3.8), "MI_KitSteel_Dark")
+    mb.add_box((11.0, -long_l * 0.5 + 4.5, 4.45), (18.6, 6.6, 0.35), "MI_KitSteel_Painted")
+    # High-pressure GN2 pressurization bottle rack (6 vertical pressure bottles)
+    for i in range(6):
+        bx = 4.0 + i * 2.6
+        by = -long_l * 0.5 + 1.0
+        mb.add_tube((bx, by, 0.5), (bx, by, 7.2), 0.48, "MI_KitSteel_Painted", segments=10)
+
+    return mb
 
 
 def _add_horizontal_cryo_tank(
@@ -824,6 +945,8 @@ BUILDERS = {
     "SM_TankFarm_CH4": build_tank_farm_ch4,
     "SM_TankFarm_Vertical": build_tank_farm_vertical,
     "SM_TankFarm_Starbase": build_tank_farm_starbase,
+    "SM_DelugeDeflector_PadB": build_deluge_deflector_pad_b,
+    "SM_DelugeFarm_Starbase": build_deluge_farm_starbase,
 }
 
 
@@ -858,7 +981,8 @@ def build_all(dims_path: Path = DEFAULT_DIMS, out_dir: Path = DEFAULT_OUT, only:
         t1_tris = per_tower_static + p["SM_Carriage"]["triangles"] + p["SM_ElevatorCar"]["triangles"] + p["SM_Chopstick_T1_L"]["triangles"] + p["SM_Chopstick_T1_R"]["triangles"] + p["SM_ShipQD_T1"]["triangles"] + p["SM_OLM_PadA"]["triangles"]
         t2_tris = per_tower_static + p["SM_Carriage"]["triangles"] + p["SM_ElevatorCar"]["triangles"] + p["SM_Chopstick_T2_L"]["triangles"] + p["SM_Chopstick_T2_R"]["triangles"] + p["SM_ShipQD_T2"]["triangles"] + p["SM_OLM_PadB"]["triangles"]
         tf_tris = p["SM_TankFarm_Starbase"]["triangles"] if "SM_TankFarm_Starbase" in p else 0
-        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris
+        df_tris = p["SM_DelugeFarm_Starbase"]["triangles"] if "SM_DelugeFarm_Starbase" in p else 0
+        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris
         report["triangle_budget"] = 1500000
     (out_dir / "kit_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report

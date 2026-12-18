@@ -307,6 +307,8 @@ def build_kit_materials() -> None:
         ("MI_KitEmissive_White", (0.98, 0.96, 0.90), 0.0, 0.25, 0.0, 0.0, (10.0, 9.5, 8.5)),
         ("MI_KitCryo_LOX", (0.91, 0.93, 0.95), 0.12, 0.34, 0.08, 0.05, (0.0, 0.0, 0.0)),
         ("MI_KitCryo_CH4", (0.84, 0.80, 0.72), 0.15, 0.42, 0.08, 0.08, (0.0, 0.0, 0.0)),
+        ("MI_KitDeluge_Steel", (0.46, 0.49, 0.52), 0.85, 0.30, 0.42, 0.18, (0.0, 0.0, 0.0)),
+        ("MI_KitDeluge_WaterTank", (0.68, 0.74, 0.78), 0.25, 0.38, 0.10, 0.08, (0.0, 0.0, 0.0)),
     ]
     factory = unreal.MaterialInstanceConstantFactoryNew()
     for name, rgb, m_val, r_val, s_val, rust_val, em_rgb in instances:
@@ -336,6 +338,13 @@ def build_niagara_plume() -> None:
         if ns:
             EAL.save_loaded_asset(ns)
             log("Created /Game/FX/NS_RaptorPlume")
+        deluge_full = "/Game/FX/NS_DelugeSteam"
+        if EAL.does_asset_exist(deluge_full):
+            EAL.delete_asset(deluge_full)
+        ns_deluge = AT.create_asset("NS_DelugeSteam", "/Game/FX", unreal.NiagaraSystem, factory)
+        if ns_deluge:
+            EAL.save_loaded_asset(ns_deluge)
+            log("Created /Game/FX/NS_DelugeSteam")
     except Exception as exc:
         log(f"Niagara asset creation skipped ({exc}); emissive Mach-diamond plume still active.")
 

@@ -15,3 +15,6 @@ TankFarm vertical vent tank height (with collar),15.4,15.4,m,0.00%,<= 5.0%,True,
 TankFarm Starbase west extent (blast wall),-188.81,-189.34,m,0.530 m,<= 3.0 m,True,OSM way 1240890715
 TankFarm Starbase east extent (manifold),100.54,101.064,m,0.524 m,<= 3.0 m,True,OSM way 1240890708
 TankFarm anchor distance from Pad A,114.99,114.987,m,0.003 m,<= 3.0 m,True,OSM way 1002874668
+Pad B deluge trench length,52.0,52.0,m,0.00%,<= 2.0%,True,kit_dims.json shared.trench_length_m
+Pad A V3 trench apron length,89.92,89.92,m,0.00%,<= 2.0%,True,OSM way 1549519359
+Deluge farm pad Y span (39.2 m tanks + apron),49.2,49.2,m,0.00%,<= 2.0%,True,OSM way 1454334531
