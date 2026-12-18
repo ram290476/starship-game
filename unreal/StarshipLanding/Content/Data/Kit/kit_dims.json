@@ -43,7 +43,7 @@
       "value": 12,
       "unit": "m",
       "provenance": "photo-measured",
-      "method": "Ratio of tower truss outer width to 9 m Booster diameter (~1.33x) in SpaceX Flickr Starbase integration tower side views; perspective caveat +-10%",
+      "method": "Photo-measured from commons_Tower_and_Booster.jpg (2023-03-13, CC BY-SA 4.0): 45-deg oblique width x=260..354 (94 px) / sqrt(2) = 66.5 px vs tower steel height y=112..905 (793 px) scaled to 143.0 m OSM = 12.0 m (+-5% perspective caveat)",
       "verified": false
     },
     "column_width_m": {
@@ -57,7 +57,7 @@
       "value": 9,
       "unit": "count",
       "provenance": "photo-measured",
-      "method": "Count of stacked prefabricated lattice modules on Starbase towers from public SpaceX Flickr launch/stacking photos; verify against high-res elevation photo",
+      "method": "Photo-counted from commons_Tower_and_Booster.jpg (2023-03-13): 18 X-braced sub-bays (9 double-bay prefabricated lattice modules) above concrete base pedestal",
       "verified": false
     },
     "brace_diameter_m": {
@@ -68,10 +68,10 @@
       "verified": false
     },
     "lightning_mast_height_m": {
-      "value": 14,
+      "value": 12.4,
       "unit": "m",
       "provenance": "photo-measured",
-      "method": "Mast above crown measured as ~10% of 144.5 m tower height in SpaceX Flickr wide views; check whether OSM height tag includes mast",
+      "method": "Photo-measured from commons_Tower_and_Booster.jpg (2023-03-13): mast tip y=43 to crown y=112 (69 px) vs tower steel height y=112..905 (793 px) scaled to 143.0 m OSM = 12.4 m (+-8% perspective caveat)",
       "verified": false
     },
     "carriage_height_m": {
@@ -152,10 +152,10 @@
       "verified": false
     },
     "ship_qd_altitude_m": {
-      "value": 92,
+      "value": 81.1,
       "unit": "m",
       "provenance": "photo-measured",
-      "method": "Ship quick-disconnect arm hinge height estimated at ~64% of tower height (just above Booster top / Ship aft interface) in full-stack SpaceX Flickr photos",
+      "method": "Photo-measured from commons_Tower_and_Booster.jpg (2023-03-13): retracted Ship QD arm midpoint y=455 (y=432..486) vs base y=905 and crown y=112 (793 px) scaled to 143.0 m OSM = 81.1 m (+-5% perspective caveat)",
       "verified": false
     },
     "ship_qd_length_m": {

@@ -221,9 +221,9 @@
     },
     {
       "id": "illinois",
-      "name": "Illinois (FICTIONAL)",
+      "name": "Illinois (Fictional — inspired by SpaceX's Louisiana concept)",
       "fictional": true,
-      "fictionalNote": "FICTIONAL. No public source found for a SpaceX Starship launch site in Illinois. The real ten-pad plan is Starbase Louisiana near Pecan Island, announced Aug 25, 2026 (https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana). These ten pads are a fictional scenario.",
+      "fictionalNote": "Fictional — inspired by SpaceX's Louisiana concept. No official SpaceX render of an Illinois pad exists; the published 10-pad renders are for Starbase, Louisiana (https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana). Default real-Illinois terrain location chosen: Piatt/Champaign County, central Illinois (~40.05°N, -88.45°W, flat open prairie with 1 m USGS 3DEP and NAIP coverage).",
       "level": "L_Illinois_Fictional",
       "terrainId": "",
       "origin": null,
