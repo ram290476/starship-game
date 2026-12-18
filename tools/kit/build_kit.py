@@ -1658,6 +1658,225 @@ def build_production_site_starbase(dims: dict) -> MeshBuilder:
     return mb
 
 
+
+def _add_spmt_platform(
+    mb: MeshBuilder,
+    length: float,
+    width: float,
+    deck_h: float,
+    tire_d: float,
+    mod_w: float,
+    axle_spacing: float,
+) -> None:
+    """Build a 4-wide coupled Scheuerle SPMT deck with multi-axle wheel bogies and forward PPU."""
+    deck_thick = 0.42
+    deck_z_bot = deck_h - deck_thick
+    deck_z_mid = deck_h - deck_thick * 0.5
+
+    # 4 longitudinal modular SPMT decks spaced evenly across total width
+    gap = max(0.2, (width - 4.0 * mod_w) / 3.0)
+    y_offsets = [
+        -1.5 * (mod_w + gap),
+        -0.5 * (mod_w + gap),
+        0.5 * (mod_w + gap),
+        1.5 * (mod_w + gap),
+    ]
+    for yo in y_offsets:
+        mb.add_box((0.0, yo, deck_z_mid), (length, mod_w, deck_thick), "MI_KitSteel_Painted")
+        mb.add_box((0.0, yo + mod_w * 0.48, deck_z_mid), (length, 0.12, deck_thick * 0.85), "MI_KitSteel_Dark")
+        mb.add_box((0.0, yo - mod_w * 0.48, deck_z_mid), (length, 0.12, deck_thick * 0.85), "MI_KitSteel_Dark")
+
+    # Lateral heavy coupling cross-beams tying the 4 SPMT modules together
+    n_cross = max(4, int(round(length / 3.2)))
+    for i in range(n_cross):
+        t = -0.45 + 0.90 * (i / max(1, n_cross - 1))
+        mb.add_box((t * length, 0.0, deck_z_bot + 0.16), (0.38, width - 0.2, 0.32), "MI_KitSteel_Dark")
+
+    # Pendulum-axle dual-wheel bogies along length under each of the 4 decks
+    n_axles = max(4, int(round((length - 1.4) / axle_spacing)))
+    tire_r = tire_d * 0.5
+    tire_w = 0.52
+    for i in range(n_axles):
+        ax_x = -0.5 * (n_axles - 1) * axle_spacing + i * axle_spacing
+        for yo in y_offsets:
+            mb.add_box((ax_x, yo - 0.58, tire_r), (tire_d * 0.92, tire_w, tire_d), "MI_KitHeatStain")
+            mb.add_box((ax_x, yo + 0.58, tire_r), (tire_d * 0.92, tire_w, tire_d), "MI_KitHeatStain")
+            mb.add_box((ax_x, yo, (tire_r + deck_z_bot) * 0.5), (0.26, 1.30, max(0.25, deck_z_bot - tire_r + 0.2)), "MI_KitSteel_Dark")
+
+    # Forward Power Pack Unit (PPU) diesel-hydraulic generator module on +X nose (within deck footprint)
+    ppu_len = 2.1
+    ppu_w = 2.2
+    ppu_h = 1.45
+    ppu_x = length * 0.5 - ppu_len * 0.5 - 0.15
+    mb.add_box((ppu_x, 0.0, deck_h + ppu_h * 0.5), (ppu_len, ppu_w, ppu_h), "MI_KitDeluge_Steel")
+    mb.add_tube((ppu_x - 0.4, 0.65, deck_h + ppu_h), (ppu_x - 0.4, 0.65, deck_h + ppu_h + 0.85), 0.10, "MI_KitHeatStain", segments=8)
+    # Forward white headlights and corner red/amber safety beacons
+    mb.add_box((length * 0.5 - 0.05, -width * 0.42, deck_z_mid), (0.12, 0.42, 0.24), "MI_KitEmissive_White")
+    mb.add_box((length * 0.5 - 0.05,  width * 0.42, deck_z_mid), (0.12, 0.42, 0.24), "MI_KitEmissive_White")
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            mb.add_box((sx * (length * 0.5 - 0.22), sy * (width * 0.5 - 0.22), deck_h + 0.22), (0.22, 0.22, 0.44), "MI_KitEmissive_Red")
+
+
+def build_spmt_booster(dims: dict) -> MeshBuilder:
+    """Booster rollout transporter: 4-wide Scheuerle SPMT array + Booster Transport Stand (BTS)."""
+    rt = dims["rollout_transport"]
+    length = val(rt["booster_spmt_length_m"])
+    width = val(rt["booster_spmt_width_m"])
+    deck_h = val(rt["spmt_deck_height_m"])
+    tire_d = val(rt["spmt_tire_diameter_m"])
+    mod_w = val(rt["spmt_module_width_m"])
+    axle_sp = val(rt["spmt_axle_spacing_m"])
+
+    bts_w = val(rt["bts_base_width_m"])
+    bts_h = val(rt["bts_height_m"])
+    ring_od = val(rt["bts_ring_outer_diameter_m"])
+    ring_id = val(rt["bts_ring_inner_diameter_m"])
+
+    mb = MeshBuilder()
+    _add_spmt_platform(mb, length, width, deck_h, tire_d, mod_w, axle_sp)
+
+    top_z = deck_h + bts_h
+    ring_h = 0.75
+    ring_z0 = top_z - ring_h
+    base_r = bts_w * 0.48
+    ring_r_mid = 0.25 * (ring_od + ring_id)
+
+    n_sides = 8
+    base_pts = [
+        (base_r * math.cos(2.0 * math.pi * i / n_sides + math.pi / 8.0),
+         base_r * math.sin(2.0 * math.pi * i / n_sides + math.pi / 8.0),
+         deck_h + 0.30)
+        for i in range(n_sides)
+    ]
+    top_pts = [
+        (ring_r_mid * math.cos(2.0 * math.pi * i / n_sides + math.pi / 8.0),
+         ring_r_mid * math.sin(2.0 * math.pi * i / n_sides + math.pi / 8.0),
+         ring_z0 + 0.15)
+        for i in range(n_sides)
+    ]
+    for i in range(n_sides):
+        j = (i + 1) % n_sides
+        mb.add_beam(base_pts[i], base_pts[j], 0.55, 0.55, "MI_KitSteel_Dark")
+        mb.add_beam(base_pts[i], top_pts[i], 0.52, 0.52, "MI_KitSteel_Painted")
+        mid_b = (0.5 * (base_pts[i][0] + base_pts[j][0]), 0.5 * (base_pts[i][1] + base_pts[j][1]), deck_h + 0.30)
+        mb.add_beam(mid_b, top_pts[i], 0.28, 0.28, "MI_KitSteel_Dark")
+        mb.add_beam(mid_b, top_pts[j], 0.28, 0.28, "MI_KitSteel_Dark")
+
+    mb.add_ring((0.0, 0.0, ring_z0), ring_id * 0.5, ring_od * 0.5, ring_h, "MI_KitSteel_Painted", segments=32)
+
+    for i in range(20):
+        ang = 2.0 * math.pi * i / 20.0
+        lx = (ring_od * 0.5 - 0.18) * math.cos(ang)
+        ly = (ring_od * 0.5 - 0.18) * math.sin(ang)
+        mb.add_box((lx, ly, top_z - 0.22), (0.34, 0.22, 0.44), "MI_KitDeluge_Steel", yaw_deg=math.degrees(ang))
+
+    mb.add_box((0.0, -base_r - 0.15, deck_h + 1.2), (1.8, 0.65, 1.4), "MI_KitCryo_LOX")
+    return mb
+
+
+def build_spmt_ship(dims: dict) -> MeshBuilder:
+    """Ship rollout transporter: 4-wide Scheuerle SPMT array + Ship Transport Stand (STS)."""
+    rt = dims["rollout_transport"]
+    length = val(rt["ship_spmt_length_m"])
+    width = val(rt["ship_spmt_width_m"])
+    deck_h = val(rt["spmt_deck_height_m"])
+    tire_d = val(rt["spmt_tire_diameter_m"])
+    mod_w = val(rt["spmt_module_width_m"])
+    axle_sp = val(rt["spmt_axle_spacing_m"])
+
+    sts_w = val(rt["sts_base_width_m"])
+    sts_h = val(rt["sts_height_m"])
+    ring_od = val(rt["sts_ring_outer_diameter_m"])
+    ring_id = val(rt["sts_ring_inner_diameter_m"])
+
+    mb = MeshBuilder()
+    _add_spmt_platform(mb, length, width, deck_h, tire_d, mod_w, axle_sp)
+
+    top_z = deck_h + sts_h
+    ring_h = 0.65
+    ring_z0 = top_z - ring_h
+    half_b = sts_w * 0.46
+    ring_r_mid = 0.25 * (ring_od + ring_id)
+
+    corners = [
+        (-half_b, -half_b, deck_h + 0.28),
+        ( half_b, -half_b, deck_h + 0.28),
+        ( half_b,  half_b, deck_h + 0.28),
+        (-half_b,  half_b, deck_h + 0.28),
+    ]
+    for i in range(4):
+        j = (i + 1) % 4
+        mb.add_beam(corners[i], corners[j], 0.48, 0.48, "MI_KitSteel_Dark")
+        mb.add_box((corners[i][0], corners[i][1], deck_h + 0.42), (0.95, 0.95, 0.84), "MI_KitDeluge_Steel")
+        for k in (2 * i, (2 * i + 1) % 8):
+            ang = 2.0 * math.pi * k / 8.0 + math.pi / 8.0
+            tp = (ring_r_mid * math.cos(ang), ring_r_mid * math.sin(ang), ring_z0 + 0.12)
+            mb.add_tube(corners[i], tp, 0.20, "MI_KitSteel_Painted", segments=8)
+
+    mid_z = deck_h + sts_h * 0.48
+    for i in range(8):
+        a0 = 2.0 * math.pi * i / 8.0 + math.pi / 8.0
+        a1 = 2.0 * math.pi * ((i + 1) % 8) / 8.0 + math.pi / 8.0
+        r_mid = 0.5 * (half_b * 1.2 + ring_r_mid)
+        mb.add_tube((r_mid * math.cos(a0), r_mid * math.sin(a0), mid_z),
+                    (r_mid * math.cos(a1), r_mid * math.sin(a1), mid_z), 0.14, "MI_KitSteel_Dark", segments=8)
+
+    mb.add_ring((0.0, 0.0, ring_z0), ring_id * 0.5, ring_od * 0.5, ring_h, "MI_KitSteel_Painted", segments=32)
+
+    for i in range(6):
+        ang = 2.0 * math.pi * i / 6.0
+        lx = (ring_od * 0.5 - 0.16) * math.cos(ang)
+        ly = (ring_od * 0.5 - 0.16) * math.sin(ang)
+        mb.add_box((lx, ly, top_z - 0.20), (0.32, 0.22, 0.40), "MI_KitDeluge_Steel", yaw_deg=math.degrees(ang))
+    return mb
+
+
+def _add_road_polyline(mb: MeshBuilder, pts: list, road_w: float, add_stripes: bool = True) -> None:
+    """Emit a continuous paved roadbed + asphalt carriageway + center stripe along a 2D/3D polyline."""
+    asphalt_w = road_w * 0.76
+    for i in range(len(pts) - 1):
+        p0, p1 = pts[i], pts[i + 1]
+        dx = p1[0] - p0[0]
+        dy = p1[1] - p0[1]
+        seg_len = math.hypot(dx, dy)
+        if seg_len < 0.25:
+            continue
+        yaw = math.degrees(math.atan2(dy, dx))
+        cx = 0.5 * (p0[0] + p1[0])
+        cy = 0.5 * (p0[1] + p1[1])
+        eff_len = seg_len + 1.2
+        mb.add_box((cx, cy, 0.06), (eff_len, road_w, 0.12), "MI_KitConcrete", yaw_deg=yaw)
+        mb.add_box((cx, cy, 0.15), (eff_len, asphalt_w, 0.06), "MI_KitSteel_Dark", yaw_deg=yaw)
+        if add_stripes and seg_len >= 6.0:
+            mb.add_box((cx, cy, 0.195), (seg_len * 0.85, 0.28, 0.03), "MI_KitEmissive_White", yaw_deg=yaw)
+
+
+def build_rollout_corridor_starbase(dims: dict) -> MeshBuilder:
+    """Starbase OSM TX 4 / Boca Chica Blvd & Launch Site rollout corridor from Production Site to Pad A & Pad B."""
+    rt = dims["rollout_transport"]
+    lay = dims["rollout_corridor_layout"]
+    road_w = val(rt["corridor_road_width_m"])
+
+    mb = MeshBuilder()
+    _add_road_polyline(mb, [lay["booster_start_m"], lay["gigabay_exit_m"], lay["tx4_waypoints_m"][0]], road_w, add_stripes=False)
+    _add_road_polyline(mb, [lay["ship_start_m"], lay["gigabay_exit_m"]], road_w, add_stripes=False)
+    _add_road_polyline(mb, lay["tx4_waypoints_m"], road_w, add_stripes=True)
+    _add_road_polyline(mb, lay["launch_site_entry_waypoints_m"], road_w, add_stripes=True)
+    _add_road_polyline(mb, lay["pad_b_approach_waypoints_m"], road_w, add_stripes=False)
+    _add_road_polyline(mb, lay["pad_a_approach_waypoints_m"], road_w, add_stripes=False)
+
+    for lz in (lay["pad_b_lift_zone_m"], lay["pad_a_lift_zone_m"]):
+        mb.add_box((lz[0], lz[1], 0.10), (18.0, 18.0, 0.20), "MI_KitConcrete")
+        mb.add_ring((lz[0], lz[1], 0.20), 5.0, 5.6, 0.04, "MI_KitEmissive_White", segments=24)
+
+    gate = lay["launch_site_entry_waypoints_m"][0]
+    for off_x, off_y in ((-7.5, -4.5), (7.5, 4.5)):
+        mb.add_box((gate[0] + off_x, gate[1] + off_y, 1.5), (0.55, 0.55, 3.0), "MI_KitSteel_Dark")
+        mb.add_box((gate[0] + off_x, gate[1] + off_y, 3.2), (0.65, 0.65, 0.45), "MI_KitEmissive_Red")
+
+    return mb
+
 BUILDERS = {
     "SM_AxisProbe": build_axis_probe,
     "SM_TrussSection": build_truss_section,
@@ -1686,6 +1905,9 @@ BUILDERS = {
     "SM_ProductionSite_Starbase": build_production_site_starbase,
     "SM_DelugeDeflector_PadB": build_deluge_deflector_pad_b,
     "SM_DelugeFarm_Starbase": build_deluge_farm_starbase,
+    "SM_SPMT_Booster": build_spmt_booster,
+    "SM_SPMT_Ship": build_spmt_ship,
+    "SM_RolloutCorridor_Starbase": build_rollout_corridor_starbase,
 }
 
 
@@ -1724,7 +1946,12 @@ def build_all(dims_path: Path = DEFAULT_DIMS, out_dir: Path = DEFAULT_OUT, only:
         p1s_tris = p["SM_Pad1_Structures"]["triangles"] if "SM_Pad1_Structures" in p else 0
         p2s_tris = p["SM_Pad2_Structures"]["triangles"] if "SM_Pad2_Structures" in p else 0
         ps_tris = p["SM_ProductionSite_Starbase"]["triangles"] if "SM_ProductionSite_Starbase" in p else 0
-        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris + p1s_tris + p2s_tris + ps_tris
+        rc_tris = (
+            (p["SM_SPMT_Booster"]["triangles"] if "SM_SPMT_Booster" in p else 0)
+            + (p["SM_SPMT_Ship"]["triangles"] if "SM_SPMT_Ship" in p else 0)
+            + (p["SM_RolloutCorridor_Starbase"]["triangles"] if "SM_RolloutCorridor_Starbase" in p else 0)
+        )
+        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris + p1s_tris + p2s_tris + ps_tris + rc_tris
         report["triangle_budget"] = 1500000
     (out_dir / "kit_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report

@@ -1,5 +1,6 @@
 #include "StarshipGameMode.h"
 #include "LaunchSiteProps.h"
+#include "RolloutTransportActor.h"
 #include "TowerKitActor.h"
 #include "StarshipCinematicCamera.h"
 #include "StarshipHUD.h"
@@ -231,6 +232,8 @@ void AStarshipGameMode::SpawnSiteProps()
 		if (Pad) { Pad->Configure(false); }
 		return;
 	}
+	ATowerKitActor* PadATowerKit = nullptr;
+	ATowerKitActor* PadBTowerKit = nullptr;
 	for (const FPadInfo& Pad : Site->Pads)
 	{
 		const FVector PadCm(Pad.LocalM.X * 100.0, Pad.LocalM.Y * 100.0, -50.0);
@@ -245,7 +248,12 @@ void AStarshipGameMode::SpawnSiteProps()
 		{
 			const FVector TowerCm(Pad.TowerLocalM.X * 100.0, Pad.TowerLocalM.Y * 100.0, 0.0);
 			ATowerKitActor* Kit = GetWorld()->SpawnActor<ATowerKitActor>(ATowerKitActor::StaticClass(), FTransform(TowerCm));
-			if (Kit) { Kit->Configure(Pad.TowerVariant, bUseMountKit ? Pad.MountVariant : FString(), Pad.TowerHeightM, PadCm, Pad.bShipCatch); }
+			if (Kit)
+			{
+				Kit->Configure(Pad.TowerVariant, bUseMountKit ? Pad.MountVariant : FString(), Pad.TowerHeightM, PadCm, Pad.bShipCatch);
+				if (Pad.Id == TEXT("A")) { PadATowerKit = Kit; }
+				else if (Pad.Id == TEXT("B")) { PadBTowerKit = Kit; }
+			}
 		}
 		else if (Pad.bHasTower)
 		{
@@ -262,7 +270,16 @@ void AStarshipGameMode::SpawnSiteProps()
 	if (Site->bHasProductionSite)
 	{
 		const FVector ProdCm(Site->ProductionSiteLocalM.X * 100.0, Site->ProductionSiteLocalM.Y * 100.0, 0.0);
-		GetWorld()->SpawnActor<AProductionSiteProp>(AProductionSiteProp::StaticClass(), FTransform(ProdCm));
+		AProductionSiteProp* ProdSite = GetWorld()->SpawnActor<AProductionSiteProp>(AProductionSiteProp::StaticClass(), FTransform(ProdCm));
+		RolloutTransport = GetWorld()->SpawnActor<ARolloutTransportActor>(ARolloutTransportActor::StaticClass(), FTransform::Identity);
+		if (RolloutTransport)
+		{
+			const bool bUsePadB = (Selection.PadId == TEXT("B") || PadBTowerKit != nullptr);
+			RolloutTransport->Configure(
+				ProdSite,
+				bUsePadB ? PadBTowerKit : PadATowerKit,
+				bUsePadB ? ERolloutTargetPad::PadB : ERolloutTargetPad::PadA);
+		}
 	}
 }
 

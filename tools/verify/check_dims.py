@@ -173,6 +173,31 @@ def run_checks(report_path: Path = KIT_REPORT, write_csv: bool = True) -> list[d
             p_dist = math.hypot(px, py)
             add_abs("Production site anchor distance from Pad A", float(ps["rollout_distance_to_pad_a_m"]["value"]), p_dist, pos_tol, "m", "OSM way 1413320503")
 
+    if "rollout_transport" in dims and "SM_SPMT_Booster" in rep and "SM_SPMT_Ship" in rep and "SM_RolloutCorridor_Starbase" in rep:
+        rt = dims["rollout_transport"]
+        lay = dims["rollout_corridor_layout"]
+        b_h = rep["SM_SPMT_Booster"]["bounds_max_m"][2] - rep["SM_SPMT_Booster"]["bounds_min_m"][2]
+        b_w = rep["SM_SPMT_Booster"]["bounds_max_m"][1] - rep["SM_SPMT_Booster"]["bounds_min_m"][1]
+        s_h = rep["SM_SPMT_Ship"]["bounds_max_m"][2] - rep["SM_SPMT_Ship"]["bounds_min_m"][2]
+        s_w = rep["SM_SPMT_Ship"]["bounds_max_m"][1] - rep["SM_SPMT_Ship"]["bounds_min_m"][1]
+        add_pct("Booster SPMT+BTS height", float(rt["booster_transporter_total_height_m"]["value"]), b_h, 2.0, "m", "Scheuerle SPMT + BTS")
+        add_pct("Booster SPMT width", float(rt["booster_spmt_width_m"]["value"]), b_w, 2.0, "m", "Scheuerle 4-wide SPMT")
+        add_pct("Ship SPMT+STS height", float(rt["ship_transporter_total_height_m"]["value"]), s_h, 2.0, "m", "Scheuerle SPMT + STS")
+        add_pct("Ship SPMT width", float(rt["ship_spmt_width_m"]["value"]), s_w, 2.0, "m", "Scheuerle 4-wide SPMT")
+        cor_dx = rep["SM_RolloutCorridor_Starbase"]["bounds_max_m"][0] - rep["SM_RolloutCorridor_Starbase"]["bounds_min_m"][0]
+        cor_dy = rep["SM_RolloutCorridor_Starbase"]["bounds_max_m"][1] - rep["SM_RolloutCorridor_Starbase"]["bounds_min_m"][1]
+        add_abs("Rollout corridor OSM X span", 3434.2, cor_dx, 15.0, "m", "OSM TX 4 ways 140641138..697324661")
+        add_abs("Rollout corridor OSM Y span", 1493.6, cor_dy, 15.0, "m", "OSM TX 4 ways 140641138..697324661")
+        # Verify Pad B and Pad A rollout delivery points are within 29.0 m chopstick reach
+        t_a = to_local(sb["origin"], sb["pads"][0]["tower"]["position"])
+        t_b = to_local(sb["origin"], sb["pads"][1]["tower"]["position"])
+        lz_b = lay["pad_b_lift_zone_m"]
+        lz_a = lay["pad_a_lift_zone_m"]
+        d_b = math.hypot(lz_b[0] - t_b[0], lz_b[1] - t_b[1])
+        d_a = math.hypot(lz_a[0] - t_a[0], lz_a[1] - t_a[1])
+        add_abs("Pad B rollout lift zone distance to Tower B", float(rt["pad_b_lift_zone_tower_dist_m"]["value"]), d_b, 1.0, "m", "OSM way 904006526")
+        add_abs("Pad A rollout lift zone distance to Tower A", float(rt["pad_a_lift_zone_tower_dist_m"]["value"]), d_a, 1.0, "m", "OSM way 853374480")
+
     if write_csv:
         OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
         with OUT_CSV.open("w", newline="", encoding="utf-8") as f:

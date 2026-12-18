@@ -2007,5 +2007,502 @@
   },
   "production_site_notes": {
     "not_visible_in_references": "Interior Gigabay stacking-cell fixtures, office layouts, and unbuilt future annexes are not visible in public exterior references and are intentionally omitted per issue #20."
+  },
+  "rollout_transport": {
+    "spmt_module_width_m": {
+      "value": 2.43,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "TII SCHEUERLE SPMT standard technical specification (2,430 mm container-width modular platform)",
+      "verified": true
+    },
+    "spmt_axle_spacing_m": {
+      "value": 1.4,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "TII SCHEUERLE SPMT standard technical specification (1,400 mm pendulum-axle line spacing)",
+      "verified": true
+    },
+    "spmt_deck_height_m": {
+      "value": 1.5,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "TII SCHEUERLE SPMT standard technical specification (1,500 mm nominal ride height, +/-350 mm hydraulic stroke)",
+      "verified": true
+    },
+    "spmt_tire_diameter_m": {
+      "value": 1.07,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "TII SCHEUERLE SPMT standard 355/65 R15 dual-wheel bogie tire diameter (~1,070 mm)",
+      "verified": true
+    },
+    "booster_spmt_length_m": {
+      "value": 16.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Coupled 4-wide Scheuerle SPMT array (12 axle lines at 1.4 m spacing) carrying Booster Transport Stand in SpaceX Go For Orbit / Critical Path rollout footage",
+      "verified": false
+    },
+    "booster_spmt_width_m": {
+      "value": 12.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "4-wide side-by-side Scheuerle SPMT modules + lateral coupling beams (~1.42x 9.0 m Super Heavy diameter) in SpaceX Starbase rollout footage",
+      "verified": false
+    },
+    "bts_base_width_m": {
+      "value": 12.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Heavy welded steel Booster Transport Stand (BTS) octagonal/square base spanning the 4-wide SPMT array in SpaceX Starbase rollout footage",
+      "verified": false
+    },
+    "bts_height_m": {
+      "value": 4.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Booster Transport Stand (BTS) height from SPMT deck to Super Heavy aft-skirt cradle ring (~0.47x 9.0 m diameter) in SpaceX Starbase rollout footage",
+      "verified": false
+    },
+    "bts_ring_outer_diameter_m": {
+      "value": 9.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "BTS aft-skirt support ring outer diameter cradling the 9.0 m Super Heavy booster skirt with 20 hold-down alignment guides",
+      "verified": false
+    },
+    "bts_ring_inner_diameter_m": {
+      "value": 8.6,
+      "unit": "m",
+      "provenance": "derived",
+      "method": "Derived from 9.0 m Super Heavy aft skirt diameter to clear the 33-Raptor engine cluster while supporting the outer skirt load ring",
+      "verified": false
+    },
+    "booster_transporter_total_height_m": {
+      "value": 5.7,
+      "unit": "m",
+      "provenance": "derived",
+      "method": "spmt_deck_height_m (1.50 m) + bts_height_m (4.20 m) = 5.70 m top-of-cradle elevation",
+      "verified": false
+    },
+    "ship_spmt_length_m": {
+      "value": 14.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Coupled 4-wide Scheuerle SPMT array (10 axle lines at 1.4 m spacing) carrying Ship Transport Stand in SpaceX Starbase rollout footage",
+      "verified": false
+    },
+    "ship_spmt_width_m": {
+      "value": 11.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "4-wide Scheuerle SPMT array width (~1.29x 9.0 m Starship diameter) in SpaceX Starbase rollout footage",
+      "verified": false
+    },
+    "sts_base_width_m": {
+      "value": 11.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Tubular/box-section steel Ship Transport Stand (STS) base with 4 corner leveling outriggers in SpaceX Starbase rollout footage",
+      "verified": false
+    },
+    "sts_height_m": {
+      "value": 3.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Ship Transport Stand (STS) height from SPMT deck to Starship aft-skirt cradle ring (~0.42x 9.0 m diameter) in SpaceX Starbase rollout footage",
+      "verified": false
+    },
+    "sts_ring_outer_diameter_m": {
+      "value": 9.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "STS aft-skirt support ring outer diameter cradling the 9.0 m Starship upper-stage skirt",
+      "verified": false
+    },
+    "sts_ring_inner_diameter_m": {
+      "value": 8.5,
+      "unit": "m",
+      "provenance": "derived",
+      "method": "Derived from 9.0 m Starship aft skirt diameter to clear the 6-Raptor (3 SL + 3 RVac) engine bay",
+      "verified": false
+    },
+    "ship_transporter_total_height_m": {
+      "value": 5.3,
+      "unit": "m",
+      "provenance": "derived",
+      "method": "spmt_deck_height_m (1.50 m) + sts_height_m (3.80 m) = 5.30 m top-of-cradle elevation",
+      "verified": false
+    },
+    "corridor_road_width_m": {
+      "value": 12.0,
+      "unit": "m",
+      "provenance": "derived",
+      "method": "TX 4 / Boca Chica Blvd two-lane paved highway plus stabilized rollout shoulders matching production_site.rollout_road_width_m",
+      "verified": false
+    },
+    "booster_corridor_length_pad_b_m": {
+      "value": 3812.54,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "OSM polyline length along Remedios Ave, TX 4 (ways 140641138, 1436120304, 1436120303, 1488562833, 697324661) and Launch Site service roads (ways 1286526317, 904006523, 904006526)",
+      "verified": true
+    },
+    "booster_corridor_length_pad_a_m": {
+      "value": 3996.37,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "OSM polyline length along Remedios Ave, TX 4 (ways 140641138..697324661) and Launch Site service roads (ways 1286526317, 904006523, 853374480)",
+      "verified": true
+    },
+    "ship_corridor_length_pad_b_m": {
+      "value": 3901.94,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "OSM polyline length from Ship staging yard via TX 4 to Pad B chopstick lift zone",
+      "verified": true
+    },
+    "ship_corridor_length_pad_a_m": {
+      "value": 4085.77,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "OSM polyline length from Ship staging yard via TX 4 to Pad A chopstick lift zone",
+      "verified": true
+    },
+    "pad_b_lift_zone_tower_dist_m": {
+      "value": 21.83,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "Distance from OSM Pad B rollout apron terminus (way/904006526) to Tower B centroid (way/1207227015); must be <= 29.0 m chopstick reach",
+      "verified": true
+    },
+    "pad_a_lift_zone_tower_dist_m": {
+      "value": 21.94,
+      "unit": "m",
+      "provenance": "sourced",
+      "source": "Distance from OSM Pad A rollout apron terminus (way/853374480) to Tower A centroid (way/968227813); must be <= 29.0 m chopstick reach",
+      "verified": true
+    },
+    "real_rollout_speed_mps": {
+      "value": 1.1,
+      "unit": "m/s",
+      "provenance": "observed",
+      "source": "Public Starbase TX 4 rollout observations and SpaceX documentaries (Go For Orbit / Critical Path): ~2.5 mph (~4.0 km/h, ~1.1 m/s) walking pace for ~55-65 min rollout",
+      "verified": false
+    },
+    "real_rollout_duration_pad_b_s": {
+      "value": 3465.9,
+      "unit": "s",
+      "provenance": "derived",
+      "method": "booster_corridor_length_pad_b_m / real_rollout_speed_mps (~57 min real-world transit)",
+      "verified": false
+    },
+    "cinematic_time_compression_factor": {
+      "value": 180.0,
+      "unit": "ratio",
+      "provenance": "game_assumption",
+      "method": "Game assumption for #43 continuous aerial camera path: compresses ~57 min real-world TX 4 rollout into ~19 s per vehicle trip",
+      "verified": false
+    },
+    "cinematic_rollout_duration_s": {
+      "value": 19.0,
+      "unit": "s",
+      "provenance": "game_assumption",
+      "method": "Game assumption for #43 continuous aerial camera path (~19 s per rollout trip at 180x time compression, clearly labelled in UI/sequence)",
+      "verified": false
+    }
+  },
+  "rollout_corridor_layout": {
+    "coordinate_frame": "Starbase Pad A local metres (+X east, +Y south, +Z up; origin 25.9960802, -97.154419 per OSM way/1549519359)",
+    "osm_sources": {
+      "remedios_ave": "https://www.openstreetmap.org/way/1240886760",
+      "tx4_west": "https://www.openstreetmap.org/way/140641138",
+      "tx4_mid_1": "https://www.openstreetmap.org/way/1436120304",
+      "tx4_mid_2": "https://www.openstreetmap.org/way/1436120303",
+      "tx4_mid_3": "https://www.openstreetmap.org/way/1488562833",
+      "tx4_east": "https://www.openstreetmap.org/way/697324661",
+      "launch_site_entry": "https://www.openstreetmap.org/way/1286526317",
+      "launch_site_spine": "https://www.openstreetmap.org/way/904006523",
+      "pad_b_approach": "https://www.openstreetmap.org/way/904006526",
+      "pad_a_approach": "https://www.openstreetmap.org/way/853374480"
+    },
+    "booster_start_m": [
+      -3398.73,
+      1124.05,
+      0.0
+    ],
+    "ship_start_m": [
+      -3438.73,
+      1044.05,
+      0.0
+    ],
+    "gigabay_exit_m": [
+      -3356.73,
+      1218.05,
+      0.0
+    ],
+    "tx4_waypoints_m": [
+      [
+        -3248.74,
+        1249.56,
+        0.0
+      ],
+      [
+        -3037.17,
+        1020.77,
+        0.0
+      ],
+      [
+        -3009.88,
+        990.07,
+        0.0
+      ],
+      [
+        -2940.8,
+        896.5,
+        0.0
+      ],
+      [
+        -2779.5,
+        663.6,
+        0.0
+      ],
+      [
+        -2751.9,
+        628.99,
+        0.0
+      ],
+      [
+        -2703.65,
+        582.9,
+        0.0
+      ],
+      [
+        -2665.4,
+        555.45,
+        0.0
+      ],
+      [
+        -2625.59,
+        532.09,
+        0.0
+      ],
+      [
+        -2571.03,
+        508.01,
+        0.0
+      ],
+      [
+        -2509.49,
+        489.41,
+        0.0
+      ],
+      [
+        -2181.27,
+        403.94,
+        0.0
+      ],
+      [
+        -1919.02,
+        351.92,
+        0.0
+      ],
+      [
+        -1844.22,
+        332.24,
+        0.0
+      ],
+      [
+        -1755.82,
+        304.32,
+        0.0
+      ],
+      [
+        -1288.75,
+        127.3,
+        0.0
+      ],
+      [
+        -1036.49,
+        39.09,
+        0.0
+      ],
+      [
+        -736.13,
+        -77.82,
+        0.0
+      ],
+      [
+        -672.21,
+        -110.02,
+        0.0
+      ],
+      [
+        -521.06,
+        -202.35,
+        0.0
+      ],
+      [
+        -483.66,
+        -218.74,
+        0.0
+      ],
+      [
+        -439.41,
+        -232.23,
+        0.0
+      ]
+    ],
+    "launch_site_entry_waypoints_m": [
+      [
+        -439.41,
+        -232.23,
+        0.0
+      ],
+      [
+        -435.05,
+        -224.78,
+        0.0
+      ],
+      [
+        -419.18,
+        -197.99,
+        0.0
+      ],
+      [
+        -406.69,
+        -178.62,
+        0.0
+      ],
+      [
+        -389.68,
+        -158.37,
+        0.0
+      ],
+      [
+        -366.48,
+        -141.04,
+        0.0
+      ],
+      [
+        -338.6,
+        -124.06,
+        0.0
+      ],
+      [
+        -313.47,
+        -111.0,
+        0.0
+      ],
+      [
+        -296.16,
+        -103.56,
+        0.0
+      ],
+      [
+        -270.6,
+        -93.57,
+        0.0
+      ]
+    ],
+    "pad_b_approach_waypoints_m": [
+      [
+        -270.6,
+        -93.57,
+        0.0
+      ],
+      [
+        -275.11,
+        -86.05,
+        0.0
+      ],
+      [
+        -283.68,
+        -80.86,
+        0.0
+      ],
+      [
+        -292.98,
+        -78.21,
+        0.0
+      ],
+      [
+        -303.86,
+        -77.1,
+        0.0
+      ],
+      [
+        -315.15,
+        -77.14,
+        0.0
+      ],
+      [
+        -324.68,
+        -78.06,
+        0.0
+      ],
+      [
+        -349.73,
+        -93.64,
+        0.0
+      ]
+    ],
+    "pad_a_approach_waypoints_m": [
+      [
+        -270.6,
+        -93.57,
+        0.0
+      ],
+      [
+        -247.91,
+        -91.93,
+        0.0
+      ],
+      [
+        -229.53,
+        -102.66,
+        0.0
+      ],
+      [
+        -214.28,
+        -107.54,
+        0.0
+      ],
+      [
+        -201.58,
+        -105.4,
+        0.0
+      ],
+      [
+        -102.83,
+        -73.49,
+        0.0
+      ],
+      [
+        -84.42,
+        -64.77,
+        0.0
+      ],
+      [
+        -19.22,
+        -24.72,
+        0.0
+      ]
+    ],
+    "pad_b_lift_zone_m": [
+      -349.73,
+      -93.64,
+      0.0
+    ],
+    "pad_a_lift_zone_m": [
+      -19.22,
+      -24.72,
+      0.0
+    ]
+  },
+  "rollout_transport_notes": {
+    "sequence_handoff": "Step 1 of #43 launch sequence: separate Booster and Ship SPMT rollout trips from Production Site staging anchors along TX 4 / Boca Chica Blvd to Pad B (OLP-2) or Pad A (OLP-1) chopstick lift zones, handing off directly to ATowerKitActor::SetPadOperationStage(BoosterLift / ShipStacking).",
+    "speed_and_timing_disclaimer": "Real rollout speed (~1.1 m/s, ~57 min) is observed from public Starbase rollouts and SpaceX documentaries; cinematic rollout duration (19.0 s, 180x time compression) is explicitly labelled as a game_assumption for the continuous #43 aerial camera path."
   }
 }

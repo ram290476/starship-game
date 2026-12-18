@@ -514,5 +514,69 @@ class Kit(unittest.TestCase):
             self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
 
 
+    def test_starbase_rollout_transport_kit(self):
+        """Issue #42: OSM TX 4 rollout corridor, Booster/Ship SPMT + stands, speed/timing provenance, and lift-zone handoff."""
+        import math, tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        import build_kit, glb
+
+        dims = json.loads((REPO / "unreal" / "StarshipLanding" / "Content" / "Data" / "Kit" / "kit_dims.json").read_text())
+        self.assertIn("rollout_transport", dims)
+        self.assertIn("rollout_corridor_layout", dims)
+        rt = dims["rollout_transport"]
+        lay = dims["rollout_corridor_layout"]
+        sh = dims["shared"]
+
+        # Every rollout_transport entry must carry value, unit, provenance, and source/method
+        for k, entry in rt.items():
+            self.assertIn("value", entry, k)
+            self.assertIn("unit", entry, k)
+            self.assertIn("provenance", entry, k)
+            self.assertTrue("source" in entry or "method" in entry, k)
+
+        # Speed & timing provenance explicitly distinguished between observed real-world and game_assumption
+        self.assertEqual(rt["real_rollout_speed_mps"]["provenance"], "observed")
+        self.assertEqual(rt["cinematic_time_compression_factor"]["provenance"], "game_assumption")
+        self.assertEqual(rt["cinematic_rollout_duration_s"]["provenance"], "game_assumption")
+
+        # Required OSM ways for Remedios Ave, TX 4, and Launch Site turn-ins
+        osm = lay["osm_sources"]
+        for key, wid in (
+            ("remedios_ave", "1240886760"),
+            ("tx4_west", "140641138"),
+            ("tx4_east", "697324661"),
+            ("launch_site_entry", "1286526317"),
+            ("pad_b_approach", "904006526"),
+            ("pad_a_approach", "853374480"),
+        ):
+            self.assertIn(wid, osm[key], key)
+
+        # Delivery lift zones must sit within the 29.0 m chopstick arm reach
+        arm_reach = float(dims["variants"]["starbase_t2_asbuilt"]["chopstick_length_m"]["value"])
+        self.assertLess(float(rt["pad_b_lift_zone_tower_dist_m"]["value"]), arm_reach)
+        self.assertLess(float(rt["pad_a_lift_zone_tower_dist_m"]["value"]), arm_reach)
+
+        # Route starts match Production Site staging anchors
+        ps_anchor = dims["production_site_layout"]["anchor_local_m"]
+        ps_ra = dims["production_site_layout"]["rollout_anchors"]
+        self.assertAlmostEqual(lay["booster_start_m"][0], ps_anchor[0] + ps_ra["booster_stage_rel_m"][0], places=1)
+        self.assertAlmostEqual(lay["ship_start_m"][0], ps_anchor[0] + ps_ra["ship_stage_rel_m"][0], places=1)
+
+        # Build and validate the 3 new rollout kit GLBs
+        with tempfile.TemporaryDirectory() as d:
+            rep = build_kit.build_all(out_dir=Path(d))
+            for part in ("SM_SPMT_Booster", "SM_SPMT_Ship", "SM_RolloutCorridor_Starbase"):
+                self.assertIn(part, rep["parts"], part)
+                self.assertGreater(rep["parts"][part]["triangles"], 0, part)
+                parsed = glb.validate_glb((Path(d) / f"{part}.glb").read_bytes())
+                self.assertEqual(parsed["asset"]["version"], "2.0")
+            # Check exact cradle heights (SPMT + BTS = 5.7 m, SPMT + STS = 5.3 m)
+            b_bounds = rep["parts"]["SM_SPMT_Booster"]
+            s_bounds = rep["parts"]["SM_SPMT_Ship"]
+            self.assertAlmostEqual(b_bounds["bounds_max_m"][2] - b_bounds["bounds_min_m"][2], 5.7, places=2)
+            self.assertAlmostEqual(s_bounds["bounds_max_m"][2] - s_bounds["bounds_min_m"][2], 5.3, places=2)
+            self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
+
+
 if __name__ == "__main__":
     unittest.main()

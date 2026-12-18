@@ -9,6 +9,7 @@
 
 class AStarshipPawn;
 class AStarshipCinematicCamera;
+class ARolloutTransportActor;
 
 USTRUCT(BlueprintType)
 struct FFlightSelection
@@ -42,6 +43,7 @@ public:
 	// Banner text for fictional (Illinois) or hypothetical (LC-39B) scenarios; empty for sourced ones.
 	FString GetDisclaimer() const;
 	AStarshipCinematicCamera* GetCinematicCamera() const { return CinematicCamera; }
+	ARolloutTransportActor* GetRolloutTransport() const { return RolloutTransport; }
 
 	void Fly(const FFlightSelection& InSelection);
 	void ReturnToMenu();
@@ -59,4 +61,5 @@ private:
 	bool bMenu = true;
 	bool bStartCinematic = false;
 	UPROPERTY() TObjectPtr<AStarshipCinematicCamera> CinematicCamera;
+	UPROPERTY() TObjectPtr<ARolloutTransportActor> RolloutTransport;
 };
