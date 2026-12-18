@@ -9,6 +9,7 @@
 class UHierarchicalInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
+class AStarshipPawn;
 
 UCLASS()
 class STARSHIPLANDING_API ATowerKitActor : public AActor
@@ -47,4 +48,7 @@ private:
 	float ArmOpenAngleDeg = 16.f;
 	float ArmCurrentAngleDeg = 16.f;
 	float QdRetractAlpha = 1.f;
+	FVector PadWorldPosCm = FVector::ZeroVector;
+	TWeakObjectPtr<AStarshipPawn> CachedPawn;
+	bool bLoggedCatchPose = false;
 };

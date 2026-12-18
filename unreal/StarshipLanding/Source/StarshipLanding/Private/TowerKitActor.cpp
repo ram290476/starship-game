@@ -1,6 +1,8 @@
 #include "TowerKitActor.h"
 #include "FlightCore/FlightCore.h"
 #include "StarshipLanding.h"
+#include "StarshipPawn.h"
+#include "EngineUtils.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -92,6 +94,7 @@ void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InM
 	MountVariant = InMountVariant;
 	TowerHeightM = HeightM > 10.f ? HeightM : 144.5f;
 	bShipCatch = bInShipCatch;
+	PadWorldPosCm = PadWorldCm;
 
 	const bool bT2 = IsPadB(TowerVariant);
 	FVector ToPad = PadWorldCm - GetActorLocation();
@@ -178,5 +181,69 @@ void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InM
 void ATowerKitActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	// Static pose in PR 2; FlightCore-driven animation added in PR 5.
+
+	if (!CachedPawn.IsValid())
+	{
+		TActorIterator<AStarshipPawn> It(GetWorld());
+		if (It) { CachedPawn = *It; }
+	}
+	const AStarshipPawn* Pawn = CachedPawn.Get();
+	const FlightCore::FFlightSession* Session = Pawn ? Pawn->GetSession() : nullptr;
+	if (!Session) { return; }
+
+	const FlightCore::FScenario& Sc = Session->GetScenario();
+	if (!Sc.bCatch) { return; }
+
+	// Only animate the tower serving the active target pad (within 150 m).
+	const FVector TargetCm(Sc.TargetX * 100.0, Sc.TargetZ * 100.0, 0.0);
+	if (FVector::Dist2D(TargetCm, PadWorldPosCm) > 15000.0) { return; }
+
+	const FlightCore::FState& St = Session->GetState();
+	const FlightCore::FKinematics Kin = FlightCore::ComputeKinematics(St, Sc.Vehicle.Height);
+	const double BaseAltM = Kin.Base.Y;
+	const double CatchAltM = FlightCore::ChopstickAltitudeM; // 100.0 m
+	const double HAboveCatch = FMath::Max(0.0, BaseAltM - Sc.TargetBaseAlt);
+	const FlightCore::EOutcome Outcome = Session->GetOutcome();
+	const std::string& Phase = Session->GetPhase();
+
+	// Carriage rises from 88 m standby during high descent to exact ChopstickAltitudeM (100 m) before catch.
+	const float StandbyZCm = 8800.f;
+	const float CatchZCm = static_cast<float>(CatchAltM * 100.0);
+	const float LiftAlpha = FMath::Clamp(static_cast<float>((400.0 - HAboveCatch) / 260.0), 0.f, 1.f);
+	const float TargetZCm = (Outcome == FlightCore::EOutcome::Catch || Phase == "catch")
+		? CatchZCm
+		: FMath::Lerp(StandbyZCm, CatchZCm, LiftAlpha);
+	CarriageZCm = FMath::FInterpTo(CarriageZCm, TargetZCm, DeltaSeconds, 3.0f);
+	if (Carriage)
+	{
+		Carriage->SetRelativeLocation(FVector(0.0, 0.0, CarriageZCm));
+	}
+
+	// Chopsticks close smoothly during catch phase toward 3.5 deg closed angle; stay open on MissedChopsticks.
+	constexpr float ClosedAngleDeg = 3.5f;
+	float TargetAngleDeg = ArmOpenAngleDeg;
+	if (Outcome == FlightCore::EOutcome::Catch)
+	{
+		TargetAngleDeg = ClosedAngleDeg;
+	}
+	else if (Outcome == FlightCore::EOutcome::MissedChopsticks)
+	{
+		TargetAngleDeg = ArmOpenAngleDeg;
+	}
+	else if (Phase == "catch" || HAboveCatch < 45.0)
+	{
+		const float CloseAlpha = FMath::Clamp(static_cast<float>((45.0 - HAboveCatch) / 45.0), 0.f, 1.f);
+		TargetAngleDeg = FMath::Lerp(ArmOpenAngleDeg, ClosedAngleDeg, CloseAlpha);
+	}
+
+	ArmCurrentAngleDeg = FMath::FInterpTo(ArmCurrentAngleDeg, TargetAngleDeg, DeltaSeconds, 4.5f);
+	if (ArmLeft)  { ArmLeft->SetRelativeRotation(FRotator(0.f, -ArmCurrentAngleDeg, 0.f)); }
+	if (ArmRight) { ArmRight->SetRelativeRotation(FRotator(0.f, +ArmCurrentAngleDeg, 0.f)); }
+
+	if (Outcome == FlightCore::EOutcome::Catch && !bLoggedCatchPose)
+	{
+		bLoggedCatchPose = true;
+		UE_LOG(LogStarship, Log, TEXT("TowerKitActor catch pose: variant=%s carriageZ=%.1fm armAngle=%.1fdeg"),
+			*TowerVariant, CarriageZCm / 100.0f, ArmCurrentAngleDeg);
+	}
 }
