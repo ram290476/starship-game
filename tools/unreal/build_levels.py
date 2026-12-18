@@ -191,6 +191,92 @@ def build_base_materials() -> None:
     make_pbr_material("M_CryoTank", (0.82, 0.84, 0.87), metallic=0.15, roughness=0.35, specular=0.5)
     make_pbr_material("M_OceanWater", (0.015, 0.055, 0.095), metallic=0.0, roughness=0.08, specular=0.85)
     make_plume_materials()
+    build_kit_materials()
+
+
+
+def build_kit_materials() -> None:
+    """Build master M_KitSurface (with procedural world-space grime & mount scorch) and MI_Kit* instances."""
+    log("Building M_KitSurface master material and instances in /Game/Materials ...")
+    master = new_material("/Game/Materials", "M_KitSurface")
+    bc = MEL.create_material_expression(master, unreal.MaterialExpressionVectorParameter, -600, -100)
+    bc.set_editor_property("parameter_name", "BaseColor")
+    bc.set_editor_property("default_value", unreal.LinearColor(0.22, 0.24, 0.27, 1.0))
+
+    # Procedural world-Z height scorch darkening near launch mount (0..22 m -> darkened by ScorchStrength)
+    wpos = MEL.create_material_expression(master, unreal.MaterialExpressionWorldPosition, -950, 80)
+    mask_z = MEL.create_material_expression(master, unreal.MaterialExpressionComponentMask, -760, 80)
+    mask_z.set_editor_property("r", False)
+    mask_z.set_editor_property("g", False)
+    mask_z.set_editor_property("b", True)
+    MEL.connect_material_expressions(wpos, "", mask_z, "")
+
+    div = MEL.create_material_expression(master, unreal.MaterialExpressionDivide, -600, 80)
+    div.set_editor_property("const_b", 2200.0)
+    MEL.connect_material_expressions(mask_z, "", div, "A")
+
+    sat = MEL.create_material_expression(master, unreal.MaterialExpressionSaturate, -440, 80)
+    MEL.connect_material_expressions(div, "", sat, "")
+
+    scorch_col = MEL.create_material_expression(master, unreal.MaterialExpressionConstant3Vector, -440, -10)
+    scorch_col.set_editor_property("constant", unreal.LinearColor(0.03, 0.03, 0.035, 1.0))
+
+    lerp = MEL.create_material_expression(master, unreal.MaterialExpressionLinearInterpolate, -240, -40)
+    MEL.connect_material_expressions(scorch_col, "", lerp, "A")
+    MEL.connect_material_expressions(bc, "", lerp, "B")
+    MEL.connect_material_expressions(sat, "", lerp, "Alpha")
+
+    # Blend between unscorched BaseColor and height-scorched colour via ScorchStrength scalar parameter
+    scorch_str = MEL.create_material_expression(master, unreal.MaterialExpressionScalarParameter, -240, 110)
+    scorch_str.set_editor_property("parameter_name", "ScorchStrength")
+    scorch_str.set_editor_property("default_value", 0.35)
+
+    final_bc = MEL.create_material_expression(master, unreal.MaterialExpressionLinearInterpolate, -60, -60)
+    MEL.connect_material_expressions(bc, "", final_bc, "A")
+    MEL.connect_material_expressions(lerp, "", final_bc, "B")
+    MEL.connect_material_expressions(scorch_str, "", final_bc, "Alpha")
+    MEL.connect_material_property(final_bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    met = MEL.create_material_expression(master, unreal.MaterialExpressionScalarParameter, -300, 200)
+    met.set_editor_property("parameter_name", "Metallic")
+    met.set_editor_property("default_value", 0.65)
+    MEL.connect_material_property(met, "", unreal.MaterialProperty.MP_METALLIC)
+
+    rough = MEL.create_material_expression(master, unreal.MaterialExpressionScalarParameter, -300, 280)
+    rough.set_editor_property("parameter_name", "Roughness")
+    rough.set_editor_property("default_value", 0.45)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    emis = MEL.create_material_expression(master, unreal.MaterialExpressionVectorParameter, -300, 380)
+    emis.set_editor_property("parameter_name", "EmissiveColor")
+    emis.set_editor_property("default_value", unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
+    MEL.connect_material_property(emis, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    MEL.recompile_material(master)
+    EAL.save_loaded_asset(master)
+
+    instances = [
+        ("MI_KitSteel_Dark", (0.11, 0.12, 0.14), 0.78, 0.44, 0.40, (0.0, 0.0, 0.0)),
+        ("MI_KitSteel_Painted", (0.30, 0.32, 0.35), 0.50, 0.50, 0.25, (0.0, 0.0, 0.0)),
+        ("MI_KitConcrete", (0.36, 0.35, 0.33), 0.0, 0.90, 0.45, (0.0, 0.0, 0.0)),
+        ("MI_KitHeatStain", (0.05, 0.05, 0.06), 0.45, 0.68, 0.70, (0.0, 0.0, 0.0)),
+        ("MI_KitEmissive_Red", (0.95, 0.08, 0.05), 0.0, 0.25, 0.0, (14.0, 0.8, 0.4)),
+        ("MI_KitEmissive_White", (0.98, 0.96, 0.90), 0.0, 0.25, 0.0, (10.0, 9.5, 8.5)),
+    ]
+    factory = unreal.MaterialInstanceConstantFactoryNew()
+    for name, rgb, m_val, r_val, s_val, em_rgb in instances:
+        full = f"/Game/Materials/{name}"
+        if EAL.does_asset_exist(full):
+            EAL.delete_asset(full)
+        mi = AT.create_asset(name, "/Game/Materials", unreal.MaterialInstanceConstant, factory)
+        MEL.set_material_instance_parent(mi, master)
+        MEL.set_material_instance_vector_parameter_value(mi, "BaseColor", unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+        MEL.set_material_instance_scalar_parameter_value(mi, "Metallic", m_val)
+        MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", r_val)
+        MEL.set_material_instance_scalar_parameter_value(mi, "ScorchStrength", s_val)
+        MEL.set_material_instance_vector_parameter_value(mi, "EmissiveColor", unreal.LinearColor(em_rgb[0], em_rgb[1], em_rgb[2], 1.0))
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi)
 
 
 def build_niagara_plume() -> None:

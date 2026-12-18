@@ -256,7 +256,7 @@ class Kit(unittest.TestCase):
             rep = build_kit.build_all(out_dir=Path(d))
             for part in ("SM_TrussSection", "SM_TowerCrown", "SM_CarriageRails", "SM_ElevatorShaft",
                          "SM_ElevatorCar", "SM_Carriage", "SM_Chopstick_T1_L", "SM_Chopstick_T1_R",
-                         "SM_Chopstick_T2_L", "SM_Chopstick_T2_R", "SM_ShipQD_T1", "SM_ShipQD_T2"):
+                         "SM_Chopstick_T2_L", "SM_Chopstick_T2_R", "SM_ShipQD_T1", "SM_ShipQD_T2", "SM_OLM_PadA", "SM_OLM_PadB"):
                 self.assertIn(part, rep["parts"], part)
                 self.assertGreater(rep["parts"][part]["triangles"], 0, part)
             # Pad B chopsticks must be shorter than Pad A placeholder (Wikipedia)
