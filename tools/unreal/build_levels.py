@@ -305,6 +305,8 @@ def build_kit_materials() -> None:
         ("MI_KitHeatStain", (0.05, 0.05, 0.06), 0.45, 0.68, 0.80, 0.45, (0.0, 0.0, 0.0)),
         ("MI_KitEmissive_Red", (0.95, 0.08, 0.05), 0.0, 0.25, 0.0, 0.0, (14.0, 0.8, 0.4)),
         ("MI_KitEmissive_White", (0.98, 0.96, 0.90), 0.0, 0.25, 0.0, 0.0, (10.0, 9.5, 8.5)),
+        ("MI_KitCryo_LOX", (0.91, 0.93, 0.95), 0.12, 0.34, 0.08, 0.05, (0.0, 0.0, 0.0)),
+        ("MI_KitCryo_CH4", (0.84, 0.80, 0.72), 0.15, 0.42, 0.08, 0.08, (0.0, 0.0, 0.0)),
     ]
     factory = unreal.MaterialInstanceConstantFactoryNew()
     for name, rgb, m_val, r_val, s_val, rust_val, em_rgb in instances:

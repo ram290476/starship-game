@@ -224,7 +224,7 @@
   },
   "variants": {
     "starbase_t1_upgrade": {
-      "label": "Starbase Tower 1 / Pad A (OLP-1) \u2014 Under V3 upgrade (as of Dec 2026)",
+      "label": "Starbase Tower 1 / Pad A (OLP-1) — Under V3 upgrade (as of Dec 2026)",
       "statusDate": "2026-12-17",
       "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
       "tower_height_m": {
@@ -256,7 +256,7 @@
       "mount_notes": "OLP-1 decommissioned Oct 14, 2025 for V3 upgrade (flame trench + diverter + water-cooled deck). Rendered in dated Dec 2026 upgrade/construction state; uninstalled mount components marked not visible in references."
     },
     "starbase_t2_asbuilt": {
-      "label": "Starbase Tower 2 / Pad B (OLP-2) \u2014 As built",
+      "label": "Starbase Tower 2 / Pad B (OLP-2) — As built",
       "statusDate": "2026-12-17",
       "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
       "tower_height_m": {
@@ -286,6 +286,551 @@
       "has_split_bqd": true,
       "has_water_cooled_deck": true,
       "mount_notes": "As built: flame trench with split water-cooled deflector (two buckets + ridge cap), water-cooled deck plate, split LOX/LCH4 booster QDs opposite tower, redesigned ship QD arm, side service structure."
+    }
+  },
+  "tank_farm": {
+    "row_heading_deg": {
+      "value": 13.1,
+      "unit": "deg",
+      "provenance": "source: https://www.openstreetmap.org/way/1002874668",
+      "method": "Axis heading of main horizontal tank row and south concrete blast wall (way/1240890715) in UE local (X=East, Y=South) frame; tank long axes are perpendicular at -76.9 deg",
+      "verified": true
+    },
+    "position_tolerance_m": {
+      "value": 3,
+      "unit": "m",
+      "provenance": "game assumption",
+      "method": "Recorded position and footprint tolerance against OpenStreetMap tank ways (matching tower/pad offset tolerance)",
+      "verified": true
+    },
+    "lox_tank_length_m": {
+      "value": 48.6,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1240890702",
+      "method": "Mean oriented length (48.55-48.60 m) of the 10 horizontal LOX storage tanks in OSM ways 1352374668-1352374669, 1295515346, 1248980685-1248980687, 1240890702-1240890703, 1534183741-1534183742",
+      "verified": true
+    },
+    "lox_tank_diameter_m": {
+      "value": 5.85,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1240890702",
+      "method": "Mean oriented diameter/width (5.71-5.97 m) of the 10 horizontal LOX storage tanks in OSM, cross-checked against SpaceX Critical Path (a0ecQMq-rM.mp4 t=606s)",
+      "verified": true
+    },
+    "ch4_tank_length_m": {
+      "value": 48.55,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1527519850",
+      "method": "Oriented length (48.54-48.56 m) of East CH4 horizontal storage tanks (OSM ways 1527519847-1527519850)",
+      "verified": true
+    },
+    "ch4_tank_diameter_m": {
+      "value": 5.72,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1527519850",
+      "method": "Oriented diameter/width (5.71-5.72 m) of East CH4 horizontal storage tanks (OSM ways 1527519847-1527519850)",
+      "verified": true
+    },
+    "ch4_detank_length_m": {
+      "value": 50.3,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1002874660",
+      "method": "Oriented length of Detanked Methane Storage Tanks 1 & 2 (OSM ways 1002874660-1002874661)",
+      "verified": true
+    },
+    "ch4_detank_diameter_m": {
+      "value": 6.47,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1002874660",
+      "method": "Oriented diameter/width of Detanked Methane Storage Tanks 1 & 2 (OSM ways 1002874660-1002874661)",
+      "verified": true
+    },
+    "ch4_detank_top_height_m": {
+      "value": 7.1,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1002874660",
+      "method": "OSM height=7.1 tag on Detanked Methane Storage Tanks 1 & 2 (top elevation above ground including concrete saddle clearance)",
+      "verified": true
+    },
+    "ch4_wide_length_m": {
+      "value": 31.46,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1486752425",
+      "method": "Oriented length of far-east wide horizontal CH4 tanks (OSM ways 1486752425-1486752426)",
+      "verified": true
+    },
+    "ch4_wide_diameter_m": {
+      "value": 8.05,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1486752425",
+      "method": "Oriented diameter/width (8.04-8.06 m) of far-east wide horizontal CH4 tanks (OSM ways 1486752425-1486752426)",
+      "verified": true
+    },
+    "ln2_tank_length_m": {
+      "value": 48.55,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1240890704",
+      "method": "Mean oriented length (47.86-48.57 m) of horizontal LN2 / supporting commodity tanks (OSM ways 1240890704-1240890707, 1534183743-1534183744, 1550356734-1550356735)",
+      "verified": true
+    },
+    "ln2_tank_diameter_m": {
+      "value": 5.7,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1240890704",
+      "method": "Mean oriented diameter/width (5.55-5.73 m) of horizontal LN2 / supporting commodity tanks in OSM",
+      "verified": true
+    },
+    "saddle_clearance_m": {
+      "value": 0.65,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Concrete saddle clearance under horizontal tanks derived from OSM height=7.1 m minus 6.47 m diameter on way/1002874660 (~0.63 m), cross-checked in SpaceX Critical Path (a0ecQMq-rM.mp4 t=600s)",
+      "verified": false
+    },
+    "vertical_vent_tank_diameter_m": {
+      "value": 2.8,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1254512852",
+      "method": "Circular footprint diameter (2.78-2.81 m) of vertical commodity/vent cylinders along north manifold (OSM ways 1254512852-1254512853, 1454334540-1454334541, 1534183745, 1454334529-1454334530)",
+      "verified": true
+    },
+    "vertical_vent_tank_height_m": {
+      "value": 14.5,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Vertical LN2/vent cylinder height (~2.2x adjacent 6.5 m horizontal tank top) measured from SpaceX Critical Path (a0ecQMq-rM.mp4 t=606s & t=1720s); OSM tags shorter base vessels at height=6.0 m",
+      "verified": false
+    },
+    "blast_wall_length_m": {
+      "value": 149.8,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1240890715",
+      "method": "South perimeter reinforced-concrete blast/containment wall length along main tank farm (OSM way/1240890715)",
+      "verified": true
+    },
+    "blast_wall_height_m": {
+      "value": 5.5,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1240890715",
+      "method": "OSM height=5.5 tag on south concrete blast wall way/1240890715, confirmed in SpaceX Critical Path (a0ecQMq-rM.mp4 t=606s & t=1720s)",
+      "verified": true
+    },
+    "blast_wall_thickness_m": {
+      "value": 0.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Concrete blast wall thickness estimated from SpaceX Critical Path (a0ecQMq-rM.mp4 t=1720s) wall end-cap",
+      "verified": false
+    },
+    "pipe_rack_height_m": {
+      "value": 3.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Elevated cryogenic transfer pipe rack height along north manifold (OSM way/1240890708) estimated ~0.6x horizontal tank top in SpaceX Critical Path (a0ecQMq-rM.mp4 t=606s & t=1720s)",
+      "verified": false
+    },
+    "pipe_rack_width_m": {
+      "value": 3.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Cryogenic manifold pipe rack width spanning parallel LOX/CH4/LN2 headers along OSM way/1240890708 in a0ecQMq-rM.mp4 t=606s",
+      "verified": false
+    },
+    "subcooler_skid_height_m": {
+      "value": 4.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Cryogenic pump and subcooler skid height on west side of LOX bank seen venting in SpaceX Critical Path (a0ecQMq-rM.mp4 t=1720s)",
+      "verified": false
+    }
+  },
+  "tank_farm_layout": {
+    "anchor_source": "https://www.openstreetmap.org/way/1002874668",
+    "anchor_note": "All rel_x_m (+East) and rel_y_m (+South) coordinates are UE local metres relative to Sites.json starbase.tankFarm (25.9970821, -97.1547039).",
+    "tanks": [
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1454334530",
+        "commodity": "vertical_vent",
+        "rel_x_m": -141.13,
+        "rel_y_m": -5.23,
+        "length_m": 2.81,
+        "diameter_m": 2.81,
+        "yaw_deg": 0,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1454334529",
+        "commodity": "vertical_vent",
+        "rel_x_m": -135.28,
+        "rel_y_m": -3.9,
+        "length_m": 2.81,
+        "diameter_m": 2.81,
+        "yaw_deg": 0,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1352374668",
+        "commodity": "lox",
+        "rel_x_m": -114.67,
+        "rel_y_m": -20.35,
+        "length_m": 48.6,
+        "diameter_m": 5.97,
+        "yaw_deg": -77.29,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1352374669",
+        "commodity": "lox",
+        "rel_x_m": -108.03,
+        "rel_y_m": -18.81,
+        "length_m": 48.6,
+        "diameter_m": 5.97,
+        "yaw_deg": -77.29,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1295515346",
+        "commodity": "lox",
+        "rel_x_m": -101.22,
+        "rel_y_m": -17.32,
+        "length_m": 48.6,
+        "diameter_m": 5.97,
+        "yaw_deg": -77.28,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1454334541",
+        "commodity": "vertical_vent",
+        "rel_x_m": -98.63,
+        "rel_y_m": -54.08,
+        "length_m": 2.79,
+        "diameter_m": 2.79,
+        "yaw_deg": 0,
+        "osm_height_m": 6
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1248980687",
+        "commodity": "lox",
+        "rel_x_m": -92.75,
+        "rel_y_m": -15.36,
+        "length_m": 48.56,
+        "diameter_m": 5.71,
+        "yaw_deg": -76.68,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1248980686",
+        "commodity": "lox",
+        "rel_x_m": -86.02,
+        "rel_y_m": -13.75,
+        "length_m": 48.55,
+        "diameter_m": 5.88,
+        "yaw_deg": -76.78,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1454334540",
+        "commodity": "vertical_vent",
+        "rel_x_m": -84.06,
+        "rel_y_m": -50.33,
+        "length_m": 2.79,
+        "diameter_m": 2.79,
+        "yaw_deg": 0,
+        "osm_height_m": 6
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1248980685",
+        "commodity": "lox",
+        "rel_x_m": -79.33,
+        "rel_y_m": -12.06,
+        "length_m": 48.56,
+        "diameter_m": 5.78,
+        "yaw_deg": -76.89,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1240890702",
+        "commodity": "lox",
+        "rel_x_m": -72.53,
+        "rel_y_m": -10.34,
+        "length_m": 48.56,
+        "diameter_m": 5.84,
+        "yaw_deg": -77.02,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1254512852",
+        "commodity": "vertical_vent",
+        "rel_x_m": -67.05,
+        "rel_y_m": -46.84,
+        "length_m": 2.78,
+        "diameter_m": 2.78,
+        "yaw_deg": 0,
+        "osm_height_m": 6
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1240890703",
+        "commodity": "lox",
+        "rel_x_m": -65.78,
+        "rel_y_m": -8.69,
+        "length_m": 48.57,
+        "diameter_m": 5.88,
+        "yaw_deg": -76.87,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1254512853",
+        "commodity": "vertical_vent",
+        "rel_x_m": -63.5,
+        "rel_y_m": -45.9,
+        "length_m": 2.79,
+        "diameter_m": 2.79,
+        "yaw_deg": 0,
+        "osm_height_m": 6
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1240890704",
+        "commodity": "ln2",
+        "rel_x_m": -58.12,
+        "rel_y_m": -6.63,
+        "length_m": 47.86,
+        "diameter_m": 5.55,
+        "yaw_deg": -76.98,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1240890705",
+        "commodity": "ln2",
+        "rel_x_m": -51.62,
+        "rel_y_m": -5.58,
+        "length_m": 48.57,
+        "diameter_m": 5.69,
+        "yaw_deg": -76.8,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1240890706",
+        "commodity": "ln2",
+        "rel_x_m": -45.2,
+        "rel_y_m": -4.05,
+        "length_m": 48.55,
+        "diameter_m": 5.66,
+        "yaw_deg": -76.94,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1240890707",
+        "commodity": "ln2",
+        "rel_x_m": -38.61,
+        "rel_y_m": -2.58,
+        "length_m": 48.56,
+        "diameter_m": 5.71,
+        "yaw_deg": -76.68,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1534183741",
+        "commodity": "lox",
+        "rel_x_m": -32.47,
+        "rel_y_m": -1.05,
+        "length_m": 48.55,
+        "diameter_m": 5.73,
+        "yaw_deg": -76.69,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1534183742",
+        "commodity": "lox",
+        "rel_x_m": -26.28,
+        "rel_y_m": 0.42,
+        "length_m": 48.56,
+        "diameter_m": 5.72,
+        "yaw_deg": -76.68,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1550356735",
+        "commodity": "ln2",
+        "rel_x_m": -2.29,
+        "rel_y_m": 0.53,
+        "length_m": 48.56,
+        "diameter_m": 5.72,
+        "yaw_deg": -76.68,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1534183745",
+        "commodity": "vertical_vent",
+        "rel_x_m": -0.64,
+        "rel_y_m": -25.76,
+        "length_m": 2.79,
+        "diameter_m": 2.79,
+        "yaw_deg": 0,
+        "osm_height_m": 6
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1550356734",
+        "commodity": "ln2",
+        "rel_x_m": 4.02,
+        "rel_y_m": 1.98,
+        "length_m": 48.55,
+        "diameter_m": 5.72,
+        "yaw_deg": -76.66,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1534183744",
+        "commodity": "ln2",
+        "rel_x_m": 10.82,
+        "rel_y_m": 3.4,
+        "length_m": 48.56,
+        "diameter_m": 5.72,
+        "yaw_deg": -76.68,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1534183743",
+        "commodity": "ln2",
+        "rel_x_m": 17.17,
+        "rel_y_m": 5.1,
+        "length_m": 48.55,
+        "diameter_m": 5.73,
+        "yaw_deg": -76.69,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1002874660",
+        "commodity": "ch4_detank",
+        "rel_x_m": 24.1,
+        "rel_y_m": 7.63,
+        "length_m": 50.3,
+        "diameter_m": 6.47,
+        "yaw_deg": -77.09,
+        "osm_height_m": 7.1
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1002874661",
+        "commodity": "ch4_detank",
+        "rel_x_m": 31.87,
+        "rel_y_m": 9.3,
+        "length_m": 50.3,
+        "diameter_m": 6.47,
+        "yaw_deg": -77.08,
+        "osm_height_m": 7.1
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1527519850",
+        "commodity": "ch4",
+        "rel_x_m": 39.09,
+        "rel_y_m": 10.41,
+        "length_m": 48.56,
+        "diameter_m": 5.72,
+        "yaw_deg": -76.66,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1527519849",
+        "commodity": "ch4",
+        "rel_x_m": 45.56,
+        "rel_y_m": 11.88,
+        "length_m": 48.54,
+        "diameter_m": 5.72,
+        "yaw_deg": -76.69,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1527519848",
+        "commodity": "ch4",
+        "rel_x_m": 52.06,
+        "rel_y_m": 13.51,
+        "length_m": 48.56,
+        "diameter_m": 5.71,
+        "yaw_deg": -76.68,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1527519847",
+        "commodity": "ch4",
+        "rel_x_m": 58.45,
+        "rel_y_m": 15.2,
+        "length_m": 48.55,
+        "diameter_m": 5.72,
+        "yaw_deg": -76.69,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1486752425",
+        "commodity": "ch4_wide",
+        "rel_x_m": 80.88,
+        "rel_y_m": 8.16,
+        "length_m": 31.46,
+        "diameter_m": 8.04,
+        "yaw_deg": -77.25,
+        "osm_height_m": null
+      },
+      {
+        "osm_way": "https://www.openstreetmap.org/way/1486752426",
+        "commodity": "ch4_wide",
+        "rel_x_m": 89.66,
+        "rel_y_m": 10.16,
+        "length_m": 31.46,
+        "diameter_m": 8.06,
+        "yaw_deg": -77.24,
+        "osm_height_m": null
+      }
+    ],
+    "blast_wall_south": {
+      "osm_way": "https://www.openstreetmap.org/way/1240890715",
+      "p0_rel_m": [
+        -188.81,
+        -8.31
+      ],
+      "p1_rel_m": [
+        -42.89,
+        25.38
+      ],
+      "height_m": 5.5
+    },
+    "main_pipeline": {
+      "osm_way": "https://www.openstreetmap.org/way/1240890708",
+      "points_rel_m": [
+        [
+          100.54,
+          -8.56
+        ],
+        [
+          65.67,
+          -16.44
+        ],
+        [
+          24.72,
+          -25.63
+        ],
+        [
+          -29.23,
+          -37.68
+        ],
+        [
+          -31.56,
+          -28.45
+        ],
+        [
+          -73.1,
+          -38.37
+        ],
+        [
+          -113.69,
+          -48.03
+        ],
+        [
+          -125.78,
+          4.83
+        ],
+        [
+          -185.53,
+          -8.81
+        ]
+      ]
     }
   }
 }

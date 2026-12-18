@@ -90,6 +90,34 @@ def run_checks(report_path: Path = KIT_REPORT, write_csv: bool = True) -> list[d
     qd_actual = rep["SM_ShipQD_T2"]["bounds_max_m"][0]
     add_pct("Pad B ship QD length", qd_target, qd_actual, 10.0, "m", dims["shared"]["ship_qd_length_m"]["provenance"])
 
+    # 4. Starbase tank farm dimensions & OSM footprint (issue #37)
+    if "tank_farm" in dims and "SM_TankFarm_LOX" in rep:
+        tf = dims["tank_farm"]
+        pos_tol = float(tf["position_tolerance_m"]["value"])
+        # Standalone LOX tank diameter (Y span minus 0.12 m cladding bands) and length (X max*2 = vessel length)
+        lox_d_actual = rep["SM_TankFarm_LOX"]["bounds_max_m"][1] - rep["SM_TankFarm_LOX"]["bounds_min_m"][1]
+        lox_l_actual = rep["SM_TankFarm_LOX"]["bounds_max_m"][0] * 2.0
+        add_pct("TankFarm LOX horizontal tank length", float(tf["lox_tank_length_m"]["value"]), lox_l_actual, 5.0, "m", "OSM way 1240890702")
+        add_pct("TankFarm LOX horizontal tank diameter", float(tf["lox_tank_diameter_m"]["value"]), lox_d_actual, 5.0, "m", "OSM way 1240890702")
+
+        ch4_d_actual = rep["SM_TankFarm_CH4"]["bounds_max_m"][1] - rep["SM_TankFarm_CH4"]["bounds_min_m"][1]
+        ch4_l_actual = rep["SM_TankFarm_CH4"]["bounds_max_m"][0] * 2.0
+        add_pct("TankFarm CH4 horizontal tank length", float(tf["ch4_tank_length_m"]["value"]), ch4_l_actual, 5.0, "m", "OSM way 1527519850")
+        add_pct("TankFarm CH4 horizontal tank diameter", float(tf["ch4_tank_diameter_m"]["value"]), ch4_d_actual, 5.0, "m", "OSM way 1527519850")
+
+        vert_h_actual = rep["SM_TankFarm_Vertical"]["bounds_max_m"][2] - rep["SM_TankFarm_Vertical"]["bounds_min_m"][2]
+        add_pct("TankFarm vertical vent tank height (with collar)", float(tf["vertical_vent_tank_height_m"]["value"]) + 0.9, vert_h_actual, 5.0, "m", "kit_dims.json photo-measured")
+
+        # Assembled Starbase tank farm footprint span vs OSM layout bounds (within recorded position_tolerance_m)
+        tf_min = rep["SM_TankFarm_Starbase"]["bounds_min_m"]
+        tf_max = rep["SM_TankFarm_Starbase"]["bounds_max_m"]
+        add_abs("TankFarm Starbase west extent (blast wall)", -188.81, tf_min[0], pos_tol, "m", "OSM way 1240890715")
+        add_abs("TankFarm Starbase east extent (manifold)", 100.54, tf_max[0], pos_tol, "m", "OSM way 1240890708")
+        # Sites.json tankFarm anchor offset from Pad A origin
+        tf_x, tf_y = to_local(sb["origin"], sb["tankFarm"])
+        tf_dist = math.hypot(tf_x, tf_y)
+        add_abs("TankFarm anchor distance from Pad A", 114.99, tf_dist, pos_tol, "m", "OSM way 1002874668")
+
     if write_csv:
         OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
         with OUT_CSV.open("w", newline="", encoding="utf-8") as f:

@@ -484,6 +484,326 @@ def build_olm_pad_a(dims: dict) -> MeshBuilder:
     return mb
 
 
+
+
+def _add_horizontal_cryo_tank(
+    mb: MeshBuilder,
+    cx: float,
+    cy: float,
+    length: float,
+    diameter: float,
+    yaw_deg: float,
+    clearance: float,
+    cladding_mat: str,
+    commodity: str = "lox",
+    segments: int = 16,
+) -> None:
+    """Add a horizontal ASME-style cryogenic storage bullet tank with saddles, bands, and vent stack."""
+    rad = math.radians(yaw_deg)
+    ax, ay = math.cos(rad), math.sin(rad)
+    px, py = -ay, ax
+    r = diameter * 0.5
+    zc = clearance + r
+    half_l = length * 0.5
+
+    p0 = (cx - ax * half_l, cy - ay * half_l, zc)
+    p1 = (cx + ax * half_l, cy + ay * half_l, zc)
+    mb.add_capsule(p0, p1, r, cladding_mat, segments=segments, dome_rings=3, dome_ratio=0.55)
+
+    # Reinforced-concrete cradle saddles along the barrel
+    saddle_h = clearance + r * 0.38
+    saddle_w = diameter * 0.86
+    saddle_t = 0.75
+    for frac in (-0.36, -0.18, 0.0, 0.18, 0.36):
+        sx = cx + ax * (frac * length)
+        sy = cy + ay * (frac * length)
+        mb.add_oriented_box(
+            (sx, sy, saddle_h * 0.5),
+            (ax, ay, 0.0),
+            (px, py, 0.0),
+            (0.0, 0.0, 1.0),
+            saddle_t * 0.5, saddle_w * 0.5, saddle_h * 0.5,
+            "MI_KitConcrete",
+        )
+
+    # Circumferential cladding/stiffening bands
+    band_mat = "MI_KitSteel_Dark" if commodity.startswith("ch4") else "MI_KitSteel_Painted"
+    for frac in (-0.27, 0.0, 0.27):
+        bx = cx + ax * (frac * length)
+        by = cy + ay * (frac * length)
+        bp0 = (bx - ax * 0.12, by - ay * 0.12, zc)
+        bp1 = (bx + ax * 0.12, by + ay * 0.12, zc)
+        mb.add_open_band(bp0, bp1, r + 0.06, band_mat, segments=segments)
+
+    # Top cryogenic pressure-relief / boil-off vent hardware distinguishing LOX vs CH4
+    # North end (lower Y in UE South-positive coords -> +axis when yaw ~ -77 deg)
+    north_sign = 1.0 if ay < 0 else -1.0
+    vx = cx + ax * (north_sign * half_l * 0.72)
+    vy = cy + ay * (north_sign * half_l * 0.72)
+    z_top = clearance + diameter
+    if commodity.startswith("ch4"):
+        # CH4 tanks: taller boil-off vent riser + dual pressure-relief dome + darkened flare/vent tip
+        mb.add_tube((vx, vy, z_top - 0.1), (vx, vy, z_top + 1.85), 0.22, "MI_KitSteel_Dark", segments=8)
+        mb.add_tube((vx, vy, z_top + 1.85), (vx, vy, z_top + 2.35), 0.26, "MI_KitHeatStain", segments=8)
+        vx2 = cx - ax * (north_sign * half_l * 0.25)
+        vy2 = cy - ay * (north_sign * half_l * 0.25)
+        mb.add_tube((vx2, vy2, z_top - 0.1), (vx2, vy2, z_top + 0.95), 0.20, "MI_KitSteel_Dark", segments=8)
+    else:
+        # LOX / LN2 tanks: compact top pressure-relief vent manifold
+        mb.add_tube((vx, vy, z_top - 0.1), (vx, vy, z_top + 1.05), 0.20, "MI_KitSteel_Painted", segments=8)
+
+    # North-end cryogenic manifold stub connecting tank head toward pipe rack
+    nx = cx + ax * (north_sign * (half_l - 0.4))
+    ny = cy + ay * (north_sign * (half_l - 0.4))
+    ex = cx + ax * (north_sign * (half_l + 1.8))
+    ey = cy + ay * (north_sign * (half_l + 1.8))
+    mb.add_tube((nx, ny, clearance + r * 0.55), (ex, ey, clearance + r * 0.55), 0.24, "MI_KitSteel_Dark", segments=8)
+    mb.add_tube((ex, ey, 0.35), (ex, ey, clearance + r * 0.55), 0.24, "MI_KitSteel_Dark", segments=8)
+
+
+def _add_vertical_cryo_tank(
+    mb: MeshBuilder,
+    cx: float,
+    cy: float,
+    diameter: float,
+    height: float,
+    segments: int = 16,
+) -> None:
+    """Add a vertical cylindrical commodity / LN2 / vent tank on a concrete plinth."""
+    r = diameter * 0.5
+    plinth_h = 0.65
+    mb.add_box((cx, cy, plinth_h * 0.5), (diameter + 0.7, diameter + 0.7, plinth_h), "MI_KitConcrete")
+    mb.add_capsule(
+        (cx, cy, plinth_h),
+        (cx, cy, height),
+        r,
+        "MI_KitSteel_Painted",
+        segments=segments,
+        dome_rings=3,
+        dome_ratio=0.5,
+    )
+    # Side cryogenic riser pipe + top vent collar
+    mb.add_tube((cx + r + 0.22, cy, plinth_h), (cx + r + 0.22, cy, height - r * 0.4), 0.14, "MI_KitSteel_Dark", segments=8)
+    mb.add_tube((cx, cy, height - 0.15), (cx, cy, height + 0.9), 0.22, "MI_KitHeatStain", segments=8)
+
+
+def build_tank_farm_lox(dims: dict) -> MeshBuilder:
+    """Standalone horizontal LOX cryo bullet tank (OSM way/1240890702, 48.6 m x 5.85 m)."""
+    tf = dims["tank_farm"]
+    mb = MeshBuilder()
+    _add_horizontal_cryo_tank(
+        mb,
+        0.0,
+        0.0,
+        val(tf["lox_tank_length_m"]),
+        val(tf["lox_tank_diameter_m"]),
+        0.0,
+        val(tf["saddle_clearance_m"]),
+        "MI_KitCryo_LOX",
+        commodity="lox",
+        segments=16,
+    )
+    return mb
+
+
+def build_tank_farm_ch4(dims: dict) -> MeshBuilder:
+    """Standalone horizontal liquid methane (CH4) cryo bullet tank (OSM way/1527519850, 48.55 m x 5.72 m)."""
+    tf = dims["tank_farm"]
+    mb = MeshBuilder()
+    _add_horizontal_cryo_tank(
+        mb,
+        0.0,
+        0.0,
+        val(tf["ch4_tank_length_m"]),
+        val(tf["ch4_tank_diameter_m"]),
+        0.0,
+        val(tf["saddle_clearance_m"]),
+        "MI_KitCryo_CH4",
+        commodity="ch4",
+        segments=16,
+    )
+    return mb
+
+
+def build_tank_farm_vertical(dims: dict) -> MeshBuilder:
+    """Standalone vertical commodity / LN2 / vent tank (OSM way/1254512852, 2.80 m x 14.5 m)."""
+    tf = dims["tank_farm"]
+    mb = MeshBuilder()
+    _add_vertical_cryo_tank(
+        mb,
+        0.0,
+        0.0,
+        val(tf["vertical_vent_tank_diameter_m"]),
+        val(tf["vertical_vent_tank_height_m"]),
+        segments=16,
+    )
+    return mb
+
+
+def build_tank_farm_starbase(dims: dict) -> MeshBuilder:
+    """Complete Starbase Orbital Launch Pad Tank Farm anchored at Sites.json starbase.tankFarm.
+
+    Includes all 26 OSM-tracked horizontal LOX, CH4, and LN2 tanks, 7 vertical commodity/vent cylinders,
+    the 149.8 m x 5.5 m south concrete blast wall (OSM way/1240890715), the elevated north cryogenic
+    transfer pipe rack (OSM way/1240890708), and the west pump/subcooler skid bays.
+    """
+    tf = dims["tank_farm"]
+    layout = dims["tank_farm_layout"]
+    clearance = val(tf["saddle_clearance_m"])
+    vert_tall_h = val(tf["vertical_vent_tank_height_m"])
+    wall_t = val(tf["blast_wall_thickness_m"])
+    rack_h = val(tf["pipe_rack_height_m"])
+    rack_w = val(tf["pipe_rack_width_m"])
+    skid_h = val(tf["subcooler_skid_height_m"])
+
+    mb = MeshBuilder()
+
+    # 1. All provenance-tracked horizontal & vertical storage tanks
+    for idx, t in enumerate(layout["tanks"]):
+        comm = t["commodity"]
+        rx, ry = float(t["rel_x_m"]), float(t["rel_y_m"])
+        if comm == "vertical_vent":
+            # Tall vent/LN2 towers at key manifold stations; OSM height=6.0 m for lower base vessels
+            osm_h = t.get("osm_height_m")
+            h = float(osm_h) if (osm_h is not None and idx % 2 == 0) else vert_tall_h
+            _add_vertical_cryo_tank(mb, rx, ry, float(t["diameter_m"]), h, segments=12)
+        else:
+            if comm == "lox":
+                mat = "MI_KitCryo_LOX"
+            elif comm.startswith("ch4"):
+                mat = "MI_KitCryo_CH4"
+            else:
+                mat = "MI_KitSteel_Painted"
+            _add_horizontal_cryo_tank(
+                mb,
+                rx,
+                ry,
+                float(t["length_m"]),
+                float(t["diameter_m"]),
+                float(t["yaw_deg"]),
+                clearance,
+                mat,
+                commodity=comm,
+                segments=14,
+            )
+
+    # 2. South concrete blast / containment berm wall (OSM way/1240890715)
+    bw = layout["blast_wall_south"]
+    wx0, wy0 = float(bw["p0_rel_m"][0]), float(bw["p0_rel_m"][1])
+    wx1, wy1 = float(bw["p1_rel_m"][0]), float(bw["p1_rel_m"][1])
+    wall_h = float(bw["height_m"])
+    wdx, wdy = wx1 - wx0, wy1 - wy0
+    wlen = math.hypot(wdx, wdy)
+    ux, uy = wdx / wlen, wdy / wlen
+    nx, ny = -uy, ux
+    mb.add_oriented_box(
+        ((wx0 + wx1) * 0.5, (wy0 + wy1) * 0.5, wall_h * 0.5),
+        (ux, uy, 0.0),
+        (nx, ny, 0.0),
+        (0.0, 0.0, 1.0),
+        wlen * 0.5, wall_t * 0.5, wall_h * 0.5,
+        "MI_KitConcrete",
+    )
+    # Concrete counterfort buttresses along the blast wall
+    n_but = max(2, int(wlen / 15.0))
+    for i in range(n_but + 1):
+        frac = i / n_but
+        bx = wx0 + wdx * frac
+        by = wy0 + wdy * frac
+        mb.add_oriented_box(
+            (bx, by, wall_h * 0.45),
+            (ux, uy, 0.0),
+            (nx, ny, 0.0),
+            (0.0, 0.0, 1.0),
+            0.325, (wall_t + 1.1) * 0.5, wall_h * 0.45,
+            "MI_KitConcrete",
+        )
+    # East perimeter low concrete containment berm along south edge of CH4 bank
+    ex0, ey0 = wx1 + ux * 12.0, wy1 + uy * 12.0
+    ex1, ey1 = 96.0, 44.0
+    edx, edy = ex1 - ex0, ey1 - ey0
+    elen = math.hypot(edx, edy)
+    eux, euy = edx / elen, edy / elen
+    enx, eny = -euy, eux
+    mb.add_oriented_box(
+        ((ex0 + ex1) * 0.5, (ey0 + ey1) * 0.5, 1.6),
+        (eux, euy, 0.0),
+        (enx, eny, 0.0),
+        (0.0, 0.0, 1.0),
+        elen * 0.5, wall_t * 0.5, 1.6,
+        "MI_KitConcrete",
+    )
+
+    # 3. Elevated cryogenic transfer pipe rack & parallel LOX/CH4/LN2 headers (OSM way/1240890708)
+    pts = layout["main_pipeline"]["points_rel_m"]
+    for i in range(len(pts) - 1):
+        x0, y0 = float(pts[i][0]), float(pts[i][1])
+        x1, y1 = float(pts[i + 1][0]), float(pts[i + 1][1])
+        sdx, sdy = x1 - x0, y1 - y0
+        slen = math.hypot(sdx, sdy)
+        if slen < 1.0:
+            continue
+        sux, suy = sdx / slen, sdy / slen
+        snx, sny = -suy, sux
+        # Parallel insulated LOX (white), CH4 (cream), and LN2/utility (dark steel) transfer headers
+        for off, pmat, rad_p in ((-0.95, "MI_KitCryo_LOX", 0.34), (0.0, "MI_KitCryo_CH4", 0.34), (0.95, "MI_KitSteel_Dark", 0.26)):
+            mb.add_tube(
+                (x0 + snx * off, y0 + sny * off, rack_h),
+                (x1 + snx * off, y1 + sny * off, rack_h),
+                rad_p,
+                pmat,
+                segments=8,
+            )
+        # Steel portal bents supporting the pipe rack every ~12 m
+        n_bents = max(2, int(slen / 12.0))
+        for b in range(n_bents + 1):
+            frac = b / n_bents
+            bx, by = x0 + sdx * frac, y0 + sdy * frac
+            for side in (-1.0, 1.0):
+                px_b = bx + snx * (side * rack_w * 0.5)
+                py_b = by + sny * (side * rack_w * 0.5)
+                mb.add_beam((px_b, py_b, 0.0), (px_b, py_b, rack_h + 0.4), 0.28, 0.28, "MI_KitSteel_Dark")
+            mb.add_beam(
+                (bx - snx * (rack_w * 0.55), by - sny * (rack_w * 0.55), rack_h - 0.35),
+                (bx + snx * (rack_w * 0.55), by + sny * (rack_w * 0.55), rack_h - 0.35),
+                0.28,
+                0.28,
+                "MI_KitSteel_Dark",
+            )
+
+    # 4. West cryogenic pump & subcooler skid bays (visible venting in SpaceX Critical Path t=1720s)
+    row_rad = math.radians(val(tf["row_heading_deg"]))
+    rux, ruy = math.cos(row_rad), math.sin(row_rad)
+    rnx, rny = -ruy, rux
+    for bay_idx, (bx, by) in enumerate(((-142.0, -24.0), (-154.0, -27.0))):
+        # Concrete skid pad
+        mb.add_oriented_box(
+            (bx, by, 0.35),
+            (rux, ruy, 0.0),
+            (rnx, rny, 0.0),
+            (0.0, 0.0, 1.0),
+            4.75, 12.0, 0.35,
+            "MI_KitConcrete",
+        )
+        # 6 cryo pump/subcooler units per bay
+        for u in range(6):
+            off_y = (u - 2.5) * 3.6
+            ux_c = bx + rnx * off_y
+            uy_c = by + rny * off_y
+            mb.add_oriented_box(
+                (ux_c, uy_c, 0.7 + skid_h * 0.4),
+                (rux, ruy, 0.0),
+                (rnx, rny, 0.0),
+                (0.0, 0.0, 1.0),
+                2.6, 1.1, skid_h * 0.4,
+                "MI_KitSteel_Dark",
+            )
+            # Vertical cryo heat-exchanger / vent drum on each skid
+            mb.add_tube((ux_c, uy_c, 0.7 + skid_h * 0.6), (ux_c, uy_c, 0.7 + skid_h * 1.15), 0.55, "MI_KitCryo_LOX" if bay_idx == 0 else "MI_KitSteel_Painted", segments=8)
+
+    return mb
+
+
 BUILDERS = {
     "SM_AxisProbe": build_axis_probe,
     "SM_TrussSection": build_truss_section,
@@ -500,6 +820,10 @@ BUILDERS = {
     "SM_ShipQD_T2": lambda d: build_ship_qd(d, "starbase_t2_asbuilt"),
     "SM_OLM_PadA": build_olm_pad_a,
     "SM_OLM_PadB": build_olm_pad_b,
+    "SM_TankFarm_LOX": build_tank_farm_lox,
+    "SM_TankFarm_CH4": build_tank_farm_ch4,
+    "SM_TankFarm_Vertical": build_tank_farm_vertical,
+    "SM_TankFarm_Starbase": build_tank_farm_starbase,
 }
 
 
@@ -533,7 +857,8 @@ def build_all(dims_path: Path = DEFAULT_DIMS, out_dir: Path = DEFAULT_OUT, only:
         per_tower_static = p["SM_TrussSection"]["triangles"] * 9 + p["SM_TowerCrown"]["triangles"] + p["SM_CarriageRails"]["triangles"] + p["SM_ElevatorShaft"]["triangles"]
         t1_tris = per_tower_static + p["SM_Carriage"]["triangles"] + p["SM_ElevatorCar"]["triangles"] + p["SM_Chopstick_T1_L"]["triangles"] + p["SM_Chopstick_T1_R"]["triangles"] + p["SM_ShipQD_T1"]["triangles"] + p["SM_OLM_PadA"]["triangles"]
         t2_tris = per_tower_static + p["SM_Carriage"]["triangles"] + p["SM_ElevatorCar"]["triangles"] + p["SM_Chopstick_T2_L"]["triangles"] + p["SM_Chopstick_T2_R"]["triangles"] + p["SM_ShipQD_T2"]["triangles"] + p["SM_OLM_PadB"]["triangles"]
-        report["scene_instanced_triangles"] = t1_tris + t2_tris
+        tf_tris = p["SM_TankFarm_Starbase"]["triangles"] if "SM_TankFarm_Starbase" in p else 0
+        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris
         report["triangle_budget"] = 1500000
     (out_dir / "kit_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report

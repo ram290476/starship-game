@@ -195,3 +195,104 @@ class MeshBuilder:
             s.add_quad(i10, i00, i01, i11, ni)
             s.add_quad(i01, o01, o11, i11, (0.0, 0.0, 1.0))
             s.add_quad(o00, i00, i10, o10, (0.0, 0.0, -1.0))
+
+    def add_capsule(
+        self,
+        p0: Vec3,
+        p1: Vec3,
+        radius: float,
+        mat: str,
+        segments: int = 16,
+        dome_rings: int = 3,
+        dome_ratio: float = 0.55,
+    ) -> None:
+        """Add a cylindrical pressure vessel from p0 to p1 with ellipsoidal dome heads.
+
+        Total tip-to-tip length equals |p1 - p0|, and outer diameter equals 2 * radius.
+        """
+        dv = _sub(p1, p0)
+        length = math.sqrt(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2])
+        if length < 1e-6 or radius < 1e-6:
+            return
+        axis = _scale(dv, 1.0 / length)
+        dome_len = min(radius * dome_ratio, length * 0.45)
+        ref = (0.0, 0.0, 1.0) if abs(axis[2]) < 0.9 else (1.0, 0.0, 0.0)
+        u = _norm(_cross(ref, axis))
+        v = _cross(axis, u)
+        s = self.slot(mat)
+
+        stations: List[Tuple[float, float, float]] = []
+        for k in range(dome_rings + 1):
+            phi = (math.pi * 0.5) * (k / dome_rings)
+            t = dome_len * (1.0 - math.cos(phi))
+            r = radius * math.sin(phi)
+            nz = -math.cos(phi) / max(dome_ratio, 1e-3)
+            stations.append((t, r, nz))
+        for k in range(dome_rings + 1):
+            phi = (math.pi * 0.5) * (1.0 - k / dome_rings)
+            t = length - dome_len * (1.0 - math.cos(phi))
+            r = radius * math.sin(phi)
+            nz = math.cos(phi) / max(dome_ratio, 1e-3)
+            stations.append((t, r, nz))
+
+        def ring_pts(t: float, r: float, nz: float) -> Tuple[List[Vec3], List[Vec3]]:
+            c = _add(p0, _scale(axis, t))
+            pts: List[Vec3] = []
+            nrms: List[Vec3] = []
+            for i in range(segments):
+                ang = 2.0 * math.pi * i / segments
+                ca, sa = math.cos(ang), math.sin(ang)
+                rad_dir = _add(_scale(u, ca), _scale(v, sa))
+                pts.append(_add(c, _scale(rad_dir, r)))
+                nrms.append(_norm(_add(rad_dir, _scale(axis, nz))) if r > 1e-6 else (_scale(axis, 1.0 if nz >= 0 else -1.0)))
+            return pts, nrms
+
+        rings = [ring_pts(t, r, nz) for (t, r, nz) in stations]
+        for st in range(len(rings) - 1):
+            pts0, n0 = rings[st]
+            pts1, n1 = rings[st + 1]
+            r0 = stations[st][1]
+            r1 = stations[st + 1][1]
+            for i in range(segments):
+                j = (i + 1) % segments
+                if r0 < 1e-6 and r1 >= 1e-6:
+                    n_mid = _norm(_add(n1[i], n1[j]))
+                    s.add_triangle(pts0[0], pts1[j], pts1[i], n_mid)
+                elif r1 < 1e-6 and r0 >= 1e-6:
+                    n_mid = _norm(_add(n0[i], n0[j]))
+                    s.add_triangle(pts0[i], pts0[j], pts1[0], n_mid)
+                else:
+                    n_mid = _norm(_add(_add(n0[i], n0[j]), _add(n1[i], n1[j])))
+                    s.add_quad(pts0[i], pts0[j], pts1[j], pts1[i], n_mid)
+
+    def add_open_band(
+        self,
+        p0: Vec3,
+        p1: Vec3,
+        radius: float,
+        mat: str,
+        segments: int = 16,
+    ) -> None:
+        """Add an open cylindrical sleeve/band from p0 to p1 without interior end-cap disks."""
+        dv = _sub(p1, p0)
+        length = math.sqrt(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2])
+        if length < 1e-6 or radius < 1e-6:
+            return
+        axis = _scale(dv, 1.0 / length)
+        ref = (0.0, 0.0, 1.0) if abs(axis[2]) < 0.9 else (1.0, 0.0, 0.0)
+        u = _norm(_cross(ref, axis))
+        v = _cross(axis, u)
+        s = self.slot(mat)
+        ring0, ring1, nrms = [], [], []
+        for i in range(segments):
+            ang = 2.0 * math.pi * i / segments
+            ca, sa = math.cos(ang), math.sin(ang)
+            n = _add(_scale(u, ca), _scale(v, sa))
+            off = _scale(n, radius)
+            ring0.append(_add(p0, off))
+            ring1.append(_add(p1, off))
+            nrms.append(n)
+        for i in range(segments):
+            j = (i + 1) % segments
+            n_mid = _norm(_add(nrms[i], nrms[j]))
+            s.add_quad(ring0[i], ring0[j], ring1[j], ring1[i], n_mid)

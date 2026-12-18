@@ -217,7 +217,7 @@ class Kit(unittest.TestCase):
             if not is_url:
                 self.assertTrue(entry.get("method", "").strip(), f"{path}: method required for {prov}")
 
-        for sec in ("axis_probe", "shared"):
+        for sec in ("axis_probe", "shared", "tank_farm"):
             for k, v in dims[sec].items():
                 check_entry(f"{sec}.{k}", v)
 
@@ -305,6 +305,45 @@ class Kit(unittest.TestCase):
             parsed = glb.validate_glb(raw)
             self.assertEqual(parsed["asset"]["version"], "2.0")
             self.assertEqual(parsed["nodes"][0]["name"], "SM_AxisProbe")
+
+
+
+    def test_tank_farm_kit_parts_provenance_and_materials(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        import build_kit  # noqa: E402
+        import glb  # noqa: E402
+
+        dims_path = REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json"
+        dims = json.loads(dims_path.read_text(encoding="utf-8"))
+        layout = dims["tank_farm_layout"]
+        self.assertTrue(layout["anchor_source"].startswith("https://www.openstreetmap.org/way/"))
+        self.assertGreaterEqual(len(layout["tanks"]), 26)
+        commodities = {t["commodity"] for t in layout["tanks"]}
+        self.assertIn("lox", commodities)
+        self.assertIn("ch4", commodities)
+        self.assertIn("ln2", commodities)
+        self.assertIn("vertical_vent", commodities)
+        for t in layout["tanks"]:
+            self.assertTrue(t["osm_way"].startswith("https://www.openstreetmap.org/way/"), t)
+
+        with tempfile.TemporaryDirectory() as d:
+            rep = build_kit.build_all(out_dir=Path(d))
+            for part in ("SM_TankFarm_LOX", "SM_TankFarm_CH4", "SM_TankFarm_Vertical", "SM_TankFarm_Starbase"):
+                self.assertIn(part, rep["parts"], part)
+                self.assertGreater(rep["parts"][part]["triangles"], 0, part)
+            # Verify LOX and CH4 tanks use distinct cladding materials
+            lox_gltf = glb.validate_glb((Path(d) / "SM_TankFarm_LOX.glb").read_bytes())
+            ch4_gltf = glb.validate_glb((Path(d) / "SM_TankFarm_CH4.glb").read_bytes())
+            sb_gltf = glb.validate_glb((Path(d) / "SM_TankFarm_Starbase.glb").read_bytes())
+            lox_mats = {m["name"] for m in lox_gltf["materials"]}
+            ch4_mats = {m["name"] for m in ch4_gltf["materials"]}
+            sb_mats = {m["name"] for m in sb_gltf["materials"]}
+            self.assertIn("MI_KitCryo_LOX", lox_mats)
+            self.assertNotIn("MI_KitCryo_CH4", lox_mats)
+            self.assertIn("MI_KitCryo_CH4", ch4_mats)
+            self.assertNotIn("MI_KitCryo_LOX", ch4_mats)
+            self.assertTrue({"MI_KitCryo_LOX", "MI_KitCryo_CH4", "MI_KitConcrete", "MI_KitSteel_Dark"}.issubset(sb_mats))
 
 
 if __name__ == "__main__":

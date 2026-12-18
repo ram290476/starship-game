@@ -76,6 +76,8 @@ DEFAULT_MATERIALS: Dict[str, Tuple[Tuple[float, float, float, float], float, flo
     "MI_KitHeatStain": ((0.06, 0.06, 0.07, 1.0), 0.45, 0.65),
     "MI_KitEmissive_Red": ((0.95, 0.12, 0.08, 1.0), 0.0, 0.30),
     "MI_KitEmissive_White": ((0.98, 0.96, 0.90, 1.0), 0.0, 0.25),
+    "MI_KitCryo_LOX": ((0.91, 0.93, 0.95, 1.0), 0.12, 0.34),
+    "MI_KitCryo_CH4": ((0.84, 0.80, 0.72, 1.0), 0.15, 0.42),
 }
 
 

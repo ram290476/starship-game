@@ -37,6 +37,8 @@ MAT_MAP = {
     "MI_KitHeatStain": "/Game/Materials/MI_KitHeatStain.MI_KitHeatStain",
     "MI_KitEmissive_Red": "/Game/Materials/MI_KitEmissive_Red.MI_KitEmissive_Red",
     "MI_KitEmissive_White": "/Game/Materials/MI_KitEmissive_White.MI_KitEmissive_White",
+    "MI_KitCryo_LOX": "/Game/Materials/MI_KitCryo_LOX.MI_KitCryo_LOX",
+    "MI_KitCryo_CH4": "/Game/Materials/MI_KitCryo_CH4.MI_KitCryo_CH4",
 }
 
 FALLBACK_MAT_MAP = {
@@ -44,6 +46,8 @@ FALLBACK_MAT_MAP = {
     "MI_KitSteel_Painted": "/Game/Materials/M_TowerSteel.M_TowerSteel",
     "MI_KitConcrete": "/Game/Materials/M_ConcretePad.M_ConcretePad",
     "MI_KitHeatStain": "/Game/Materials/M_DarkMetal.M_DarkMetal",
+    "MI_KitCryo_LOX": "/Game/Materials/M_CryoTank.M_CryoTank",
+    "MI_KitCryo_CH4": "/Game/Materials/M_CryoTank.M_CryoTank",
 }
 
 EAL = unreal.EditorAssetLibrary
