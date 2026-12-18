@@ -224,7 +224,7 @@
   },
   "variants": {
     "starbase_t1_upgrade": {
-      "label": "Starbase Tower 1 / Pad A (OLP-1) — Under V3 upgrade (as of Dec 2026)",
+      "label": "Starbase Tower 1 / Pad A (OLP-1) \u2014 Under V3 upgrade (as of Dec 2026)",
       "statusDate": "2026-12-17",
       "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
       "tower_height_m": {
@@ -242,10 +242,10 @@
         "verified": true
       },
       "chopstick_length_m": {
-        "value": 34,
+        "value": 29,
         "unit": "m",
-        "provenance": "game assumption",
-        "method": "UNVERIFIED: original Pad A arms were cut after Flight 11 during V3 upgrade; placeholder longer than Pad B shorter arms until post-upgrade photos confirm length",
+        "provenance": "source: https://www.nasaspaceflight.com/2026/01/pad-1-tower-launch-mount/",
+        "method": "NASASpaceFlight (Jan 2026) and Starship Desk (https://starshipdesk.com/pads/) confirm Pad 1 chopsticks were shortened in Nov 2025 to match Pad 2's shorter chopstick design (~29 m photo-measured, +-10%; exact CAD length unpublished).",
         "verified": false
       },
       "ship_catch_capable": false,
@@ -256,7 +256,7 @@
       "mount_notes": "OLP-1 decommissioned Oct 14, 2025 for V3 upgrade (flame trench + diverter + water-cooled deck). Rendered in dated Dec 2026 upgrade/construction state; uninstalled mount components marked not visible in references."
     },
     "starbase_t2_asbuilt": {
-      "label": "Starbase Tower 2 / Pad B (OLP-2) — As built",
+      "label": "Starbase Tower 2 / Pad B (OLP-2) \u2014 As built",
       "statusDate": "2026-12-17",
       "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
       "tower_height_m": {
@@ -277,7 +277,7 @@
         "value": 29,
         "unit": "m",
         "provenance": "photo-measured",
-        "method": "Wikipedia notes OLP-2 chopsticks have a shorter design than original OLP-1; length estimated from SpaceX Flickr / public Pad B side views scaled to 144.5 m tower height (+-10%)",
+        "method": "NASASpaceFlight (https://www.nasaspaceflight.com/2025/08/starbase-pad-2-advancements-pad-1/) and Wikipedia note OLP-2 chopsticks are ~10 m shorter than original OLP-1 arms; length estimated at 29 m from SpaceX Flickr / public Pad B side views scaled to 144.5 m tower height (+-10%).",
         "verified": false
       },
       "ship_catch_capable": true,

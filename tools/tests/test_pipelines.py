@@ -260,9 +260,11 @@ class Kit(unittest.TestCase):
                 self.assertIn(part, rep["parts"], part)
                 self.assertGreater(rep["parts"][part]["triangles"], 0, part)
             # Pad B chopsticks must be shorter than Pad A placeholder (Wikipedia)
-            self.assertLess(
+            # Pad 1 chopsticks were shortened in Nov 2025 to match Pad 2's shorter design (NASASpaceFlight Jan 2026)
+            self.assertAlmostEqual(
                 rep["parts"]["SM_Chopstick_T2_L"]["bounds_max_m"][0],
                 rep["parts"]["SM_Chopstick_T1_L"]["bounds_max_m"][0],
+                places=2,
             )
             self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
             rows = check_dims.run_checks(report_path=Path(d) / "kit_report.json", write_csv=False)
