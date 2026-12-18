@@ -46,3 +46,25 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> KitMesh;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Tanks;
 };
+
+UCLASS()
+class STARSHIPLANDING_API AProductionSiteProp : public AActor
+{
+	GENERATED_BODY()
+public:
+	AProductionSiteProp();
+
+	// Sequence step 1 staging & rollout anchors (in world cm) for #42 rollout transport and #43 aerial camera start.
+	UFUNCTION(BlueprintCallable, Category = "Starbase|Production") FVector GetBoosterStagingWorldCm() const;
+	UFUNCTION(BlueprintCallable, Category = "Starbase|Production") FVector GetShipStagingWorldCm() const;
+	UFUNCTION(BlueprintCallable, Category = "Starbase|Production") FVector GetHighway4ExitWorldCm() const;
+	UFUNCTION(BlueprintCallable, Category = "Starbase|Production") FVector GetAerialCameraStartWorldCm() const;
+
+	// StageIndex: 0 = Staged at production site, 1 = Booster rollout initiated toward TX 4, 2 = Ship rollout initiated toward TX 4.
+	UFUNCTION(BlueprintCallable, Category = "Starbase|Production") void SetRolloutStage(int32 StageIndex);
+
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> KitMesh;
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> FallbackParts;
+	UPROPERTY(BlueprintReadOnly, Category = "Starbase|Production") int32 RolloutStage = 0;
+};

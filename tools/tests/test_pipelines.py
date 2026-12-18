@@ -217,7 +217,7 @@ class Kit(unittest.TestCase):
             if not is_url:
                 self.assertTrue(entry.get("method", "").strip(), f"{path}: method required for {prov}")
 
-        for sec in ("axis_probe", "shared", "tank_farm", "deluge", "pad1_olm", "pad1_structures", "pad2_olm", "pad2_structures"):
+        for sec in ("axis_probe", "shared", "tank_farm", "deluge", "pad1_olm", "pad1_structures", "pad2_olm", "pad2_structures", "production_site"):
             for k, v in dims[sec].items():
                 check_entry(f"{sec}.{k}", v)
 
@@ -458,6 +458,61 @@ class Kit(unittest.TestCase):
             for req in ("MI_KitConcrete", "MI_KitSteel_Dark", "MI_KitSteel_Painted", "MI_KitHeatStain", "MI_KitDeluge_Steel", "MI_KitDeluge_WaterTank", "MI_KitCryo_LOX", "MI_KitCryo_CH4", "MI_KitEmissive_White"):
                 self.assertIn(req, p2s_mats)
             self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
+
+
+    def test_production_site_and_gigabay(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        import build_kit  # noqa: E402
+        import glb  # noqa: E402
+
+        sb = site("starbase")
+        self.assertIn("productionSite", sb)
+        self.assertTrue(sb["productionSite"]["source"].startswith("https://www.openstreetmap.org/way/1413320503"))
+
+        dims_path = REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json"
+        dims = json.loads(dims_path.read_text(encoding="utf-8"))
+        ps = dims["production_site"]
+        layout = dims["production_site_layout"]
+        sh = dims["shared"]
+
+        # Dated construction status & demolished bays check (#19, #20, #41)
+        self.assertRegex(layout["status_checked_date"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertIn("Under construction", layout["gigabay_status"])
+        demolished_text = " ".join(layout["demolished_not_modelled"])
+        self.assertIn("High Bay", demolished_text)
+        self.assertIn("Mid Bay", demolished_text)
+        self.assertIn("not visible in public exterior references", dims["production_site_notes"]["not_visible_in_references"])
+
+        # OSM references for all required buildings & rollout road
+        bldgs = layout["buildings"]
+        self.assertIn("1413320503", bldgs["gigabay"]["osm_url"])
+        self.assertIn("984432804", bldgs["megabay1"]["osm_url"])
+        self.assertIn("1174313744", bldgs["megabay2"]["osm_url"])
+        self.assertIn("20322867", bldgs["starfactory"]["osm_url"])
+        self.assertIn("17099726", bldgs["sanchez_site"]["osm_url"])
+        self.assertIn("140641138", layout["rollout_anchors"]["highway4_source"])
+
+        # Rollout door clearances for 9 m vehicle & 71 m Super Heavy booster (sequence step 1)
+        veh_d = float(sh["vehicle_diameter_m"]["value"])
+        booster_h = float(ps["staged_booster_height_m"]["value"])
+        self.assertGreater(float(ps["gigabay_door_width_m"]["value"]), veh_d + 4.0)
+        self.assertGreater(float(ps["gigabay_door_height_m"]["value"]), booster_h + 5.0)
+        self.assertGreater(float(ps["megabay_door_width_m"]["value"]), veh_d + 3.0)
+        self.assertGreater(float(ps["megabay_door_height_m"]["value"]), booster_h + 3.0)
+
+        with tempfile.TemporaryDirectory() as d:
+            rep = build_kit.build_all(out_dir=Path(d))
+            for part in ("SM_Gigabay", "SM_MegaBay", "SM_Starfactory", "SM_ProductionSite_Starbase"):
+                self.assertIn(part, rep["parts"], part)
+                self.assertGreater(rep["parts"][part]["triangles"], 0, part)
+                parsed = glb.validate_glb((Path(d) / f"{part}.glb").read_bytes())
+                self.assertEqual(parsed["asset"]["version"], "2.0")
+            ps_mats = {m["name"] for m in glb.validate_glb((Path(d) / "SM_ProductionSite_Starbase.glb").read_bytes())["materials"]}
+            for req in ("MI_KitConcrete", "MI_KitSteel_Dark", "MI_KitSteel_Painted", "MI_KitHeatStain", "MI_KitCryo_LOX", "MI_KitDeluge_Steel", "MI_KitEmissive_Red", "MI_KitEmissive_White"):
+                self.assertIn(req, ps_mats)
+            self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
+
 
 if __name__ == "__main__":
     unittest.main()

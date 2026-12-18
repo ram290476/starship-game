@@ -17,7 +17,7 @@
       "pads": [
         {
           "id": "A",
-          "name": "Pad A · OLP-1",
+          "name": "Pad A \u00b7 OLP-1",
           "position": {
             "lat": 25.9960802,
             "lon": -97.154419,
@@ -40,7 +40,7 @@
         },
         {
           "id": "B",
-          "name": "Pad B · OLP-2",
+          "name": "Pad B \u00b7 OLP-2",
           "position": {
             "lat": 25.9967422,
             "lon": -97.1580566,
@@ -71,7 +71,13 @@
         "https://en.wikipedia.org/wiki/SpaceX_Starbase",
         "https://www.spacex.com/vehicles/starship/"
       ],
-      "hypothetical": false
+      "hypothetical": false,
+      "productionSite": {
+        "lat": 25.9856836,
+        "lon": -97.1874446,
+        "source": "https://www.openstreetmap.org/way/1413320503",
+        "note": "Starbase Production Site anchored at Gigabay centroid (way/1413320503); includes Mega Bay 1 (way/984432804), Mega Bay 2 (way/1174313744), Starfactory (relation/20322867), and TX 4 rollout exit."
+      }
     },
     {
       "id": "lc39a",
@@ -221,9 +227,9 @@
     },
     {
       "id": "illinois",
-      "name": "Illinois (Fictional — inspired by SpaceX's Louisiana concept)",
+      "name": "Illinois (Fictional \u2014 inspired by SpaceX's Louisiana concept)",
       "fictional": true,
-      "fictionalNote": "Fictional — inspired by SpaceX's Louisiana concept. No official SpaceX render of an Illinois pad exists; the published 10-pad renders are for Starbase, Louisiana (https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana). Default real-Illinois terrain location chosen: Piatt/Champaign County, central Illinois (~40.05°N, -88.45°W, flat open prairie with 1 m USGS 3DEP and NAIP coverage).",
+      "fictionalNote": "Fictional \u2014 inspired by SpaceX's Louisiana concept. No official SpaceX render of an Illinois pad exists; the published 10-pad renders are for Starbase, Louisiana (https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana). Default real-Illinois terrain location chosen: Piatt/Champaign County, central Illinois (~40.05\u00b0N, -88.45\u00b0W, flat open prairie with 1 m USGS 3DEP and NAIP coverage).",
       "level": "L_Illinois_Fictional",
       "terrainId": "",
       "origin": null,

@@ -1390,6 +1390,274 @@ def build_tank_farm_starbase(dims: dict) -> MeshBuilder:
     return mb
 
 
+
+def _rot_xy(x: float, y: float, cx: float, cy: float, heading_deg: float) -> Tuple[float, float]:
+    """Rotate local (x, y) by heading_deg around Z and translate by (cx, cy)."""
+    r = math.radians(heading_deg)
+    c, s = math.cos(r), math.sin(r)
+    return (cx + x * c - y * s, cy + x * s + y * c)
+
+
+def _add_gigabay_geometry(mb: MeshBuilder, dims: dict, cx: float, cy: float, heading_deg: float) -> None:
+    """Add Gigabay exterior shell, structural steel pilasters, roof parapet/trusses, beacons, and rollout doors.
+
+    Local frame: +u along SE (length 134.0 m), +v along SW (width 114.6 m), +Z up (116.0 m).
+    """
+    ps = dims["production_site"]
+    L = float(ps["gigabay_length_se_m"]["value"])
+    W = float(ps["gigabay_width_ne_m"]["value"])
+    H = float(ps["gigabay_height_m"]["value"])
+    parapet_h = float(ps["gigabay_parapet_height_m"]["value"])
+    door_w = float(ps["gigabay_door_width_m"]["value"])
+    door_h = float(ps["gigabay_door_height_m"]["value"])
+    body_h = H - parapet_h
+
+    r = math.radians(heading_deg)
+    ux = (math.cos(r), math.sin(r), 0.0)
+    uy = (-math.sin(r), math.cos(r), 0.0)
+    uz = (0.0, 0.0, 1.0)
+
+    def place_box(lu: float, lv: float, lz: float, su: float, sv: float, sz: float, mat: str) -> None:
+        wx, wy = _rot_xy(lu, lv, cx, cy, heading_deg)
+        mb.add_oriented_box((wx, wy, lz), ux, uy, uz, su * 0.5, sv * 0.5, sz * 0.5, mat)
+
+    # Concrete foundation plinth
+    place_box(0.0, 0.0, 0.6, L + 4.0, W + 4.0, 1.2, "MI_KitConcrete")
+    # Main enclosed steel-cladded shell (up to parapet base)
+    place_box(0.0, 0.0, 1.2 + (body_h - 1.2) * 0.5, L, W, body_h - 1.2, "MI_KitSteel_Painted")
+    # Roof crown parapet walls (perimeter frame up to exact 116.0 m height)
+    pw = 2.4
+    place_box(0.0, W * 0.5 - pw * 0.5, body_h + parapet_h * 0.5, L, pw, parapet_h, "MI_KitSteel_Dark")
+    place_box(0.0, -W * 0.5 + pw * 0.5, body_h + parapet_h * 0.5, L, pw, parapet_h, "MI_KitSteel_Dark")
+    place_box(L * 0.5 - pw * 0.5, 0.0, body_h + parapet_h * 0.5, pw, W - 2.0 * pw, parapet_h, "MI_KitSteel_Dark")
+    place_box(-L * 0.5 + pw * 0.5, 0.0, body_h + parapet_h * 0.5, pw, W - 2.0 * pw, parapet_h, "MI_KitSteel_Dark")
+
+    # Roof steel bridge-crane truss ribs (reflecting 24-cell integration hall roof grid)
+    for i in range(-3, 4):
+        place_box(i * (L / 7.5), 0.0, body_h + 1.2, 1.8, W - 4.0, 2.2, "MI_KitSteel_Dark")
+
+    # Exterior vertical structural pilasters along all four facades
+    for i in range(-4, 5):
+        u_pos = i * (L / 9.0)
+        place_box(u_pos, W * 0.5 + 0.45, body_h * 0.5, 1.2, 0.9, body_h, "MI_KitSteel_Dark")
+        place_box(u_pos, -W * 0.5 - 0.45, body_h * 0.5, 1.2, 0.9, body_h, "MI_KitSteel_Dark")
+    for j in range(-3, 4):
+        v_pos = j * (W / 7.0)
+        place_box(L * 0.5 + 0.45, v_pos, body_h * 0.5, 0.9, 1.2, body_h, "MI_KitSteel_Dark")
+        place_box(-L * 0.5 - 0.45, v_pos, body_h * 0.5, 0.9, 1.2, body_h, "MI_KitSteel_Dark")
+
+    # Horizontal structural girt bands every ~22 m up the exterior
+    for z_band in (22.0, 44.0, 66.0, 88.0, body_h - 1.0):
+        place_box(0.0, W * 0.5 + 0.55, z_band, L + 1.2, 0.8, 1.4, "MI_KitSteel_Dark")
+        place_box(0.0, -W * 0.5 - 0.55, z_band, L + 1.2, 0.8, 1.4, "MI_KitSteel_Dark")
+        place_box(L * 0.5 + 0.55, 0.0, z_band, 0.8, W + 1.2, 1.4, "MI_KitSteel_Dark")
+        place_box(-L * 0.5 - 0.55, 0.0, z_band, 0.8, W + 1.2, 1.4, "MI_KitSteel_Dark")
+
+    # Two tall rollout doors on the SW rollout-apron facade (-u side, facing Mega Bay 1 & Remedios Ave)
+    for v_door in (-26.0, 26.0):
+        place_box(-L * 0.5 - 0.65, v_door, 1.2 + door_h * 0.5, 1.1, door_w, door_h, "MI_KitHeatStain")
+        place_box(-L * 0.5 - 0.95, v_door - door_w * 0.5 - 0.7, 1.2 + door_h * 0.5, 1.4, 1.4, door_h + 2.0, "MI_KitSteel_Dark")
+        place_box(-L * 0.5 - 0.95, v_door + door_w * 0.5 + 0.7, 1.2 + door_h * 0.5, 1.4, 1.4, door_h + 2.0, "MI_KitSteel_Dark")
+        place_box(-L * 0.5 - 1.1, v_door, 1.2 + door_h + 1.6, 1.8, door_w + 4.4, 3.2, "MI_KitSteel_Dark")
+
+    # Starfactory join transfer portal on the NE shared wall (-v side)
+    place_box(0.0, -W * 0.5 - 1.2, 8.15, 42.0, 2.8, 16.3, "MI_KitSteel_Dark")
+
+    # Aviation obstruction beacons on the 4 roof parapet corners
+    for su in (-1.0, 1.0):
+        for sv in (-1.0, 1.0):
+            place_box(su * (L * 0.5 - 1.5), sv * (W * 0.5 - 1.5), H - 0.5, 1.2, 1.2, 1.0, "MI_KitEmissive_Red")
+
+
+def _add_megabay_geometry(mb: MeshBuilder, dims: dict, cx: float, cy: float, heading_deg: float, length_m: float, width_m: float, height_m: float) -> None:
+    """Add Mega Bay 1 or Mega Bay 2 exterior shell, structural frame, rooftop ridge, and tall rollout door."""
+    ps = dims["production_site"]
+    door_w = float(ps["megabay_door_width_m"]["value"])
+    door_h = float(ps["megabay_door_height_m"]["value"])
+
+    r = math.radians(heading_deg)
+    ux = (math.cos(r), math.sin(r), 0.0)
+    uy = (-math.sin(r), math.cos(r), 0.0)
+    uz = (0.0, 0.0, 1.0)
+
+    def place_box(lu: float, lv: float, lz: float, su: float, sv: float, sz: float, mat: str) -> None:
+        wx, wy = _rot_xy(lu, lv, cx, cy, heading_deg)
+        mb.add_oriented_box((wx, wy, lz), ux, uy, uz, su * 0.5, sv * 0.5, sz * 0.5, mat)
+
+    place_box(0.0, 0.0, 0.5, length_m + 3.0, width_m + 3.0, 1.0, "MI_KitConcrete")
+    place_box(0.0, 0.0, 1.0 + (height_m - 3.5) * 0.5, length_m, width_m, height_m - 3.5, "MI_KitSteel_Painted")
+    place_box(0.0, 0.0, height_m - 1.25, length_m + 0.8, width_m + 0.8, 2.5, "MI_KitSteel_Dark")
+
+    for su in (-0.5, 0.0, 0.5):
+        for sv in (-0.5, 0.5):
+            place_box(su * length_m, sv * (width_m + 0.6), height_m * 0.5, 1.3, 1.1, height_m - 2.0, "MI_KitSteel_Dark")
+    for z_g in (20.0, 40.0, 60.0, 80.0):
+        place_box(0.0, width_m * 0.5 + 0.45, z_g, length_m + 0.8, 0.8, 1.2, "MI_KitSteel_Dark")
+        place_box(0.0, -width_m * 0.5 - 0.45, z_g, length_m + 0.8, 0.8, 1.2, "MI_KitSteel_Dark")
+
+    # Tall rollout door on the +v rollout-yard face
+    place_box(0.0, width_m * 0.5 + 0.55, 1.0 + door_h * 0.5, door_w, 1.0, door_h, "MI_KitHeatStain")
+    place_box(-door_w * 0.5 - 0.7, width_m * 0.5 + 0.8, 1.0 + door_h * 0.5, 1.4, 1.2, door_h + 1.5, "MI_KitSteel_Dark")
+    place_box(door_w * 0.5 + 0.7, width_m * 0.5 + 0.8, 1.0 + door_h * 0.5, 1.4, 1.2, door_h + 1.5, "MI_KitSteel_Dark")
+    place_box(0.0, width_m * 0.5 + 0.9, 1.0 + door_h + 1.4, door_w + 3.8, 1.5, 2.8, "MI_KitSteel_Dark")
+
+    for su in (-1.0, 1.0):
+        for sv in (-1.0, 1.0):
+            place_box(su * (length_m * 0.5 - 1.2), sv * (width_m * 0.5 - 1.2), height_m - 0.4, 0.9, 0.9, 0.8, "MI_KitEmissive_Red")
+
+
+def _add_starfactory_geometry(mb: MeshBuilder, dims: dict) -> None:
+    """Extrude Starfactory from its exact 26-vertex OSM outer polygon (way/793507091) to 16.3 m."""
+    ps = dims["production_site"]
+    layout = dims["production_site_layout"]["buildings"]["starfactory"]
+    h = float(ps["starfactory_height_m"]["value"])
+    poly = [(float(x), float(y)) for x, y in layout["polygon_rel_m"]]
+    mb.add_polygon_prism(poly, 0.0, h - 0.8, "MI_KitCryo_LOX", "MI_KitSteel_Painted")
+    mb.add_polygon_prism(poly, h - 0.8, h, "MI_KitSteel_Dark", "MI_KitSteel_Painted")
+
+
+def build_gigabay(dims: dict) -> MeshBuilder:
+    """Standalone SM_Gigabay centered at origin in local site frame (+X=SE 134.0 m, +Y=SW 114.6 m, +Z=116.0 m)."""
+    mb = MeshBuilder()
+    _add_gigabay_geometry(mb, dims, 0.0, 0.0, 0.0)
+    return mb
+
+
+def build_megabay(dims: dict) -> MeshBuilder:
+    """Standalone SM_MegaBay centered at origin (53.5 m x 38.1 m x 100.0 m)."""
+    ps = dims["production_site"]
+    mb = MeshBuilder()
+    _add_megabay_geometry(
+        mb, dims, 0.0, 0.0, 0.0,
+        float(ps["megabay1_length_se_m"]["value"]),
+        float(ps["megabay1_width_ne_m"]["value"]),
+        float(ps["megabay1_height_m"]["value"]),
+    )
+    return mb
+
+
+def build_starfactory(dims: dict) -> MeshBuilder:
+    """Standalone SM_Starfactory anchored relative to Gigabay centroid at exact OSM relation/20322867 footprint."""
+    mb = MeshBuilder()
+    _add_starfactory_geometry(mb, dims)
+    return mb
+
+
+def build_production_site_starbase(dims: dict) -> MeshBuilder:
+    """Assembled Starbase Production Site anchored at Gigabay centroid (-3300.73, 1156.05) in Starbase world metres.
+
+    Includes Gigabay (way/1413320503), Mega Bay 1 (way/984432804), Mega Bay 2 (way/1174313744),
+    Starfactory (relation/20322867), rollout staging yard, Remedios Ave & TX 4 exit road apron,
+    Sanchez Site reference pad, and staged Super Heavy booster + Starship ship ready for rollout (step 1).
+    High Bay and Mid Bay are intentionally omitted (demolished).
+    """
+    mb = MeshBuilder()
+    ps = dims["production_site"]
+    layout = dims["production_site_layout"]
+    bldgs = layout["buildings"]
+    anchors = layout["rollout_anchors"]
+    heading = float(ps["site_heading_deg"]["value"])
+
+    # 1. Gigabay at anchor (0, 0)
+    _add_gigabay_geometry(mb, dims, 0.0, 0.0, heading)
+
+    # 2. Mega Bay 1 (Super Heavy booster stacking)
+    mb1 = bldgs["megabay1"]
+    _add_megabay_geometry(
+        mb, dims,
+        float(mb1["center_rel_m"][0]), float(mb1["center_rel_m"][1]),
+        float(mb1["heading_deg"]),
+        float(ps["megabay1_length_se_m"]["value"]),
+        float(ps["megabay1_width_ne_m"]["value"]),
+        float(ps["megabay1_height_m"]["value"]),
+    )
+
+    # 3. Mega Bay 2 (Starship upper stage stacking, rotated 90 deg from Mega Bay 1)
+    mb2 = bldgs["megabay2"]
+    _add_megabay_geometry(
+        mb, dims,
+        float(mb2["center_rel_m"][0]), float(mb2["center_rel_m"][1]),
+        float(mb2["heading_deg"]),
+        float(ps["megabay2_length_ne_m"]["value"]),
+        float(ps["megabay2_width_se_m"]["value"]),
+        float(ps["megabay2_height_m"]["value"]),
+    )
+
+    # 4. Starfactory (exact 26-vertex OSM outer polygon joining Gigabay & Mega Bay 2)
+    _add_starfactory_geometry(mb, dims)
+
+    # 5. Rollout yard concrete apron connecting Gigabay, Mega Bay 1, Mega Bay 2, and Remedios Ave
+    r = math.radians(heading)
+    ux = (math.cos(r), math.sin(r), 0.0)
+    uy = (-math.sin(r), math.cos(r), 0.0)
+    uz = (0.0, 0.0, 1.0)
+    mb.add_oriented_box((-105.0, -55.0, 0.15), ux, uy, uz, 115.0, 60.0, 0.15, "MI_KitConcrete")
+
+    # 6. TX 4 (Boca Chica Blvd) rollout exit road apron along SE edge of Gigabay & Starfactory heading NE to launch site
+    hwy_j = anchors["highway4_junction_rel_m"]
+    hwy_ne = anchors["highway4_ne_waypoint_rel_m"]
+    road_w = float(ps["rollout_road_width_m"]["value"])
+    dx = float(hwy_ne[0]) - float(hwy_j[0])
+    dy = float(hwy_ne[1]) - float(hwy_j[1])
+    road_len = math.hypot(dx, dy)
+    r_ux = (dx / road_len, dy / road_len, 0.0)
+    r_uy = (-dy / road_len, dx / road_len, 0.0)
+    mid_x = 0.5 * (float(hwy_j[0]) + float(hwy_ne[0]))
+    mid_y = 0.5 * (float(hwy_j[1]) + float(hwy_ne[1]))
+    mb.add_oriented_box((mid_x, mid_y, 0.12), r_ux, r_uy, uz, (road_len + 120.0) * 0.5, road_w * 0.5, 0.12, "MI_KitConcrete")
+    g_exit = anchors["gigabay_exit_rel_m"]
+    sx = float(hwy_j[0]) - float(g_exit[0])
+    sy = float(hwy_j[1]) - float(g_exit[1])
+    slen = math.hypot(sx, sy)
+    if slen > 1.0:
+        s_ux = (sx / slen, sy / slen, 0.0)
+        s_uy = (-sy / slen, sx / slen, 0.0)
+        mb.add_oriented_box(
+            (0.5 * (float(g_exit[0]) + float(hwy_j[0])), 0.5 * (float(g_exit[1]) + float(hwy_j[1])), 0.14),
+            s_ux, s_uy, uz, (slen + 18.0) * 0.5, road_w * 0.5, 0.12, "MI_KitConcrete"
+        )
+
+    # 7. Sanchez Site reference concrete work pad & rocket garden apron SW of Gigabay (relation/17099726)
+    sanch = bldgs["sanchez_site"]["center_rel_m"]
+    mb.add_oriented_box((float(sanch[0]), float(sanch[1]), 0.15), ux, uy, uz, 45.0, 32.5, 0.15, "MI_KitConcrete")
+
+    # 8. Staged Super Heavy Booster (71 m) & Starship Ship (52 m) on concrete rollout staging stands (sequence step 1)
+    pad_r = float(ps["staging_pad_diameter_m"]["value"]) * 0.5
+    veh_r = float(dims["shared"]["vehicle_diameter_m"]["value"]) * 0.5
+    booster_h = float(ps["staged_booster_height_m"]["value"])
+    ship_h = float(ps["staged_ship_height_m"]["value"])
+
+    bx, by, _ = [float(v) for v in anchors["booster_stage_rel_m"]]
+    mb.add_tube((bx, by, 0.0), (bx, by, 0.5), pad_r, "MI_KitConcrete", segments=16)
+    mb.add_box((bx, by, 2.5), (12.0, 12.0, 4.0), "MI_KitSteel_Dark")
+    mb.add_tube((bx, by, 4.5), (bx, by, 4.5 + booster_h), veh_r, "MI_KitDeluge_Steel", segments=16)
+    mb.add_tube((bx, by, 4.5 + booster_h - 3.0), (bx, by, 4.5 + booster_h + 1.2), veh_r + 0.15, "MI_KitHeatStain", segments=16)
+    for ang_deg in (0.0, 90.0, 180.0, 270.0):
+        ar = math.radians(ang_deg + heading)
+        fx = bx + math.cos(ar) * (veh_r + 1.4)
+        fy = by + math.sin(ar) * (veh_r + 1.4)
+        mb.add_box((fx, fy, 4.5 + booster_h - 5.0), (2.2, 1.8, 3.0), "MI_KitSteel_Dark")
+
+    sx_p, sy_p, _ = [float(v) for v in anchors["ship_stage_rel_m"]]
+    mb.add_tube((sx_p, sy_p, 0.0), (sx_p, sy_p, 0.5), pad_r, "MI_KitConcrete", segments=16)
+    mb.add_box((sx_p, sy_p, 2.25), (11.0, 11.0, 3.5), "MI_KitSteel_Dark")
+    cyl_h = ship_h - 14.0
+    mb.add_tube((sx_p, sy_p, 4.0), (sx_p, sy_p, 4.0 + cyl_h), veh_r, "MI_KitDeluge_Steel", segments=16)
+    mb.add_tube((sx_p, sy_p, 4.0 + cyl_h), (sx_p, sy_p, 4.0 + cyl_h + 6.0), veh_r * 0.78, "MI_KitDeluge_Steel", segments=16)
+    mb.add_tube((sx_p, sy_p, 4.0 + cyl_h + 6.0), (sx_p, sy_p, 4.0 + cyl_h + 11.0), veh_r * 0.45, "MI_KitDeluge_Steel", segments=16)
+    mb.add_tube((sx_p, sy_p, 4.0 + cyl_h + 11.0), (sx_p, sy_p, 4.0 + ship_h), veh_r * 0.15, "MI_KitHeatStain", segments=12)
+    for side in (-1.0, 1.0):
+        mb.add_box((sx_p + side * (veh_r + 1.8), sy_p, 4.0 + 7.5), (3.4, 0.7, 11.0), "MI_KitHeatStain")
+        mb.add_box((sx_p + side * (veh_r + 1.1), sy_p, 4.0 + cyl_h + 3.5), (2.2, 0.6, 5.5), "MI_KitHeatStain")
+
+    # 9. Rollout yard perimeter floodlight masts (4 masts, 24 m high, white emissive head)
+    for mx, my in ((-155.0, -15.0), (-75.0, 55.0), (-165.0, -135.0), (-25.0, 105.0)):
+        mb.add_tube((mx, my, 0.0), (mx, my, 24.0), 0.35, "MI_KitSteel_Dark", segments=8)
+        mb.add_box((mx, my, 24.2), (2.6, 1.2, 1.0), "MI_KitEmissive_White")
+
+    return mb
+
+
 BUILDERS = {
     "SM_AxisProbe": build_axis_probe,
     "SM_TrussSection": build_truss_section,
@@ -1412,6 +1680,10 @@ BUILDERS = {
     "SM_TankFarm_CH4": build_tank_farm_ch4,
     "SM_TankFarm_Vertical": build_tank_farm_vertical,
     "SM_TankFarm_Starbase": build_tank_farm_starbase,
+    "SM_Gigabay": build_gigabay,
+    "SM_MegaBay": build_megabay,
+    "SM_Starfactory": build_starfactory,
+    "SM_ProductionSite_Starbase": build_production_site_starbase,
     "SM_DelugeDeflector_PadB": build_deluge_deflector_pad_b,
     "SM_DelugeFarm_Starbase": build_deluge_farm_starbase,
 }
@@ -1451,7 +1723,8 @@ def build_all(dims_path: Path = DEFAULT_DIMS, out_dir: Path = DEFAULT_OUT, only:
         df_tris = p["SM_DelugeFarm_Starbase"]["triangles"] if "SM_DelugeFarm_Starbase" in p else 0
         p1s_tris = p["SM_Pad1_Structures"]["triangles"] if "SM_Pad1_Structures" in p else 0
         p2s_tris = p["SM_Pad2_Structures"]["triangles"] if "SM_Pad2_Structures" in p else 0
-        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris + p1s_tris + p2s_tris
+        ps_tris = p["SM_ProductionSite_Starbase"]["triangles"] if "SM_ProductionSite_Starbase" in p else 0
+        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris + p1s_tris + p2s_tris + ps_tris
         report["triangle_budget"] = 1500000
     (out_dir / "kit_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report

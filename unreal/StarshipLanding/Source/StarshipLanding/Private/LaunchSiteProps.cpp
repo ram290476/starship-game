@@ -171,3 +171,65 @@ ATankFarmProp::ATankFarmProp()
 		Tanks.Add(T);
 	}
 }
+
+AProductionSiteProp::AProductionSiteProp()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
+	// Prefer the modular EnvKit Starbase Production Site (Gigabay, Mega Bays 1 & 2, Starfactory, rollout yard).
+	if (UStaticMesh* ProdKit = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/EnvKit/SM_ProductionSite_Starbase.SM_ProductionSite_Starbase")))
+	{
+		KitMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StarbaseProductionSiteKit"));
+		KitMesh->SetupAttachment(Root);
+		KitMesh->SetStaticMesh(ProdKit);
+		return;
+	}
+
+	// Procedural fallback masses anchored at Gigabay centroid (OSM way/1413320503) if EnvKit is not yet imported.
+	UMaterialInterface* Steel = LaunchSitePropsPrivate::TryMat(TEXT("/Game/Materials/M_TowerSteel.M_TowerSteel"));
+	struct FFallbackBox { const TCHAR* Name; FVector LocCm; FVector ScaleM; float YawDeg; };
+	const FFallbackBox Boxes[] = {
+		{ TEXT("Fallback_Gigabay"),     FVector(0.0, 0.0, 5800.0),       FVector(134.0, 114.6, 116.0), 43.9f },
+		{ TEXT("Fallback_MegaBay1"),    FVector(-8730.0, -7750.0, 5000.0), FVector(53.5, 38.1, 100.0), 43.95f },
+		{ TEXT("Fallback_MegaBay2"),    FVector(-11325.0, -17437.0, 5000.0), FVector(53.7, 38.1, 100.0), 134.06f },
+		{ TEXT("Fallback_Starfactory"), FVector(9189.0, -18894.0, 815.0), FVector(281.0, 342.0, 16.3), 44.04f },
+	};
+	for (const FFallbackBox& B : Boxes)
+	{
+		UStaticMeshComponent* M = CreateDefaultSubobject<UStaticMeshComponent>(B.Name);
+		M->SetupAttachment(Root);
+		if (Cube.Succeeded()) { M->SetStaticMesh(Cube.Object); }
+		if (Steel) { M->SetMaterial(0, Steel); }
+		M->SetRelativeLocation(B.LocCm);
+		M->SetRelativeRotation(FRotator(0.0f, B.YawDeg, 0.0f));
+		M->SetRelativeScale3D(B.ScaleM);
+		FallbackParts.Add(M);
+	}
+}
+
+FVector AProductionSiteProp::GetBoosterStagingWorldCm() const
+{
+	return GetActorTransform().TransformPosition(FVector(-9800.0, -3200.0, 0.0));
+}
+
+FVector AProductionSiteProp::GetShipStagingWorldCm() const
+{
+	return GetActorTransform().TransformPosition(FVector(-13800.0, -11200.0, 0.0));
+}
+
+FVector AProductionSiteProp::GetHighway4ExitWorldCm() const
+{
+	return GetActorTransform().TransformPosition(FVector(5199.0, 9351.0, 0.0));
+}
+
+FVector AProductionSiteProp::GetAerialCameraStartWorldCm() const
+{
+	return GetActorTransform().TransformPosition(FVector(-28000.0, 22000.0, 18500.0));
+}
+
+void AProductionSiteProp::SetRolloutStage(int32 StageIndex)
+{
+	RolloutStage = FMath::Clamp(StageIndex, 0, 2);
+}
