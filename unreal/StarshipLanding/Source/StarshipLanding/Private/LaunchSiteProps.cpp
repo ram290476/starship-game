@@ -145,7 +145,16 @@ ATankFarmProp::ATankFarmProp()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 
-	// 6 vertical cryo LOX/CH4 storage tanks (2 rows of 3, each 9 m x 24 m).
+	// Prefer the modular EnvKit Starbase tank farm when imported into /Game/EnvKit/.
+	if (UStaticMesh* StarbaseKit = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/EnvKit/SM_TankFarm_Starbase.SM_TankFarm_Starbase")))
+	{
+		KitMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StarbaseTankFarmKit"));
+		KitMesh->SetupAttachment(Root);
+		KitMesh->SetStaticMesh(StarbaseKit);
+		return;
+	}
+
+	// Fallback: 6 vertical cryo LOX/CH4 storage tanks (2 rows of 3, each 9 m x 24 m).
 	for (int32 I = 0; I < 6; ++I)
 	{
 		UStaticMeshComponent* T = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("CryoTank_%d"), I));

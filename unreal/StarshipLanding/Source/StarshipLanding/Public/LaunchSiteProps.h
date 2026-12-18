@@ -43,5 +43,6 @@ class STARSHIPLANDING_API ATankFarmProp : public AActor
 public:
 	ATankFarmProp();
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> KitMesh;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Tanks;
 };
