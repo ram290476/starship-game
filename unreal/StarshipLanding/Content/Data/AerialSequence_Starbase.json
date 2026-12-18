@@ -1,0 +1,572 @@
+{
+  "schemaVersion": 1,
+  "id": "starbase_full_aerial_launch_to_landing",
+  "title": "Starbase Full Aerial Launch-to-Landing Sequence (7 Steps)",
+  "coordinate_frame": "Starbase Pad A local metres (+X east, +Y south, +Z up; origin 25.9960802, -97.154419 per OSM way/1549519359); UE world cm = metres * 100",
+  "target_pad": "B",
+  "target_tower_variant": "starbase_t2_asbuilt",
+  "target_mount_variant": "starbase_olm2_asbuilt",
+  "total_duration_s": 28.0,
+  "fps": 30,
+  "resolution": [
+    1280,
+    720
+  ],
+  "continuous_camera_cuts": 0,
+  "interpolation": "catmull_rom_centripetal",
+  "anchors_m": {
+    "production_site_anchor": [
+      -3300.73,
+      1156.05,
+      0.0
+    ],
+    "aerial_camera_start": [
+      -3580.73,
+      1376.05,
+      185.0
+    ],
+    "aerial_camera_start_lookat": [
+      -3330.73,
+      1131.05,
+      48.0
+    ],
+    "pad_b_center": [
+      -363.97,
+      -73.18,
+      0.0
+    ],
+    "tower_b_center": [
+      -365.32,
+      -108.36,
+      0.0
+    ],
+    "pad_b_lift_zone": [
+      -349.73,
+      -93.64,
+      0.0
+    ],
+    "gulf_shoreline_x_m": 500.0,
+    "booster_ocean_splashdown": [
+      1350.0,
+      -180.0,
+      0.0
+    ],
+    "ship_catch_point": [
+      -363.97,
+      -79.18,
+      86.0
+    ]
+  },
+  "vfx_references": {
+    "raptor_launch_plume": {
+      "provenance": "observed",
+      "sources": [
+        "Local #26 reference frames: plume_f13_raptors_12s.png (Flight 13 33-Raptor ignition & Mach diamonds, X @SpaceX)",
+        "plume_f14_tower_top_75s.png & plume_f14_column_down_80s.png (Flight 14 slow-mo liftoff & core, X @SpaceX)",
+        "plume_f10_aerial_22s.png (Flight 10 aerial radial exhaust & deluge steam, YT @SpaceX)",
+        "plume_holygrail_ascent_1665s.png (Holy Grail of Rocketry twin-bucket trench & methalox ascent, YT @SpaceX)"
+      ],
+      "outer_sheath_rgba": [
+        0.56,
+        0.49,
+        0.97,
+        0.85
+      ],
+      "inner_core_rgba": [
+        1.0,
+        0.97,
+        0.88,
+        1.0
+      ],
+      "mach_diamond_rgba": [
+        1.0,
+        0.83,
+        0.5,
+        0.95
+      ],
+      "deluge_steam_rgba": [
+        0.92,
+        0.89,
+        0.85,
+        0.92
+      ],
+      "deluge_warm_bounce_rgba": [
+        1.0,
+        0.67,
+        0.27,
+        0.85
+      ],
+      "raptor_count": 33
+    },
+    "ship_reentry_plasma_sheath": {
+      "provenance": "observed",
+      "sources": [
+        "SpaceX Flight 13/14/15 live re-entry plasma broadcast clips (X @SpaceX) & #26 methalox/plasma color palette",
+        "Ionized nitrogen/oxygen magenta-violet shock layer wrapping windward TPS tiles and flaps"
+      ],
+      "shock_layer_rgba": [
+        0.85,
+        0.36,
+        0.94,
+        0.88
+      ],
+      "stagnation_glow_rgba": [
+        1.0,
+        0.94,
+        0.97,
+        1.0
+      ],
+      "trailing_wake_rgba": [
+        1.0,
+        0.58,
+        0.27,
+        0.72
+      ],
+      "envelope_radius_m": 6.8,
+      "envelope_length_m": 54.0,
+      "peak_time_s": 24.4,
+      "extinguish_time_s": 26.2
+    },
+    "booster_ocean_splashdown": {
+      "provenance": "observed",
+      "sources": [
+        "SpaceX official documentaries (Go For Orbit, Test Like You Fly) & Flight 4/10 Gulf of Mexico booster splashdown footage",
+        "Boca Chica Beach shoreline ~500 m east of Pad A per OSM coastline"
+      ],
+      "splashdown_m": [
+        1350.0,
+        -180.0,
+        0.0
+      ],
+      "wave_height_m": 1.6,
+      "wave_wavelength_m": 28.0,
+      "spray_column_height_m": 42.0,
+      "foam_ring_max_radius_m": 68.0,
+      "impact_time_s": 21.4
+    }
+  },
+  "steps": [
+    {
+      "index": 1,
+      "id": "rollout_transport",
+      "label": "1/7 Rollout Transport (Production Site -> Launch Site)",
+      "start_s": 0.0,
+      "end_s": 5.5,
+      "pad_operation_stage": "Idle",
+      "deluge_override": false,
+      "time_compression": {
+        "factor": 620.0,
+        "real_duration_s": 3420.0,
+        "provenance": "game_assumption",
+        "note": "Real-world ~57 min walking-pace rollout (~1.1 m/s along 3,283 m TX 4 corridor, observed) compressed to 5.5 s for continuous aerial sequence."
+      }
+    },
+    {
+      "index": 2,
+      "id": "booster_lift",
+      "label": "2/7 Booster Lift onto Pad 2 OLM (Chopsticks)",
+      "start_s": 5.5,
+      "end_s": 8.5,
+      "pad_operation_stage": "BoosterLift",
+      "deluge_override": false,
+      "time_compression": {
+        "factor": 400.0,
+        "real_duration_s": 1200.0,
+        "provenance": "game_assumption",
+        "note": "Real-world ~20 min chopstick lift onto OLM compressed to 3.0 s."
+      }
+    },
+    {
+      "index": 3,
+      "id": "booster_static_fire",
+      "label": "3/7 Booster Static Fire & Water Deluge",
+      "start_s": 8.5,
+      "end_s": 11.5,
+      "pad_operation_stage": "StaticFire",
+      "deluge_override": true,
+      "time_compression": {
+        "factor": 1.5,
+        "real_duration_s": 4.5,
+        "provenance": "observed",
+        "note": "Near real-time SpaceX Super Heavy static fire (~3-6 s burn with active Pad 2 deluge plate and twin trench steam)."
+      }
+    },
+    {
+      "index": 4,
+      "id": "ship_stacking",
+      "label": "4/7 Ship Stacking onto Booster (Chopsticks)",
+      "start_s": 11.5,
+      "end_s": 14.5,
+      "pad_operation_stage": "ShipStacking",
+      "deluge_override": false,
+      "time_compression": {
+        "factor": 600.0,
+        "real_duration_s": 1800.0,
+        "provenance": "game_assumption",
+        "note": "Real-world ~30 min ship chopstick lift and mating onto booster hot-stage ring compressed to 3.0 s."
+      }
+    },
+    {
+      "index": 5,
+      "id": "full_stack_launch",
+      "label": "5/7 Full Stack Launch (33-Raptor Plume + Deluge)",
+      "start_s": 14.5,
+      "end_s": 18.5,
+      "pad_operation_stage": "Launch",
+      "deluge_override": true,
+      "time_compression": {
+        "factor": 2.0,
+        "real_duration_s": 8.0,
+        "provenance": "game_assumption",
+        "note": "Real-time liftoff & tower clear (~1x) smoothly accelerating into ascent compression."
+      }
+    },
+    {
+      "index": 6,
+      "id": "booster_ocean_splashdown",
+      "label": "6/7 Booster Re-entry & Gulf of Mexico Ocean Splashdown",
+      "start_s": 18.5,
+      "end_s": 23.0,
+      "pad_operation_stage": "Idle",
+      "deluge_override": false,
+      "time_compression": {
+        "factor": 40.0,
+        "real_duration_s": 180.0,
+        "provenance": "game_assumption",
+        "note": "Booster descent, landing burn, and Gulf of Mexico ocean splashdown in waves compressed to 4.5 s."
+      }
+    },
+    {
+      "index": 7,
+      "id": "ship_plasma_reentry_and_catch",
+      "label": "7/7 Ship Plasma Re-entry, Flip & Tower B Chopstick Catch",
+      "start_s": 23.0,
+      "end_s": 28.0,
+      "pad_operation_stage": "ShipCatch",
+      "deluge_override": false,
+      "time_compression": {
+        "factor": 90.0,
+        "real_duration_s": 450.0,
+        "provenance": "game_assumption",
+        "note": "Ship plasma-sheath re-entry, belly-flop flip, landing burn, and Tower B chopstick catch compressed to 5.0 s."
+      }
+    }
+  ],
+  "camera_keyframes": [
+    {
+      "t_s": 0.0,
+      "pos_m": [
+        -3580.73,
+        1376.05,
+        185.0
+      ],
+      "look_m": [
+        -3330.73,
+        1131.05,
+        48.0
+      ],
+      "fov_deg": 48.0,
+      "step": 1
+    },
+    {
+      "t_s": 1.3,
+      "pos_m": [
+        -3180.0,
+        1100.0,
+        170.0
+      ],
+      "look_m": [
+        -2980.0,
+        940.0,
+        32.0
+      ],
+      "fov_deg": 48.0,
+      "step": 1
+    },
+    {
+      "t_s": 2.7,
+      "pos_m": [
+        -2350.0,
+        540.0,
+        165.0
+      ],
+      "look_m": [
+        -2050.0,
+        380.0,
+        28.0
+      ],
+      "fov_deg": 50.0,
+      "step": 1
+    },
+    {
+      "t_s": 4.1,
+      "pos_m": [
+        -1320.0,
+        200.0,
+        155.0
+      ],
+      "look_m": [
+        -1020.0,
+        40.0,
+        30.0
+      ],
+      "fov_deg": 48.0,
+      "step": 1
+    },
+    {
+      "t_s": 5.5,
+      "pos_m": [
+        -580.0,
+        95.0,
+        135.0
+      ],
+      "look_m": [
+        -364.0,
+        -85.0,
+        52.0
+      ],
+      "fov_deg": 45.0,
+      "step": 2
+    },
+    {
+      "t_s": 7.0,
+      "pos_m": [
+        -495.0,
+        85.0,
+        118.0
+      ],
+      "look_m": [
+        -364.0,
+        -82.0,
+        60.0
+      ],
+      "fov_deg": 44.0,
+      "step": 2
+    },
+    {
+      "t_s": 8.5,
+      "pos_m": [
+        -440.0,
+        120.0,
+        95.0
+      ],
+      "look_m": [
+        -364.0,
+        -75.0,
+        42.0
+      ],
+      "fov_deg": 45.0,
+      "step": 3
+    },
+    {
+      "t_s": 10.0,
+      "pos_m": [
+        -210.0,
+        115.0,
+        86.0
+      ],
+      "look_m": [
+        -364.0,
+        -74.0,
+        36.0
+      ],
+      "fov_deg": 46.0,
+      "step": 3
+    },
+    {
+      "t_s": 11.5,
+      "pos_m": [
+        -195.0,
+        35.0,
+        118.0
+      ],
+      "look_m": [
+        -364.0,
+        -82.0,
+        82.0
+      ],
+      "fov_deg": 44.0,
+      "step": 4
+    },
+    {
+      "t_s": 13.0,
+      "pos_m": [
+        -215.0,
+        -30.0,
+        152.0
+      ],
+      "look_m": [
+        -364.0,
+        -84.0,
+        108.0
+      ],
+      "fov_deg": 42.0,
+      "step": 4
+    },
+    {
+      "t_s": 14.5,
+      "pos_m": [
+        -140.0,
+        125.0,
+        138.0
+      ],
+      "look_m": [
+        -364.0,
+        -76.0,
+        78.0
+      ],
+      "fov_deg": 48.0,
+      "step": 5
+    },
+    {
+      "t_s": 16.0,
+      "pos_m": [
+        -85.0,
+        185.0,
+        165.0
+      ],
+      "look_m": [
+        -355.0,
+        -74.0,
+        135.0
+      ],
+      "fov_deg": 50.0,
+      "step": 5
+    },
+    {
+      "t_s": 17.3,
+      "pos_m": [
+        110.0,
+        210.0,
+        235.0
+      ],
+      "look_m": [
+        -240.0,
+        -85.0,
+        310.0
+      ],
+      "fov_deg": 52.0,
+      "step": 5
+    },
+    {
+      "t_s": 18.5,
+      "pos_m": [
+        520.0,
+        160.0,
+        250.0
+      ],
+      "look_m": [
+        1120.0,
+        -160.0,
+        260.0
+      ],
+      "fov_deg": 50.0,
+      "step": 6
+    },
+    {
+      "t_s": 20.0,
+      "pos_m": [
+        1010.0,
+        95.0,
+        145.0
+      ],
+      "look_m": [
+        1350.0,
+        -180.0,
+        135.0
+      ],
+      "fov_deg": 46.0,
+      "step": 6
+    },
+    {
+      "t_s": 21.4,
+      "pos_m": [
+        1135.0,
+        60.0,
+        78.0
+      ],
+      "look_m": [
+        1350.0,
+        -180.0,
+        34.0
+      ],
+      "fov_deg": 45.0,
+      "step": 6
+    },
+    {
+      "t_s": 23.0,
+      "pos_m": [
+        740.0,
+        90.0,
+        220.0
+      ],
+      "look_m": [
+        260.0,
+        -155.0,
+        410.0
+      ],
+      "fov_deg": 50.0,
+      "step": 7
+    },
+    {
+      "t_s": 24.4,
+      "pos_m": [
+        235.0,
+        105.0,
+        285.0
+      ],
+      "look_m": [
+        44.0,
+        -129.0,
+        320.0
+      ],
+      "fov_deg": 48.0,
+      "step": 7
+    },
+    {
+      "t_s": 25.8,
+      "pos_m": [
+        -60.0,
+        115.0,
+        190.0
+      ],
+      "look_m": [
+        -265.0,
+        -92.0,
+        195.0
+      ],
+      "fov_deg": 46.0,
+      "step": 7
+    },
+    {
+      "t_s": 27.0,
+      "pos_m": [
+        -190.0,
+        75.0,
+        132.0
+      ],
+      "look_m": [
+        -364.0,
+        -82.0,
+        98.0
+      ],
+      "fov_deg": 42.0,
+      "step": 7
+    },
+    {
+      "t_s": 28.0,
+      "pos_m": [
+        -215.0,
+        60.0,
+        122.0
+      ],
+      "look_m": [
+        -364.0,
+        -82.0,
+        90.0
+      ],
+      "fov_deg": 40.0,
+      "step": 7
+    }
+  ]
+}

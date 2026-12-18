@@ -198,6 +198,49 @@ def run_checks(report_path: Path = KIT_REPORT, write_csv: bool = True) -> list[d
         add_abs("Pad B rollout lift zone distance to Tower B", float(rt["pad_b_lift_zone_tower_dist_m"]["value"]), d_b, 1.0, "m", "OSM way 904006526")
         add_abs("Pad A rollout lift zone distance to Tower A", float(rt["pad_a_lift_zone_tower_dist_m"]["value"]), d_a, 1.0, "m", "OSM way 853374480")
 
+    seq_path = REPO / "unreal/StarshipLanding/Content/Data/AerialSequence_Starbase.json"
+    if "aerial_sequence" in dims and seq_path.exists():
+        seq = json.loads(seq_path.read_text(encoding="utf-8"))
+        steps = seq.get("steps", [])
+        kfs = seq.get("camera_keyframes", [])
+        add_abs("Aerial sequence step count", 7.0, float(len(steps)), 0.0, "steps", "Issue #43 7-step acceptance criteria")
+        add_abs("Aerial sequence camera cuts", 0.0, float(seq.get("continuous_camera_cuts", -1)), 0.0, "cuts", "Issue #43 zero-cut continuous camera")
+        # Step 1 camera start matches AProductionSiteProp aerial camera anchor
+        ps_anchor = dims["production_site_layout"]["anchor_local_m"]
+        ps_ra = dims["production_site_layout"]["rollout_anchors"]
+        exp_cam0 = [
+            ps_anchor[0] + ps_ra["aerial_camera_start_rel_m"][0],
+            ps_anchor[1] + ps_ra["aerial_camera_start_rel_m"][1],
+            ps_ra["aerial_camera_start_rel_m"][2],
+        ]
+        cam0 = kfs[0]["pos_m"]
+        cam0_err = math.sqrt(sum((cam0[i] - exp_cam0[i]) ** 2 for i in range(3)))
+        add_abs("Aerial camera start matches Production Site anchor", 0.0, cam0_err, 0.5, "m", "AProductionSiteProp::GetAerialCameraStartWorldCm")
+        # Step 6 Booster ocean splashdown is offshore in Gulf of Mexico east of shoreline
+        splash = seq["anchors_m"]["booster_ocean_splashdown"]
+        shore_x = float(seq["anchors_m"]["gulf_shoreline_x_m"])
+        offshore_m = float(splash[0]) - shore_x
+        add_abs("Booster splashdown offshore east of Boca Chica Beach", 850.0, offshore_m, 250.0, "m", "OSM Boca Chica coastline")
+        # Step 7 Ship catch point is within Tower B 29.0 m chopstick reach
+        t_b = to_local(sb["origin"], sb["pads"][1]["tower"]["position"])
+        catch_pt = seq["anchors_m"]["ship_catch_point"]
+        catch_dist = math.hypot(catch_pt[0] - t_b[0], catch_pt[1] - t_b[1])
+        add_abs("Ship catch point horizontal distance to Tower B", 29.0, catch_dist, 12.0, "m", "Tower B chopstick envelope (29 m)")
+        # Verify monotonic timestamps and zero frame-to-frame camera teleport at 30 fps
+        import sys; sys.path.insert(0, str(REPO)); from tools.unreal.capture_aerial_sequence import sample_camera_path
+        fps = int(seq["fps"])
+        total_frames = int(round(float(seq["total_duration_s"]) * fps))
+        prev = sample_camera_path(seq, 0.0)["pos_m"]
+        max_step_m = 0.0
+        for fr in range(1, total_frames + 1):
+            cur = sample_camera_path(seq, fr / float(fps))["pos_m"]
+            step_m = math.sqrt(sum((cur[i] - prev[i]) ** 2 for i in range(3)))
+            if step_m > max_step_m:
+                max_step_m = step_m
+            prev = cur
+        # Max per-frame camera displacement stays bounded (no teleport/cut)
+        add_abs("Aerial camera max per-frame jump (30 fps continuity)", 0.0, max_step_m, 35.0, "m", "Zero-cut Catmull-Rom spline continuity")
+
     if write_csv:
         OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
         with OUT_CSV.open("w", newline="", encoding="utf-8") as f:
