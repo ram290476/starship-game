@@ -231,8 +231,39 @@ def build_kit_materials() -> None:
     scorch_str.set_editor_property("parameter_name", "ScorchStrength")
     scorch_str.set_editor_property("default_value", 0.35)
 
-    final_bc = MEL.create_material_expression(master, unreal.MaterialExpressionLinearInterpolate, -60, -60)
-    MEL.connect_material_expressions(bc, "", final_bc, "A")
+    # Procedural decal-free vertical rust streaks & grime via anisotropic world-space noise
+    streak_scale = MEL.create_material_expression(master, unreal.MaterialExpressionConstant3Vector, -1100, -260)
+    streak_scale.set_editor_property("constant", unreal.LinearColor(0.0012, 0.0012, 0.00022, 1.0))
+    streak_pos = MEL.create_material_expression(master, unreal.MaterialExpressionMultiply, -900, -260)
+    MEL.connect_material_expressions(wpos, "", streak_pos, "A")
+    MEL.connect_material_expressions(streak_scale, "", streak_pos, "B")
+
+    noise = MEL.create_material_expression(master, unreal.MaterialExpressionNoise, -720, -260)
+    noise.set_editor_property("scale", 1.0)
+    noise.set_editor_property("levels", 3)
+    MEL.connect_material_expressions(streak_pos, "", noise, "Position")
+
+    noise_sat = MEL.create_material_expression(master, unreal.MaterialExpressionSaturate, -540, -260)
+    MEL.connect_material_expressions(noise, "", noise_sat, "")
+
+    rust_str = MEL.create_material_expression(master, unreal.MaterialExpressionScalarParameter, -540, -160)
+    rust_str.set_editor_property("parameter_name", "RustStrength")
+    rust_str.set_editor_property("default_value", 0.25)
+
+    rust_alpha = MEL.create_material_expression(master, unreal.MaterialExpressionMultiply, -380, -220)
+    MEL.connect_material_expressions(noise_sat, "", rust_alpha, "A")
+    MEL.connect_material_expressions(rust_str, "", rust_alpha, "B")
+
+    rust_col = MEL.create_material_expression(master, unreal.MaterialExpressionConstant3Vector, -380, -320)
+    rust_col.set_editor_property("constant", unreal.LinearColor(0.18, 0.08, 0.035, 1.0))
+
+    weathered_bc = MEL.create_material_expression(master, unreal.MaterialExpressionLinearInterpolate, -200, -200)
+    MEL.connect_material_expressions(bc, "", weathered_bc, "A")
+    MEL.connect_material_expressions(rust_col, "", weathered_bc, "B")
+    MEL.connect_material_expressions(rust_alpha, "", weathered_bc, "Alpha")
+
+    final_bc = MEL.create_material_expression(master, unreal.MaterialExpressionLinearInterpolate, -20, -60)
+    MEL.connect_material_expressions(weathered_bc, "", final_bc, "A")
     MEL.connect_material_expressions(lerp, "", final_bc, "B")
     MEL.connect_material_expressions(scorch_str, "", final_bc, "Alpha")
     MEL.connect_material_property(final_bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
@@ -242,10 +273,22 @@ def build_kit_materials() -> None:
     met.set_editor_property("default_value", 0.65)
     MEL.connect_material_property(met, "", unreal.MaterialProperty.MP_METALLIC)
 
-    rough = MEL.create_material_expression(master, unreal.MaterialExpressionScalarParameter, -300, 280)
+    # Procedural grime roughness modulation
+    rough = MEL.create_material_expression(master, unreal.MaterialExpressionScalarParameter, -460, 280)
     rough.set_editor_property("parameter_name", "Roughness")
     rough.set_editor_property("default_value", 0.45)
-    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    grime_r = MEL.create_material_expression(master, unreal.MaterialExpressionMultiply, -320, 320)
+    grime_r.set_editor_property("const_b", 0.18)
+    MEL.connect_material_expressions(rust_alpha, "", grime_r, "A")
+
+    rough_add = MEL.create_material_expression(master, unreal.MaterialExpressionAdd, -160, 280)
+    MEL.connect_material_expressions(rough, "", rough_add, "A")
+    MEL.connect_material_expressions(grime_r, "", rough_add, "B")
+
+    rough_sat = MEL.create_material_expression(master, unreal.MaterialExpressionSaturate, -20, 280)
+    MEL.connect_material_expressions(rough_add, "", rough_sat, "")
+    MEL.connect_material_property(rough_sat, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
     emis = MEL.create_material_expression(master, unreal.MaterialExpressionVectorParameter, -300, 380)
     emis.set_editor_property("parameter_name", "EmissiveColor")
@@ -256,15 +299,15 @@ def build_kit_materials() -> None:
     EAL.save_loaded_asset(master)
 
     instances = [
-        ("MI_KitSteel_Dark", (0.11, 0.12, 0.14), 0.78, 0.44, 0.40, (0.0, 0.0, 0.0)),
-        ("MI_KitSteel_Painted", (0.30, 0.32, 0.35), 0.50, 0.50, 0.25, (0.0, 0.0, 0.0)),
-        ("MI_KitConcrete", (0.36, 0.35, 0.33), 0.0, 0.90, 0.45, (0.0, 0.0, 0.0)),
-        ("MI_KitHeatStain", (0.05, 0.05, 0.06), 0.45, 0.68, 0.70, (0.0, 0.0, 0.0)),
-        ("MI_KitEmissive_Red", (0.95, 0.08, 0.05), 0.0, 0.25, 0.0, (14.0, 0.8, 0.4)),
-        ("MI_KitEmissive_White", (0.98, 0.96, 0.90), 0.0, 0.25, 0.0, (10.0, 9.5, 8.5)),
+        ("MI_KitSteel_Dark", (0.11, 0.12, 0.14), 0.78, 0.44, 0.48, 0.30, (0.0, 0.0, 0.0)),
+        ("MI_KitSteel_Painted", (0.30, 0.32, 0.35), 0.50, 0.50, 0.32, 0.22, (0.0, 0.0, 0.0)),
+        ("MI_KitConcrete", (0.36, 0.35, 0.33), 0.0, 0.90, 0.55, 0.12, (0.0, 0.0, 0.0)),
+        ("MI_KitHeatStain", (0.05, 0.05, 0.06), 0.45, 0.68, 0.80, 0.45, (0.0, 0.0, 0.0)),
+        ("MI_KitEmissive_Red", (0.95, 0.08, 0.05), 0.0, 0.25, 0.0, 0.0, (14.0, 0.8, 0.4)),
+        ("MI_KitEmissive_White", (0.98, 0.96, 0.90), 0.0, 0.25, 0.0, 0.0, (10.0, 9.5, 8.5)),
     ]
     factory = unreal.MaterialInstanceConstantFactoryNew()
-    for name, rgb, m_val, r_val, s_val, em_rgb in instances:
+    for name, rgb, m_val, r_val, s_val, rust_val, em_rgb in instances:
         full = f"/Game/Materials/{name}"
         if EAL.does_asset_exist(full):
             EAL.delete_asset(full)
@@ -274,6 +317,7 @@ def build_kit_materials() -> None:
         MEL.set_material_instance_scalar_parameter_value(mi, "Metallic", m_val)
         MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", r_val)
         MEL.set_material_instance_scalar_parameter_value(mi, "ScorchStrength", s_val)
+        MEL.set_material_instance_scalar_parameter_value(mi, "RustStrength", rust_val)
         MEL.set_material_instance_vector_parameter_value(mi, "EmissiveColor", unreal.LinearColor(em_rgb[0], em_rgb[1], em_rgb[2], 1.0))
         MEL.update_material_instance(mi)
         EAL.save_loaded_asset(mi)

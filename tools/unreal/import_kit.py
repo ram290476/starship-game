@@ -137,8 +137,6 @@ def verify_axis_probe(info: dict) -> None:
 
 
 def ensure_kit_materials() -> None:
-    if EAL.does_asset_exist("/Game/Materials/MI_KitSteel_Dark"):
-        return
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import build_levels  # noqa: E402
