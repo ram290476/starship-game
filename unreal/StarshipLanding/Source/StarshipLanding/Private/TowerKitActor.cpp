@@ -56,6 +56,9 @@ ATowerKitActor::ATowerKitActor()
 	MountStructure = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MountStructure"));
 	MountStructure->SetupAttachment(Root);
 
+	PadStructures = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PadStructures"));
+	PadStructures->SetupAttachment(MountStructure);
+
 	Carriage = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Carriage"));
 	Carriage->SetupAttachment(Root);
 	Carriage->SetMobility(EComponentMobility::Movable);
@@ -134,6 +137,56 @@ void ATowerKitActor::SetDelugeOverride(bool bActive, float Intensity)
 	DelugeOverrideIntensity = FMath::Clamp(Intensity, 0.f, 1.f);
 }
 
+void ATowerKitActor::SetPadOperationStage(EPadOperationStage Stage)
+{
+	// Coordinates aligned with kit_dims.json pad1_olm (deck top 21.8 m, booster 71 m, ship 52 m, rail 18..132 m).
+	float TargetCarriageM = static_cast<float>(FlightCore::ChopstickAltitudeM);
+	float TargetArmDeg = ArmOpenAngleDeg;
+	float TargetQdAlpha = 1.f; // 1 = retracted, 0 = engaged
+	bool bDelugeOn = false;
+	float DelugeLevel = 0.f;
+
+	switch (Stage)
+	{
+	case EPadOperationStage::BoosterLift:
+		TargetCarriageM = 87.8f; // 21.8 m OLM deck + ~66 m Super Heavy catch pins
+		TargetArmDeg = 3.5f;
+		TargetQdAlpha = 1.f;
+		break;
+	case EPadOperationStage::StaticFire:
+		TargetCarriageM = 78.0f; // parked clear below forward booster pins
+		TargetArmDeg = 18.0f;
+		TargetQdAlpha = 1.f;
+		bDelugeOn = true;
+		DelugeLevel = 0.85f;
+		break;
+	case EPadOperationStage::ShipStacking:
+		TargetCarriageM = 130.8f; // 21.8 m deck + 71 m booster + ~38 m ship lift pins (<= 132 m rail max)
+		TargetArmDeg = 3.5f;
+		TargetQdAlpha = 0.f; // Ship QD engaged once stacked
+		break;
+	case EPadOperationStage::Launch:
+		TargetCarriageM = 82.0f;
+		TargetArmDeg = ArmOpenAngleDeg;
+		TargetQdAlpha = 0.85f;
+		bDelugeOn = true;
+		DelugeLevel = 1.0f;
+		break;
+	case EPadOperationStage::Idle:
+	default:
+		break;
+	}
+
+	CarriageZCm = TargetCarriageM * 100.f;
+	ArmCurrentAngleDeg = TargetArmDeg;
+	QdRetractAlpha = TargetQdAlpha;
+	if (Carriage)  { Carriage->SetRelativeLocation(FVector(0.0, 0.0, CarriageZCm)); }
+	if (ArmLeft)   { ArmLeft->SetRelativeRotation(FRotator(0.f, -ArmCurrentAngleDeg, 0.f)); }
+	if (ArmRight)  { ArmRight->SetRelativeRotation(FRotator(0.f, +ArmCurrentAngleDeg, 0.f)); }
+	if (ShipQDArm) { ShipQDArm->SetRelativeRotation(FRotator(0.f, 75.f * QdRetractAlpha, 0.f)); }
+	SetDelugeOverride(bDelugeOn, DelugeLevel);
+}
+
 void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InMountVariant, float HeightM, const FVector& PadWorldCm, bool bInShipCatch)
 {
 	using namespace TowerKitPrivate;
@@ -144,7 +197,7 @@ void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InM
 	PadWorldPosCm = PadWorldCm;
 
 	const bool bT2 = IsPadB(TowerVariant);
-	bHasDeluge = IsPadB(MountVariant);
+	bHasDeluge = HasMountKit(MountVariant);
 	FVector ToPad = PadWorldCm - GetActorLocation();
 	ToPad.Z = 0.0;
 	const double PadDistCm = ToPad.Size();
@@ -219,6 +272,13 @@ void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InM
 		{
 			MountStructure->SetStaticMesh(Olm);
 			MountStructure->SetRelativeLocation(FVector(PadDistCm, 0.0, 0.0));
+		}
+		if (!bT2 && PadStructures)
+		{
+			if (UStaticMesh* Pad1Structs = LoadKitMesh(TEXT("SM_Pad1_Structures")))
+			{
+				PadStructures->SetStaticMesh(Pad1Structs);
+			}
 		}
 	}
 

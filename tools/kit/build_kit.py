@@ -528,32 +528,335 @@ def build_olm_pad_b(dims: dict) -> MeshBuilder:
 
 
 def build_olm_pad_a(dims: dict) -> MeshBuilder:
-    """Starbase Pad A (OLP-1) — Under V3 upgrade (dated Dec 2026).
+    """Starbase Pad 1 (OLP-1) complete 6-legged Orbital Launch Mount (SpaceX Critical Path 09:35-10:00).
 
-    OLP-1 was decommissioned Oct 14, 2025 for a V3 upgrade (flame trench + diverter + water-cooled deck).
-    Uses OSM way/1549519359 excavated flame trench footprint (83.92 m x 18.34 m) and staged concrete pier
-    stubs; uninstalled diverter, deluge plate, outlets, and deluge header are omitted and marked
-    'not visible in references' in kit_dims.json.
+    Includes: concrete pad apron (56.0 m x 89.92 m, OSM way/1549519359), under-mount water-cooled
+    steel deluge showerhead plate & twin supply manifolds (Flights 2-11), 6 splayed concrete-filled
+    cylindrical legs with foundation plinths & blast shields, annular steel OLM ring deck (21.6 m OD,
+    10.0 m clear bore, deck top at 21.8 m), 20 armored hold-down clamps, tower-facing (-X) Booster
+    Quick Disconnect (BQD) armored hood & cryogenic feed risers, under-deck cryogenic piping ring,
+    360-deg cantilevered catwalk with handrails & work lights, and 2 leg-mounted access staircases.
     """
-    sh = dims["shared"]
-    dg = dims["deluge"]
-    tr_l = val(dg["pad1_upgrade_trench_length_m"])
-    tr_w = val(dg["pad1_upgrade_trench_width_m"])
-    tr_h = val(sh["trench_wall_height_m"]) * 0.72
+    p1 = dims["pad1_olm"]
+    ps = dims["pad1_structures"]
+    apron_x = val(ps["apron_width_x_m"])
+    apron_y = val(ps["apron_length_y_m"])
+
+    leg_n = int(val(p1["leg_count"]))
+    leg_r = val(p1["leg_diameter_m"]) * 0.5
+    leg_r_top = val(p1["leg_top_radius_m"])
+    leg_r_bot = val(p1["leg_base_radius_m"])
+    deck_top_z = val(p1["deck_top_height_m"])
+    deck_t = val(p1["deck_ring_thickness_m"])
+    deck_bot_z = deck_top_z - deck_t
+    r_out = val(p1["deck_outer_radius_m"])
+    r_in = val(p1["deck_inner_radius_m"])
+    clamp_n = int(val(p1["hold_down_clamp_count"]))
+    bqd_w = val(p1["bqd_hood_width_m"])
+    bqd_d = val(p1["bqd_hood_depth_m"])
+    bqd_h = val(p1["bqd_hood_height_m"])
+    deluge_r = val(p1["deluge_plate_radius_m"])
+    catwalk_r = val(p1["catwalk_outer_radius_m"])
 
     mb = MeshBuilder()
-    # Concrete pad apron slab framing the excavated V3 flame trench
-    mb.add_box((0.0, 0.0, -0.25), (56.0, tr_l + 6.0, 1.0), "MI_KitConcrete")
-    # Open V3 upgrade trench retaining walls (no finished OLM deck or diverter installed as of Dec 2026)
-    wall_t = 3.0
-    for sx in (-1.0, 1.0):
-        mb.add_box((sx * (tr_w * 0.5 + wall_t * 0.5), 0.0, tr_h * 0.5), (wall_t, tr_l, tr_h), "MI_KitConcrete")
-    # Staged concrete foundation pier stubs for upcoming V3 OLM
-    for sx in (-1.0, 1.0):
-        for sy in (-1.0, 1.0):
-            mb.add_box((sx * (tr_w * 0.5 + 1.8), sy * 7.8, tr_h * 0.65), (4.2, 4.2, tr_h * 1.3), "MI_KitConcrete")
-    # Construction crane/service pad marker strip on apron edge
-    mb.add_box((20.0, 0.0, 0.6), (4.0, 14.0, 0.5), "MI_KitSteel_Painted")
+
+    # 1. Concrete pad apron slab (56.0 m x 89.92 m, top at Z=0.25 m, base at Z=-0.75 m)
+    mb.add_box((0.0, 0.0, -0.25), (apron_x, apron_y, 1.0), "MI_KitConcrete")
+    # Reinforced concrete OLM central foundation mat under the 6 legs
+    mb.add_ring((0.0, 0.0, 0.25), 0.1, leg_r_bot + 3.2, 0.35, "MI_KitConcrete", segments=24)
+
+    # 2. Under-mount circular water-cooled steel deluge showerhead plate (Flights 2-11)
+    mb.add_ring((0.0, 0.0, 0.60), 0.15, deluge_r, 0.45, "MI_KitDeluge_Steel", segments=24)
+    # Perimeter steel containment curb & radial structural ribs on deluge plate
+    mb.add_ring((0.0, 0.0, 0.60), deluge_r, deluge_r + 0.85, 0.75, "MI_KitSteel_Dark", segments=24)
+    for k in range(12):
+        ang = k * (2.0 * math.pi / 12.0)
+        p0 = (math.cos(ang) * 0.8, math.sin(ang) * 0.8, 1.08)
+        p1_pt = (math.cos(ang) * (deluge_r - 0.15), math.sin(ang) * (deluge_r - 0.15), 1.08)
+        mb.add_beam(p0, p1_pt, 0.22, 0.16, "MI_KitDeluge_Steel")
+    # Twin high-pressure deluge water supply mains entering from the deluge tank farm (+Y)
+    for sx in (-1.4, 1.4):
+        mb.add_tube((sx, deluge_r + 0.4, 0.95), (sx, apron_y * 0.46, 0.95), 0.48, "MI_KitDeluge_WaterTank", segments=10)
+        for py in (14.0, 24.0, 34.0):
+            mb.add_box((sx, py, 0.55), (1.3, 0.7, 0.65), "MI_KitConcrete")
+
+    # 3. Six splayed concrete-filled cylindrical legs (angles 30, 90, 150, 210, 270, 330 deg)
+    #    leaves -X (tower/BQD) and +X (seaward) axes clear between leg pairs
+    leg_angles = [math.radians(30.0 + i * 60.0) for i in range(leg_n)]
+    for ang in leg_angles:
+        ca, sa = math.cos(ang), math.sin(ang)
+        p_bot = (ca * leg_r_bot, sa * leg_r_bot, 0.55)
+        p_top = (ca * leg_r_top, sa * leg_r_top, deck_bot_z + 0.35)
+        # Main concrete-filled cylindrical leg shaft
+        mb.add_tube(p_bot, p_top, leg_r, "MI_KitSteel_Painted", segments=14)
+        # Flared concrete foundation plinth & steel blast-shield collar at base
+        mb.add_tube((ca * leg_r_bot, sa * leg_r_bot, 0.25), (ca * (leg_r_bot - 0.35), sa * (leg_r_bot - 0.35), 3.4), leg_r + 0.55, "MI_KitConcrete", segments=12)
+        mb.add_tube((ca * (leg_r_bot - 0.35), sa * (leg_r_bot - 0.35), 3.4), (ca * (leg_r_bot - 0.75), sa * (leg_r_bot - 0.75), 6.2), leg_r + 0.28, "MI_KitSteel_Dark", segments=12)
+        # Heavy upper radial gusset bracket joining leg top into the OLM ring deck
+        mb.add_beam(
+            (ca * (leg_r_top + 0.3), sa * (leg_r_top + 0.3), deck_bot_z - 2.4),
+            (ca * (r_out - 0.3), sa * (r_out - 0.3), deck_bot_z + 0.4),
+            1.4,
+            1.6,
+            "MI_KitSteel_Dark",
+        )
+        # Inner exhaust-side heat-shield rib on each leg
+        mb.add_beam(
+            (ca * (leg_r_bot - leg_r - 0.15), sa * (leg_r_bot - leg_r - 0.15), 2.5),
+            (ca * (leg_r_top - leg_r - 0.1), sa * (leg_r_top - leg_r - 0.1), deck_bot_z),
+            0.55,
+            0.35,
+            "MI_KitHeatStain",
+        )
+
+    # 4. Main annular steel OLM ring deck (top at deck_top_z = 21.8 m)
+    mb.add_ring((0.0, 0.0, deck_bot_z), r_in, r_out, deck_t, "MI_KitSteel_Dark", segments=32)
+    # Heat-stained inner exhaust bore liner (faces 33 Raptor plumes)
+    mb.add_ring((0.0, 0.0, deck_bot_z - 0.15), r_in - 0.18, r_in + 0.22, deck_t + 0.30, "MI_KitHeatStain", segments=32)
+    # Upper deck top steel plate rim & outer armor band
+    mb.add_ring((0.0, 0.0, deck_top_z - 0.35), r_in + 0.2, r_out + 0.25, 0.35, "MI_KitSteel_Painted", segments=32)
+
+    # Exterior structural stiffener ribs / blast hoods around the ring (20 bays)
+    for i in range(clamp_n):
+        ang = i * (2.0 * math.pi / clamp_n)
+        ca, sa = math.cos(ang), math.sin(ang)
+        mb.add_box(
+            (ca * (r_out + 0.32), sa * (r_out + 0.32), deck_bot_z + deck_t * 0.5),
+            (0.65, 0.48, deck_t * 0.92),
+            "MI_KitSteel_Dark",
+            yaw_deg=math.degrees(ang),
+        )
+
+    # Under-deck cryogenic piping ring manifold (LOX & CH4 rings beneath deck_bot_z)
+    for r_pipe, z_pipe, mat in (
+        (r_in + 1.5, deck_bot_z - 0.65, "MI_KitCryo_LOX"),
+        (r_in + 2.4, deck_bot_z - 0.85, "MI_KitCryo_CH4"),
+    ):
+        segs = 24
+        for i in range(segs):
+            a0 = i * (2.0 * math.pi / segs)
+            a1 = (i + 1) * (2.0 * math.pi / segs)
+            mb.add_tube(
+                (math.cos(a0) * r_pipe, math.sin(a0) * r_pipe, z_pipe),
+                (math.cos(a1) * r_pipe, math.sin(a1) * r_pipe, z_pipe),
+                0.28,
+                mat,
+                segments=6,
+            )
+
+    # 5. 20 armored hold-down clamps around the inner bore (engaging 9.0 m Super Heavy skirt at r=4.5 m)
+    for i in range(clamp_n):
+        ang = i * (2.0 * math.pi / clamp_n)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Armored clamp housing on top of OLM ring
+        mb.add_box(
+            (ca * (r_in + 0.95), sa * (r_in + 0.95), deck_top_z + 0.65),
+            (1.65, 0.92, 1.30),
+            "MI_KitSteel_Dark",
+            yaw_deg=math.degrees(ang),
+        )
+        # Inward-reaching booster hold-down latch arm (tip reaches r=4.50 m)
+        mb.add_box(
+            (ca * (r_in - 0.15), sa * (r_in - 0.15), deck_top_z + 0.35),
+            (0.95, 0.50, 0.55),
+            "MI_KitSteel_Painted",
+            yaw_deg=math.degrees(ang),
+        )
+
+    # 6. Tower-facing (-X) Booster Quick Disconnect (BQD) armored hood & vertical cryogenic risers
+    bqd_x = -(r_in + 3.1)
+    # Main armored BQD hood housing on deck
+    mb.add_box((bqd_x, 0.0, deck_top_z + bqd_h * 0.5), (bqd_d, bqd_w, bqd_h), "MI_KitSteel_Dark")
+    # Sloped upper blast cap & umbilical connector nose facing booster (+X toward r=4.5 m)
+    mb.add_box((bqd_x + bqd_d * 0.5 + 0.75, 0.0, deck_top_z + bqd_h * 0.42), (1.5, 2.2, 2.6), "MI_KitSteel_Painted")
+    mb.add_box((bqd_x - 0.4, 0.0, deck_top_z + bqd_h + 0.45), (bqd_d * 0.85, bqd_w * 0.92, 0.9), "MI_KitSteel_Dark")
+    # Vertical armored umbilical chute & twin insulated LOX/CH4 feed risers down -X side to pad apron
+    mb.add_box((-(r_out + 1.15), 0.0, deck_bot_z * 0.5 + 1.0), (1.9, 3.0, deck_bot_z + 2.0), "MI_KitSteel_Dark")
+    mb.add_tube((-(r_out + 0.6), -1.1, 0.6), (-(r_out + 0.6), -1.1, deck_top_z + 1.2), 0.42, "MI_KitCryo_LOX", segments=8)
+    mb.add_tube((-(r_out + 0.6), 1.1, 0.6), (-(r_out + 0.6), 1.1, deck_top_z + 1.2), 0.42, "MI_KitCryo_CH4", segments=8)
+
+    # 7. Full 360-deg cantilevered perimeter catwalk, safety handrails & deck work lights
+    cat_z = deck_bot_z + 0.35
+    mb.add_ring((0.0, 0.0, cat_z), r_out, catwalk_r, 0.22, "MI_KitSteel_Painted", segments=32)
+    rail_segs = 32
+    for i in range(rail_segs):
+        a0 = i * (2.0 * math.pi / rail_segs)
+        a1 = (i + 1) * (2.0 * math.pi / rail_segs)
+        # Perimeter catwalk top & mid handrails
+        for rz in (cat_z + 0.65, cat_z + 1.20):
+            mb.add_beam(
+                (math.cos(a0) * catwalk_r, math.sin(a0) * catwalk_r, rz),
+                (math.cos(a1) * catwalk_r, math.sin(a1) * catwalk_r, rz),
+                0.08,
+                0.08,
+                "MI_KitSteel_Painted",
+            )
+        # Upper deck safety handrail ring
+        mb.add_beam(
+            (math.cos(a0) * (r_out + 0.15), math.sin(a0) * (r_out + 0.15), deck_top_z + 1.15),
+            (math.cos(a1) * (r_out + 0.15), math.sin(a1) * (r_out + 0.15), deck_top_z + 1.15),
+            0.08,
+            0.08,
+            "MI_KitSteel_Painted",
+        )
+        # Vertical stanchions every second segment
+        if i % 2 == 0:
+            mb.add_box((math.cos(a0) * catwalk_r, math.sin(a0) * catwalk_r, cat_z + 0.65), (0.09, 0.09, 1.3), "MI_KitSteel_Painted")
+            mb.add_box((math.cos(a0) * (r_out + 0.15), math.sin(a0) * (r_out + 0.15), deck_top_z + 0.6), (0.09, 0.09, 1.2), "MI_KitSteel_Painted")
+    # 6 deck work-light fixtures around upper rim
+    for ang in leg_angles:
+        ca, sa = math.cos(ang), math.sin(ang)
+        mb.add_box((ca * (r_out + 0.35), sa * (r_out + 0.35), deck_top_z + 1.45), (0.45, 0.45, 0.30), "MI_KitEmissive_White")
+
+    # 8. Two leg-mounted inclined steel access staircases with landings & handrails (30 deg & 330 deg legs)
+    for stair_ang_deg in (30.0, 330.0):
+        ang = math.radians(stair_ang_deg)
+        ca, sa = math.cos(ang), math.sin(ang)
+        tx, ty = -sa, ca  # tangent vector
+        p_s0 = (ca * (leg_r_bot + 1.85), sa * (leg_r_bot + 1.85), 0.35)
+        p_s1 = (ca * (catwalk_r - 0.15), sa * (catwalk_r - 0.15), cat_z + 0.15)
+        # Twin stair stringers & inclined walkway deck
+        for side in (-0.65, 0.65):
+            mb.add_beam(
+                (p_s0[0] + tx * side, p_s0[1] + ty * side, p_s0[2]),
+                (p_s1[0] + tx * side, p_s1[1] + ty * side, p_s1[2]),
+                0.18,
+                0.35,
+                "MI_KitSteel_Dark",
+            )
+            mb.add_beam(
+                (p_s0[0] + tx * side, p_s0[1] + ty * side, p_s0[2] + 1.05),
+                (p_s1[0] + tx * side, p_s1[1] + ty * side, p_s1[2] + 1.05),
+                0.08,
+                0.08,
+                "MI_KitSteel_Painted",
+            )
+        # Stair treads / stepped deck modules & mid-landing platform
+        steps = 12
+        for s in range(steps):
+            frac = (s + 0.5) / steps
+            sx = p_s0[0] + (p_s1[0] - p_s0[0]) * frac
+            sy = p_s0[1] + (p_s1[1] - p_s0[1]) * frac
+            sz = p_s0[2] + (p_s1[2] - p_s0[2]) * frac
+            mb.add_box((sx, sy, sz), (0.85, 1.35, 0.14), "MI_KitSteel_Painted", yaw_deg=math.degrees(ang))
+        # Mid-height landing platform
+        mx = 0.5 * (p_s0[0] + p_s1[0]) + ca * 0.55
+        my = 0.5 * (p_s0[1] + p_s1[1]) + sa * 0.55
+        mz = 0.5 * (p_s0[2] + p_s1[2])
+        mb.add_box((mx, my, mz), (1.8, 2.2, 0.22), "MI_KitSteel_Painted", yaw_deg=math.degrees(ang))
+
+    return mb
+
+
+def build_pad1_structures(dims: dict) -> MeshBuilder:
+    """Remaining Starbase Pad 1 (OLP-1) pad structures (SpaceX Critical Path 09:30-10:00, Test Like You Fly).
+
+    Anchored at the Pad 1 OLM origin (0, 0, 0) so TowerKitActor attaches it directly alongside SM_OLM_PadA.
+    Includes: perimeter concrete blast/retaining walls, coastal perimeter berms, heavy concrete GSE blast
+    bunker (propellant valves / HPU), service & switchgear shelters, elevated cryogenic supply pipe bridge
+    from tank-farm direction, perimeter security fencing, and 4 tall (24 m) LED floodlight masts.
+    """
+    ps = dims["pad1_structures"]
+    apron_x = val(ps["apron_width_x_m"])
+    apron_y = val(ps["apron_length_y_m"])
+    wall_h = val(ps["blast_wall_height_m"])
+    bunk_l = val(ps["gse_bunker_length_m"])
+    bunk_w = val(ps["gse_bunker_width_m"])
+    bunk_h = val(ps["gse_bunker_height_m"])
+    fence_h = val(ps["perimeter_fence_height_m"])
+    mast_h = val(ps["floodlight_mast_height_m"])
+    berm_h = val(ps["berm_height_m"])
+
+    hx = apron_x * 0.5  # 28.0 m
+    hy = apron_y * 0.5  # 44.96 m
+
+    mb = MeshBuilder()
+
+    # 1. Concrete perimeter blast / retaining walls (+X seaward edge & +Y north edge behind OLM-1)
+    mb.add_box((hx - 0.8, 0.0, wall_h * 0.5), (1.4, apron_y - 4.0, wall_h), "MI_KitConcrete")
+    mb.add_box((4.0, hy - 0.8, wall_h * 0.5), (apron_x - 10.0, 1.4, wall_h), "MI_KitConcrete")
+    # Sloped coastal earthen/concrete perimeter berms outside the blast walls
+    mb.add_box((hx + 2.4, 0.0, berm_h * 0.5), (5.0, apron_y + 2.0, berm_h), "MI_KitConcrete")
+    mb.add_box((2.0, hy + 2.4, berm_h * 0.5), (apron_x + 4.0, 5.0, berm_h), "MI_KitConcrete")
+    mb.add_box((2.0, -(hy + 2.4), berm_h * 0.4), (apron_x - 6.0, 4.4, berm_h * 0.8), "MI_KitConcrete")
+
+    # 2. Heavy concrete GSE blast bunker (propellant valve / HPU shelter) on the south-east pad apron
+    bx, by = 14.5, -27.5
+    mb.add_box((bx, by, bunk_h * 0.5), (bunk_w, bunk_l, bunk_h), "MI_KitConcrete")
+    # Blast parapet lip & roof HVAC/vent units
+    mb.add_box((bx - bunk_w * 0.45, by, bunk_h + 0.55), (0.85, bunk_l + 0.4, 1.1), "MI_KitConcrete")
+    for vy in (-5.0, 0.0, 5.0):
+        mb.add_box((bx + 0.8, by + vy, bunk_h + 0.65), (2.2, 2.6, 1.3), "MI_KitSteel_Painted")
+    # Blast-rated steel access doors facing away from OLM (+X)
+    for dy in (-4.0, 4.0):
+        mb.add_box((bx + bunk_w * 0.5 + 0.12, by + dy, 1.4), (0.25, 1.8, 2.6), "MI_KitSteel_Dark")
+
+    # 3. Pad-side service & utility structures (electrical switchgear shelter + HPU cabinet bank)
+    # Containerized electrical switchgear & telemetry building near north-west pad apron
+    sx, sy = -15.5, 29.0
+    mb.add_box((sx, sy, 1.9), (6.5, 13.5, 3.8), "MI_KitSteel_Painted")
+    mb.add_box((sx, sy, 3.95), (6.9, 13.9, 0.3), "MI_KitSteel_Dark")
+    for cy in (-3.5, 3.5):
+        mb.add_box((sx + 3.45, sy + cy, 1.6), (0.5, 1.4, 1.8), "MI_KitSteel_Dark")
+    # Hydraulic power unit (HPU) / pneumatic skid bank south-west near tower access road
+    mb.add_box((-16.5, -24.0, 1.65), (5.2, 10.5, 3.3), "MI_KitSteel_Dark")
+    mb.add_box((-16.5, -24.0, 0.2), (6.2, 11.5, 0.4), "MI_KitConcrete")
+
+    # 4. Elevated cryogenic supply pipe bridge from tank-farm side (-Y/-X) toward OLM-1 (-X) BQD riser
+    pipe_x = -19.0
+    for z_pipe, mat in ((3.6, "MI_KitCryo_LOX"), (4.5, "MI_KitCryo_CH4")):
+        mb.add_tube((pipe_x, -hy + 1.0, z_pipe), (pipe_x, -2.0, z_pipe), 0.36, mat, segments=8)
+        mb.add_tube((pipe_x, -2.0, z_pipe), (-12.0, -2.0, z_pipe), 0.36, mat, segments=8)
+    # Steel pipe-rack bent frames every 8 m along the supply bridge
+    for py in (-40.0, -32.0, -24.0, -16.0, -8.0, -2.0):
+        for dx in (-1.2, 1.2):
+            mb.add_box((pipe_x + dx, py, 2.5), (0.35, 0.35, 5.0), "MI_KitSteel_Dark")
+        mb.add_box((pipe_x, py, 3.2), (2.7, 0.35, 0.35), "MI_KitSteel_Dark")
+        mb.add_box((pipe_x, py, 4.9), (2.7, 0.35, 0.35), "MI_KitSteel_Dark")
+
+    # 5. Perimeter security fencing (2.8 m tall) along east, north, and south pad boundaries
+    def add_fence_run(p0: tuple[float, float], p1: tuple[float, float]) -> None:
+        dx = p1[0] - p0[0]
+        dy = p1[1] - p0[1]
+        length = math.hypot(dx, dy)
+        posts = max(2, int(round(length / 5.5)) + 1)
+        for i in range(posts):
+            t = i / (posts - 1)
+            px = p0[0] + dx * t
+            py = p0[1] + dy * t
+            mb.add_box((px, py, fence_h * 0.5), (0.14, 0.14, fence_h), "MI_KitSteel_Painted")
+        for rz in (0.4, fence_h * 0.55, fence_h - 0.08):
+            mb.add_beam((p0[0], p0[1], rz), (p1[0], p1[1], rz), 0.08, 0.08, "MI_KitSteel_Painted")
+
+    add_fence_run((hx + 0.5, -hy), (hx + 0.5, hy))
+    add_fence_run((-hx + 2.0, hy + 0.5), (hx + 0.5, hy + 0.5))
+    add_fence_run((-hx + 2.0, -hy - 0.5), (hx + 0.5, -hy - 0.5))
+
+    # 6. Four tall (24.0 m) stadium floodlight masts around Pad 1 perimeter with LED lamp banks
+    mast_coords = [
+        (hx - 2.5, hy - 3.0),
+        (hx - 2.5, -hy + 3.0),
+        (-hx + 3.0, hy - 3.5),
+        (-hx + 3.0, -hy + 3.5),
+    ]
+    for mx, my in mast_coords:
+        # Concrete pedestal base
+        mb.add_box((mx, my, 0.6), (1.8, 1.8, 1.2), "MI_KitConcrete")
+        # Tapered steel mast pole (two segments)
+        mb.add_tube((mx, my, 1.2), (mx, my, mast_h * 0.55), 0.36, "MI_KitSteel_Painted", segments=8)
+        mb.add_tube((mx, my, mast_h * 0.55), (mx, my, mast_h - 0.6), 0.24, "MI_KitSteel_Painted", segments=8)
+        # Cross-arm rack aimed inward toward OLM-1 (0, 0)
+        ang_to_pad = math.atan2(-my, -mx)
+        mb.add_box((mx, my, mast_h - 0.6), (0.65, 3.8, 0.45), "MI_KitSteel_Dark", yaw_deg=math.degrees(ang_to_pad))
+        # Glowing LED floodlight bank facing pad center
+        ca, sa = math.cos(ang_to_pad), math.sin(ang_to_pad)
+        mb.add_box(
+            (mx + ca * 0.45, my + sa * 0.45, mast_h - 0.35),
+            (0.35, 3.4, 0.95),
+            "MI_KitEmissive_White",
+            yaw_deg=math.degrees(ang_to_pad),
+        )
+
     return mb
 
 
@@ -940,6 +1243,7 @@ BUILDERS = {
     "SM_ShipQD_T1": lambda d: build_ship_qd(d, "starbase_t1_upgrade"),
     "SM_ShipQD_T2": lambda d: build_ship_qd(d, "starbase_t2_asbuilt"),
     "SM_OLM_PadA": build_olm_pad_a,
+    "SM_Pad1_Structures": build_pad1_structures,
     "SM_OLM_PadB": build_olm_pad_b,
     "SM_TankFarm_LOX": build_tank_farm_lox,
     "SM_TankFarm_CH4": build_tank_farm_ch4,
@@ -982,7 +1286,8 @@ def build_all(dims_path: Path = DEFAULT_DIMS, out_dir: Path = DEFAULT_OUT, only:
         t2_tris = per_tower_static + p["SM_Carriage"]["triangles"] + p["SM_ElevatorCar"]["triangles"] + p["SM_Chopstick_T2_L"]["triangles"] + p["SM_Chopstick_T2_R"]["triangles"] + p["SM_ShipQD_T2"]["triangles"] + p["SM_OLM_PadB"]["triangles"]
         tf_tris = p["SM_TankFarm_Starbase"]["triangles"] if "SM_TankFarm_Starbase" in p else 0
         df_tris = p["SM_DelugeFarm_Starbase"]["triangles"] if "SM_DelugeFarm_Starbase" in p else 0
-        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris
+        p1s_tris = p["SM_Pad1_Structures"]["triangles"] if "SM_Pad1_Structures" in p else 0
+        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris + p1s_tris
         report["triangle_budget"] = 1500000
     (out_dir / "kit_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report

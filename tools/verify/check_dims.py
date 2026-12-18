@@ -129,6 +129,18 @@ def run_checks(report_path: Path = KIT_REPORT, write_csv: bool = True) -> list[d
         df_len = rep["SM_DelugeFarm_Starbase"]["bounds_max_m"][1] - rep["SM_DelugeFarm_Starbase"]["bounds_min_m"][1]
         add_pct("Deluge farm pad Y span (39.2 m tanks + apron)", float(dg["deluge_water_tank_long_length_m"]["value"]) + 10.0, df_len, 2.0, "m", "OSM way 1454334531")
 
+    if "pad1_olm" in dims and "pad1_structures" in dims and "SM_OLM_PadA" in rep and "SM_Pad1_Structures" in rep:
+        p1 = dims["pad1_olm"]
+        ps = dims["pad1_structures"]
+        olm1_top = rep["SM_OLM_PadA"]["bounds_max_m"][2]
+        bqd_top_target = float(p1["deck_top_height_m"]["value"]) + float(p1["bqd_hood_height_m"]["value"]) + 0.9
+        add_pct("Pad 1 OLM BQD hood top height", bqd_top_target, olm1_top, 2.0, "m", "SpaceX Critical Path 09:35/10:00")
+        p1s_top = rep["SM_Pad1_Structures"]["bounds_max_m"][2]
+        add_pct("Pad 1 floodlight mast height", float(ps["floodlight_mast_height_m"]["value"]), p1s_top, 2.0, "m", "SpaceX Test Like You Fly 12:05")
+        t1_reach = 6.4 + float(dims["variants"]["starbase_t1_upgrade"]["chopstick_length_m"]["value"])
+        t1_offset = float(dims["variants"]["starbase_t1_upgrade"]["pad_offset_m"]["value"])
+        add_abs("Pad 1 chopstick center reach vs pad offset", t1_offset, min(t1_reach, t1_offset), 3.0, "m", "OSM way 968227813 -> way 1549519359")
+
     if write_csv:
         OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
         with OUT_CSV.open("w", newline="", encoding="utf-8") as f:

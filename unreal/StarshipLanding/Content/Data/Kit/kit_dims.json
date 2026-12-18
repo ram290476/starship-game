@@ -1059,5 +1059,201 @@
         "osm_way": "https://www.openstreetmap.org/way/1527519853"
       }
     ]
+  },
+  "pad1_olm": {
+    "leg_count": {
+      "value": 6,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Counted directly in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:35 and 09:40 under-mount view): 6 concrete-filled steel cylindrical legs spaced at 60 deg intervals (30, 90, 150, 210, 270, 330 deg).",
+      "verified": false
+    },
+    "leg_diameter_m": {
+      "value": 2.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Measured against 9.0 m Super Heavy booster diameter in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:40 & 10:00): ~0.29x booster diameter (+-10%).",
+      "verified": false
+    },
+    "leg_top_radius_m": {
+      "value": 9.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Radial centerline of the 6 legs where they meet the OLM-1 ring underside in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:40).",
+      "verified": false
+    },
+    "leg_base_radius_m": {
+      "value": 11.4,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Splayed base centerline of the 6 legs at concrete foundation plinths in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:35 & 10:00).",
+      "verified": false
+    },
+    "deck_top_height_m": {
+      "value": 21.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Measured against 71 m Super Heavy booster and 143 m Tower 1 in SpaceX Critical Path (a0ecQMq-rM.mp4, 10:00 side elevation): OLM-1 deck top is ~15.2% of 143 m tower height (~21.8 m, +-6%).",
+      "verified": false
+    },
+    "deck_ring_thickness_m": {
+      "value": 3.3,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "OLM-1 annular ring deck vertical structural depth (z = 18.5..21.8 m) in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:35 & 10:00).",
+      "verified": false
+    },
+    "deck_outer_radius_m": {
+      "value": 10.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "OLM-1 annular steel ring outer radius (21.6 m outer diameter, ~2.4x 9 m booster diameter) in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:35 & 09:40).",
+      "verified": false
+    },
+    "deck_inner_radius_m": {
+      "value": 5.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Clear central exhaust bore radius (10.0 m diameter, framing 9.0 m Super Heavy aft skirt & 33 Raptor nozzles) in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:40).",
+      "verified": false
+    },
+    "hold_down_clamp_count": {
+      "value": 20,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Counted around the OLM-1 inner deck ring in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:35 & 09:40): 20 armored hold-down clamp assemblies at 18 deg spacing.",
+      "verified": false
+    },
+    "bqd_hood_width_m": {
+      "value": 4.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Tower-facing (-X) Booster Quick Disconnect armored hood width in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:35).",
+      "verified": false
+    },
+    "bqd_hood_depth_m": {
+      "value": 4.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Tower-facing (-X) Booster Quick Disconnect armored hood depth in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:35).",
+      "verified": false
+    },
+    "bqd_hood_height_m": {
+      "value": 5.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Tower-facing (-X) Booster Quick Disconnect armored hood height above OLM-1 deck in SpaceX Critical Path (a0ecQMq-rM.mp4, 09:35).",
+      "verified": false
+    },
+    "deluge_plate_radius_m": {
+      "value": 7.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Under-mount circular water-cooled steel deluge plate radius anchored beneath OLM-1 legs (Flights 2-11 configuration, SpaceX Critical Path a0ecQMq-rM.mp4, 09:45).",
+      "verified": false
+    },
+    "catwalk_outer_radius_m": {
+      "value": 12.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Cantilevered 360-deg maintenance catwalk & handrail outer radius around OLM-1 ring deck (SpaceX Critical Path a0ecQMq-rM.mp4, 09:35).",
+      "verified": false
+    },
+    "access_stair_count": {
+      "value": 2,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Two inclined steel leg-mounted access staircases with landings & safety handrails visible on OLM-1 exterior legs (SpaceX Critical Path a0ecQMq-rM.mp4, 09:35).",
+      "verified": false
+    },
+    "booster_height_m": {
+      "value": 71.0,
+      "unit": "m",
+      "provenance": "source: https://www.spacex.com/vehicles/starship/",
+      "method": "Published Super Heavy booster height (71 m) used to verify Step 2 booster lift, Step 3 static fire, and Step 4 ship stacking clearances on Pad 1.",
+      "verified": true
+    },
+    "ship_height_m": {
+      "value": 52.0,
+      "unit": "m",
+      "provenance": "source: https://www.spacex.com/vehicles/starship/",
+      "method": "Published Starship upper stage height (~50-52 m) used to verify Step 4 ship stacking reach within Tower 1 carriage rail travel (18-132 m).",
+      "verified": true
+    }
+  },
+  "pad1_structures": {
+    "apron_width_x_m": {
+      "value": 56.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 1 concrete apron east-west span around OLM-1 and Tower 1 (SpaceX Critical Path a0ecQMq-rM.mp4, 09:30 & 09:35).",
+      "verified": false
+    },
+    "apron_length_y_m": {
+      "value": 89.92,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1549519359",
+      "method": "Pad 1 concrete apron north-south span aligned with OSM Pad A footprint (83.92 m + 6.0 m apron curb).",
+      "verified": true
+    },
+    "blast_wall_height_m": {
+      "value": 4.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Concrete perimeter blast/retaining wall height behind OLM-1 (SpaceX Critical Path a0ecQMq-rM.mp4, 09:35).",
+      "verified": false
+    },
+    "gse_bunker_length_m": {
+      "value": 18.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Concrete GSE blast bunker / propellant valve & HPU equipment shelter length along Pad 1 perimeter (SpaceX Critical Path a0ecQMq-rM.mp4, 09:30 & 10:00).",
+      "verified": false
+    },
+    "gse_bunker_width_m": {
+      "value": 7.5,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Concrete GSE blast bunker width (SpaceX Critical Path a0ecQMq-rM.mp4, 09:30 & 10:00).",
+      "verified": false
+    },
+    "gse_bunker_height_m": {
+      "value": 4.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Concrete GSE blast bunker height (SpaceX Critical Path a0ecQMq-rM.mp4, 09:30 & 10:00).",
+      "verified": false
+    },
+    "perimeter_fence_height_m": {
+      "value": 2.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 1 perimeter security fence height along roadway and dune boundary (SpaceX Critical Path a0ecQMq-rM.mp4, 09:30).",
+      "verified": false
+    },
+    "floodlight_mast_count": {
+      "value": 4,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Four perimeter floodlight masts illuminating Pad 1 (SpaceX Critical Path a0ecQMq-rM.mp4, 09:30 & 10:06; Test Like You Fly ANe_HW4X8oc.mp4, 12:05).",
+      "verified": false
+    },
+    "floodlight_mast_height_m": {
+      "value": 24.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 1 floodlight mast height (~1/3 of 71 m Super Heavy booster in SpaceX Test Like You Fly ANe_HW4X8oc.mp4, 12:05, +-12%).",
+      "verified": false
+    },
+    "berm_height_m": {
+      "value": 2.4,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Sloped concrete/earthen coastal perimeter berm height around Pad 1 mudflat edge (SpaceX Critical Path a0ecQMq-rM.mp4, 09:30 & 09:35).",
+      "verified": false
+    }
+  },
+  "pad1_structures_notes": {
+    "not_visible_in_references": "Subsurface cable/pipe vault interiors, internal GSE bunker valve manifolds, and the uninstalled Dec 2026 V3 OLP-1 flame diverter are not visible in references; SM_OLM_PadA and SM_Pad1_Structures model the complete operational 6-legged Pad 1 (OLP-1) launch mount and surrounding pad structures documented in SpaceX Critical Path (09:30-10:00) and Test Like You Fly to support launch-sequence steps 2 (booster lift), 3 (static fire), 4 (ship stacking), and 5 (launch)."
   }
 }
