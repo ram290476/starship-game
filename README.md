@@ -13,6 +13,11 @@ A playable 3D game that simulates SpaceX Starship landings.
 ## Assets
 Visual reference comes only from SpaceX's official public images and videos, SpaceX render videos, and NASA images and videos for Moon content. Each asset keeps its license and attribution. NASA media is generally public domain. SpaceX Flickr images are CC BY-NC. This project is for personal, non-commercial use, and nothing is redistributed publicly.
 
+## Credits
+* Ship model: "SpaceX Starship Block 3" by Clarence365 (Sketchfab), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified (ship part separated from the full stack, transforms baked, recentred). Source: https://sketchfab.com/3d-models/spacex-starship-block-3-6f6c6f88a3eb4b4d822fdca66733fbb2
+* Booster model: "SpaceX Starship Superheavy V3" by Ijsz23 (Sketchfab), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified (transforms baked, recentred, imported with Nanite). Source: https://sketchfab.com/3d-models/spacex-starship-superheavy-v3-12c91924d743465aac22f29ad8ba2e45
+* These are fan-made models. This project is not affiliated with or endorsed by SpaceX.
+
 ## Status
 Work in progress.
 * **Unreal Engine 5.9 (C++)** — the current direction, in [`unreal/`](unreal/README.md): Windows setup, build steps, terrain and media pipelines, controls and licensing.

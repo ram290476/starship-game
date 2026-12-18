@@ -88,7 +88,7 @@ void AStarshipHUD::DrawCredits()
 	{
 		const FCreditLine& C = Credits[I];
 		Line(FString::Printf(TEXT("%s%s"), C.bNonCommercial ? TEXT("[NC] ") : TEXT(""), *C.Title.Left(110)), X, Y, C.bNonCommercial ? Warn : FLinearColor::White, 0.8f);
-		Line(FString::Printf(TEXT("      %s | %s | %s"), *C.Credit.Left(60), *C.License.Left(50), *C.Url.Left(90)), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.7f);
+		Line(FString::Printf(TEXT("      %s | %s | %s"), *C.Credit.Left(90), *C.License.Left(50), *C.Url.Left(90)), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.7f);
 	}
 }
 

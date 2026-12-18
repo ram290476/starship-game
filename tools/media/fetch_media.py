@@ -18,6 +18,12 @@ Usage:
   python tools/media/fetch_media.py --metadata-only    # rewrite the manifest without network access
   python tools/media/fetch_media.py --only model       # just the 3D models (needs SKETCHFAB_API_TOKEN)
 
+Sketchfab models: --only model reads SKETCHFAB_API_TOKEN from the environment (never printed or stored),
+calls GET https://api.sketchfab.com/v3/models/{uid}/download with "Authorization: Token ...", and downloads
+the glTF zip straight away because its URL expires after 300 s. The two vehicle models are then unzipped and
+baked by prepare_sketchfab.py into unreal/ExternalMedia/sketchfab/<folder>/SM_*_prepared.glb, which
+tools/unreal/import_vehicles.py imports as /Game/Vehicles/SM_Starship and /Game/Vehicles/SM_SuperHeavy.
+
 Optional environment variables (never commit them):
   FLICKR_API_KEY        uses flickr.photos.getInfo for licence checks instead of scraping the photo page
   SKETCHFAB_API_TOKEN   your Sketchfab API token (sketchfab.com/settings/password); needed to download models
@@ -164,6 +170,28 @@ def fetch_sketchfab(sess, item: dict, out: Path) -> tuple[Path, str] | None:
     return dest, download(sess, url, dest)
 
 
+# Vehicle models baked for import: item id -> (output folder under ExternalMedia/sketchfab, subtree root node, label)
+PREPARE = {
+    "sketchfab-starship-block3-clarence365": ("clarence365-block3", "Starship Block 3 V4_13", "SM_Starship"),
+    "sketchfab-superheavy-v3-ijsz23": ("ijsz23-superheavy-v3", "Superheavy v3_36", "SM_SuperHeavy"),
+}
+
+
+def prepare_model(item: dict, zip_path: Path, out: Path) -> Path:
+    """Unzip a Sketchfab glTF download and bake the vehicle part into <folder>/SM_*_prepared.glb."""
+    import subprocess
+    import zipfile
+    folder, root_name, label = PREPARE[item["id"]]
+    dest_dir = out / "sketchfab" / folder
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as z:
+        z.extractall(dest_dir)
+    prepared = dest_dir / f"{label}_prepared.glb"
+    subprocess.run([sys.executable, str(HERE / "prepare_sketchfab.py"), str(dest_dir), root_name, str(prepared), label],
+                   check=True)
+    return prepared
+
+
 def manifest_entry(item: dict) -> dict:
     keep = ("id", "kind", "title", "page_url", "license", "license_url", "credit", "commercial_ok", "noncommercial", "fetch", "notes")
     e = {k: item.get(k) for k in keep}
@@ -196,6 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--manifest", type=Path, default=MANIFEST)
     ap.add_argument("--metadata-only", action="store_true", help="no network; rewrite the manifest from the sources file")
     ap.add_argument("--only", choices=["image", "texture", "model", "video"], help="limit to one kind")
+    ap.add_argument("--no-prepare", action="store_true", help="download models but skip baking the prepared GLBs")
     args = ap.parse_args(argv)
 
     doc = json.loads(args.sources.read_text(encoding="utf-8"))
@@ -229,6 +258,9 @@ def main(argv: list[str] | None = None) -> int:
                     got = fetch_sketchfab(sess, it, args.out)
                     if got:
                         res.update(downloaded=True, local_path=str(got[0].relative_to(args.out)), sha256=got[1])
+                        if it["id"] in PREPARE and not args.no_prepare:
+                            prepared = prepare_model(it, got[0], args.out)
+                            res["prepared_path"] = str(prepared.relative_to(args.out))
                 else:
                     ext = Path(it["download_url"].split("?")[0]).suffix or ".bin"
                     dest = args.out / f"{it['kind']}s" / f"{it['id']}{ext}"
