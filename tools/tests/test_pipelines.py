@@ -578,5 +578,84 @@ class Kit(unittest.TestCase):
             self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
 
 
+    def test_aerial_launch_to_landing_sequence(self):
+        """Issue #43: continuous 7-step aerial launch-to-landing sequence, provenance, and zero-cut spline."""
+        seq_path = REPO / "unreal/StarshipLanding/Content/Data/AerialSequence_Starbase.json"
+        self.assertTrue(seq_path.exists(), "AerialSequence_Starbase.json missing")
+        seq = json.loads(seq_path.read_text(encoding="utf-8"))
+        dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+
+        self.assertIn("aerial_sequence", dims)
+        self.assertEqual(seq["continuous_camera_cuts"], 0)
+        self.assertEqual(seq["target_pad"], "B")
+        self.assertEqual(seq["target_tower_variant"], "starbase_t2_asbuilt")
+
+        # All 7 steps present in exact required order with contiguous monotonic timestamps and provenance
+        expected_ids = [
+            "rollout_transport",
+            "booster_lift",
+            "booster_static_fire",
+            "ship_stacking",
+            "full_stack_launch",
+            "booster_ocean_splashdown",
+            "ship_plasma_reentry_and_catch",
+        ]
+        steps = seq["steps"]
+        self.assertEqual([s["id"] for s in steps], expected_ids)
+        self.assertEqual([s["index"] for s in steps], [1, 2, 3, 4, 5, 6, 7])
+        self.assertAlmostEqual(steps[0]["start_s"], 0.0, places=3)
+        self.assertAlmostEqual(steps[-1]["end_s"], float(seq["total_duration_s"]), places=3)
+        for i in range(len(steps)):
+            self.assertLess(steps[i]["start_s"], steps[i]["end_s"])
+            self.assertIn(steps[i]["time_compression"]["provenance"], ("observed", "game_assumption"))
+            if i > 0:
+                self.assertAlmostEqual(steps[i]["start_s"], steps[i - 1]["end_s"], places=4)
+
+        # Pad stages & deluge flags match steps 2-5 and 7
+        self.assertEqual(steps[1]["pad_operation_stage"], "BoosterLift")
+        self.assertEqual(steps[2]["pad_operation_stage"], "StaticFire")
+        self.assertTrue(steps[2]["deluge_override"])
+        self.assertEqual(steps[3]["pad_operation_stage"], "ShipStacking")
+        self.assertEqual(steps[4]["pad_operation_stage"], "Launch")
+        self.assertTrue(steps[4]["deluge_override"])
+        self.assertEqual(steps[6]["pad_operation_stage"], "ShipCatch")
+
+        # Step 6 splashdown is offshore east of Boca Chica shoreline; Step 7 plasma sheath grounded in #26 refs
+        self.assertGreater(seq["anchors_m"]["booster_ocean_splashdown"][0], seq["anchors_m"]["gulf_shoreline_x_m"] + 200.0)
+        vfx = seq["vfx_references"]
+        self.assertEqual(vfx["raptor_launch_plume"]["raptor_count"], 33)
+        self.assertEqual(vfx["raptor_launch_plume"]["provenance"], "observed")
+        self.assertEqual(vfx["ship_reentry_plasma_sheath"]["provenance"], "observed")
+        self.assertGreater(vfx["ship_reentry_plasma_sheath"]["envelope_length_m"], 50.0)
+        self.assertEqual(vfx["booster_ocean_splashdown"]["provenance"], "observed")
+
+        # Monotonic camera keyframes & zero-cut smooth spline continuity at 30 fps
+        kfs = seq["camera_keyframes"]
+        self.assertGreaterEqual(len(kfs), 15)
+        for i in range(1, len(kfs)):
+            self.assertGreater(kfs[i]["t_s"], kfs[i - 1]["t_s"])
+        from tools.unreal.capture_aerial_sequence import SCALABILITY_HIGH_CVARS, sample_camera_path
+        self.assertGreaterEqual(len(SCALABILITY_HIGH_CVARS), 8)
+        self.assertTrue(all(c.endswith(" 3") for c in SCALABILITY_HIGH_CVARS))
+        fps = int(seq["fps"])
+        total_frames = int(round(float(seq["total_duration_s"]) * fps))
+        prev = sample_camera_path(seq, 0.0)["pos_m"]
+        for fr in range(1, total_frames + 1):
+            cur = sample_camera_path(seq, fr / float(fps))["pos_m"]
+            dist = math.sqrt(sum((cur[j] - prev[j]) ** 2 for j in range(3)))
+            self.assertLess(dist, 35.0, f"Camera discontinuity at frame {fr}: {dist:.2f} m")
+            prev = cur
+
+        # Verify C++ AerialLaunchDirector & GameMode wiring exist
+        director_h = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Public/AerialLaunchDirector.h").read_text(encoding="utf-8")
+        director_cpp = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Private/AerialLaunchDirector.cpp").read_text(encoding="utf-8")
+        gm_cpp = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Private/StarshipGameMode.cpp").read_text(encoding="utf-8")
+        for sym in ("EAerialSequenceStep", "EPlasmaSheathState", "FPlasmaSheathParams", "FOceanSplashdownParams", "AAerialLaunchDirector"):
+            self.assertIn(sym, director_h)
+        self.assertIn("EPadOperationStage::ShipCatch", director_cpp)
+        self.assertIn("SetDelugeOverride", director_cpp)
+        self.assertIn("AerialLaunchDirector", gm_cpp)
+
+
 if __name__ == "__main__":
     unittest.main()

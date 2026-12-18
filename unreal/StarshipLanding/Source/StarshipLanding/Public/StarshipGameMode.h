@@ -10,6 +10,7 @@
 class AStarshipPawn;
 class AStarshipCinematicCamera;
 class ARolloutTransportActor;
+class AAerialLaunchDirector;
 
 USTRUCT(BlueprintType)
 struct FFlightSelection
@@ -44,6 +45,7 @@ public:
 	FString GetDisclaimer() const;
 	AStarshipCinematicCamera* GetCinematicCamera() const { return CinematicCamera; }
 	ARolloutTransportActor* GetRolloutTransport() const { return RolloutTransport; }
+	AAerialLaunchDirector* GetAerialLaunchDirector() const { return AerialLaunchDirector; }
 
 	void Fly(const FFlightSelection& InSelection);
 	void ReturnToMenu();
@@ -62,4 +64,5 @@ private:
 	bool bStartCinematic = false;
 	UPROPERTY() TObjectPtr<AStarshipCinematicCamera> CinematicCamera;
 	UPROPERTY() TObjectPtr<ARolloutTransportActor> RolloutTransport;
+	UPROPERTY() TObjectPtr<AAerialLaunchDirector> AerialLaunchDirector;
 };

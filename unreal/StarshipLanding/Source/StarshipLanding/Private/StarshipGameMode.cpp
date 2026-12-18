@@ -1,6 +1,7 @@
 #include "StarshipGameMode.h"
 #include "LaunchSiteProps.h"
 #include "RolloutTransportActor.h"
+#include "AerialLaunchDirector.h"
 #include "TowerKitActor.h"
 #include "StarshipCinematicCamera.h"
 #include "StarshipHUD.h"
@@ -279,6 +280,12 @@ void AStarshipGameMode::SpawnSiteProps()
 				ProdSite,
 				bUsePadB ? PadBTowerKit : PadATowerKit,
 				bUsePadB ? ERolloutTargetPad::PadB : ERolloutTargetPad::PadA);
+		}
+		AerialLaunchDirector = GetWorld()->SpawnActor<AAerialLaunchDirector>(
+			AAerialLaunchDirector::StaticClass(), FTransform::Identity, P);
+		if (AerialLaunchDirector)
+		{
+			AerialLaunchDirector->Configure(ProductionSite, RolloutTransport, PadBTowerKit ? PadBTowerKit : PadATowerKit);
 		}
 	}
 }

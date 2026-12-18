@@ -2504,5 +2504,58 @@
   "rollout_transport_notes": {
     "sequence_handoff": "Step 1 of #43 launch sequence: separate Booster and Ship SPMT rollout trips from Production Site staging anchors along TX 4 / Boca Chica Blvd to Pad B (OLP-2) or Pad A (OLP-1) chopstick lift zones, handing off directly to ATowerKitActor::SetPadOperationStage(BoosterLift / ShipStacking).",
     "speed_and_timing_disclaimer": "Real rollout speed (~1.1 m/s, ~57 min) is observed from public Starbase rollouts and SpaceX documentaries; cinematic rollout duration (19.0 s, 180x time compression) is explicitly labelled as a game_assumption for the continuous #43 aerial camera path."
+  },
+  "aerial_sequence": {
+    "data_file": "unreal/StarshipLanding/Content/Data/AerialSequence_Starbase.json",
+    "total_duration_s": {
+      "value": 28.0,
+      "provenance": "game_assumption",
+      "source": "Issue #43 continuous 7-step aerial sequence with labelled time compression"
+    },
+    "continuous_camera_cuts": {
+      "value": 0,
+      "provenance": "observed",
+      "source": "Issue #43 acceptance criterion: one continuous aerial camera path with zero cuts"
+    },
+    "step_count": {
+      "value": 7,
+      "provenance": "observed",
+      "source": "Issue #43 7-step launch-to-landing acceptance criteria"
+    },
+    "booster_height_m": {
+      "value": 71.0,
+      "provenance": "observed",
+      "source": "https://www.spacex.com/vehicles/starship/"
+    },
+    "ship_height_m": {
+      "value": 50.3,
+      "provenance": "observed",
+      "source": "https://www.spacex.com/vehicles/starship/"
+    },
+    "vehicle_diameter_m": {
+      "value": 9.0,
+      "provenance": "observed",
+      "source": "https://www.spacex.com/vehicles/starship/"
+    },
+    "gulf_shoreline_east_m": {
+      "value": 500.0,
+      "provenance": "observed",
+      "source": "OSM Boca Chica Beach coastline east of Pad A (25.9960802, -97.154419)"
+    },
+    "booster_splashdown_east_m": {
+      "value": 1350.0,
+      "provenance": "game_assumption",
+      "source": "Open Gulf of Mexico water ~850 m offshore east of Boca Chica Beach for continuous aerial tracking"
+    },
+    "ship_catch_tower": {
+      "value": "starbase_t2_asbuilt",
+      "provenance": "observed",
+      "source": "https://en.wikipedia.org/wiki/SpaceX_Starbase (Pad B / Tower 2 active ship-catch tower)"
+    },
+    "plume_reference_dir": {
+      "value": "/Volumes/backuphome/starship/refs/video/plumes/",
+      "provenance": "observed",
+      "source": "Issue #26 local SpaceX Flight 10/13/14 and Holy Grail reference frames (never committed)"
+    }
   }
 }
