@@ -268,6 +268,23 @@ class Kit(unittest.TestCase):
             for r in rows:
                 self.assertTrue(r["pass"], f"failed dim check: {r}")
 
+
+    def test_silhouette_overlay_iou(self):
+        import numpy as np
+        sys.path.insert(0, str(REPO / "tools" / "verify"))
+        import overlay  # noqa: E402
+
+        m = np.zeros((128, 128), dtype=bool)
+        m[10:118, 44:84] = True
+        m[30:90, 56:72] = False  # interior lattice hole; fill_holes should fill it
+        iou_same, _ = overlay.compute_silhouette_iou(m, m)
+        self.assertAlmostEqual(iou_same, 1.0, places=3)
+
+        m_wide = np.zeros((128, 128), dtype=bool)
+        m_wide[10:118, 10:118] = True
+        iou_diff, _ = overlay.compute_silhouette_iou(m, m_wide)
+        self.assertLess(iou_diff, 0.5)
+
     def test_glb_build_valid_and_deterministic(self):
         import tempfile
         sys.path.insert(0, str(REPO / "tools" / "kit"))

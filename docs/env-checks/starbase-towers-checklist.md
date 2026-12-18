@@ -1,0 +1,37 @@
+# Starbase Tower 1 (Pad A) and Tower 2 (Pad B) Verification Checklist
+
+Generated for issue #17. Every dimension in `unreal/StarshipLanding/Content/Data/Kit/kit_dims.json` carries provenance (`source: <url>`, `photo-measured` with `method`, or `game assumption`).
+
+## 1. Tower feature checklist
+
+| Feature | Tower 2 / Pad B (as built) | Tower 1 / Pad A (V3 upgrade, Dec 2026) | Mesh / Notes |
+|---|---|---|---|
+| Truss sections and X-bracing | Present | Present | `SM_TrussSection` (9x HISM instances scaled to 144.5 m / 143.0 m OSM) |
+| Carriage and vertical guide rails | Present | Present | `SM_Carriage` (moving), `SM_CarriageRails` (static Nanite) |
+| Two chopsticks with landing rails | Present (shorter 29 m design, smaller lip) | Present (34 m placeholder, **unverified** — original arms cut after Flight 11) | `SM_Chopstick_T2_L/R`, `SM_Chopstick_T1_L/R` |
+| Ship QD arm | Present (redesigned boom + umbilicals) | Present (unverified upgrade state flagged in `kit_dims.json`) | `SM_ShipQD_T2`, `SM_ShipQD_T1` |
+| Booster QD(s) | Present (split LOX + LCH4 units on mount opposite tower) | Not visible in references (under V3 upgrade, Dec 2026) | Built into `SM_OLM_PadB` |
+| Elevator shaft and car | Present | Present | `SM_ElevatorShaft`, `SM_ElevatorCar` |
+| Lightning mast | Present (14 m photo-measured above crown) | Present | `SM_TowerCrown` |
+| Floodlights and aviation lights | Present (crown + section-joint clusters, emissive beacons) | Present | `SM_TowerCrown`, `SM_TrussSection` |
+
+## 2. Mount (OLM) feature checklist
+
+| Feature | Pad B / OLP-2 (as built) | Pad A / OLP-1 (V3 upgrade, Dec 2026) |
+|---|---|---|
+| Hold-down clamps | Present (20 clamps arrayed around OLM ring) | Not visible in references (under V3 upgrade, Dec 2026) |
+| Water-cooled deck / deluge plate | Present (water-cooled deck collar around aperture) | Not visible in references (under V3 upgrade, Dec 2026) |
+| Flame trench / deflector | Present (concrete trench + split water-cooled deflector: two buckets + ridge cap) | Open excavated trench walls + staged pier stubs; new diverter/OLM not yet installed as of Dec 2026 |
+| Deluge outlets | Present (radial deluge manifold pipes around aperture) | Not visible in references (under V3 upgrade, Dec 2026) |
+| Side service structure | Present | Not visible in references (under V3 upgrade, Dec 2026) |
+
+## 3. Dimension & offset checks (`docs/env-checks/starbase-dims-check.csv`)
+- Tower 1 height: 143.0 m vs 143.0 m OSM (0.00%, tolerance <= 2%) — **PASS**
+- Tower 2 height: 144.5 m vs 144.5 m OSM (0.00%, tolerance <= 2%) — **PASS**
+- Pad A tower-to-pad offset: 32.67 m vs 32.67 m OSM (0.000 m, tolerance <= 3 m) — **PASS**
+- Pad B tower-to-pad offset: 35.419 m vs 35.42 m OSM (0.001 m, tolerance <= 3 m) — **PASS**
+- Chopstick & Ship QD lengths: within 1–5% of `kit_dims.json` targets (tolerance <= 10%) — **PASS**
+
+## 4. Silhouette IoU verification status
+- Fixed camera definitions committed in `Content/Data/Kit/ref_views.json` (3 views per tower: side, tower-to-pad axis, aerial oblique) and outer-silhouette IoU tool committed in `tools/verify/overlay.py`.
+- **Remaining:** local SpaceX Flickr (CC BY-NC) reference photos and hand-traced masks are not committed to the public repo; run `tools/verify/overlay.py` locally once reference masks are traced to record the 6 numeric IoU scores (>= 0.85) and eye-review overlays in git-ignored `docs/env-checks/local/`.

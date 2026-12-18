@@ -1,0 +1,116 @@
+{
+  "$comment": "Fixed verification camera views for Starbase Tower 1 (Pad A) and Tower 2 (Pad B). Reference photos (SpaceX Flickr, CC BY-NC) are kept locally only and never committed.",
+  "schemaVersion": 1,
+  "alignment_anchor": "tower_height_m",
+  "iou_threshold": 0.85,
+  "towers": {
+    "starbase_t1_upgrade": {
+      "pad_id": "A",
+      "tower_height_m": 143,
+      "views": [
+        {
+          "id": "t1_side",
+          "kind": "side",
+          "offset_local_m": [
+            16,
+            180,
+            72
+          ],
+          "look_at_local_m": [
+            16,
+            0,
+            72
+          ],
+          "fov_deg": 50,
+          "ref_source": "SpaceX Flickr (CC BY-NC, local only)"
+        },
+        {
+          "id": "t1_axis",
+          "kind": "tower_to_pad",
+          "offset_local_m": [
+            195,
+            0,
+            65
+          ],
+          "look_at_local_m": [
+            0,
+            0,
+            72
+          ],
+          "fov_deg": 50,
+          "ref_source": "SpaceX Flickr (CC BY-NC, local only)"
+        },
+        {
+          "id": "t1_aerial",
+          "kind": "aerial_oblique",
+          "offset_local_m": [
+            150,
+            145,
+            135
+          ],
+          "look_at_local_m": [
+            16,
+            0,
+            58
+          ],
+          "fov_deg": 50,
+          "ref_source": "SpaceX Flickr (CC BY-NC, local only)"
+        }
+      ]
+    },
+    "starbase_t2_asbuilt": {
+      "pad_id": "B",
+      "tower_height_m": 144.5,
+      "views": [
+        {
+          "id": "t2_side",
+          "kind": "side",
+          "offset_local_m": [
+            18,
+            180,
+            72
+          ],
+          "look_at_local_m": [
+            18,
+            0,
+            72
+          ],
+          "fov_deg": 50,
+          "ref_source": "SpaceX Flickr (CC BY-NC, local only)"
+        },
+        {
+          "id": "t2_axis",
+          "kind": "tower_to_pad",
+          "offset_local_m": [
+            200,
+            0,
+            65
+          ],
+          "look_at_local_m": [
+            0,
+            0,
+            72
+          ],
+          "fov_deg": 50,
+          "ref_source": "SpaceX Flickr (CC BY-NC, local only)"
+        },
+        {
+          "id": "t2_aerial",
+          "kind": "aerial_oblique",
+          "offset_local_m": [
+            155,
+            145,
+            135
+          ],
+          "look_at_local_m": [
+            18,
+            0,
+            58
+          ],
+          "fov_deg": 50,
+          "ref_source": "SpaceX Flickr (CC BY-NC, local only)"
+        }
+      ]
+    }
+  }
+}
