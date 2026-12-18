@@ -18,3 +18,6 @@ TankFarm anchor distance from Pad A,114.99,114.987,m,0.003 m,<= 3.0 m,True,OSM w
 Pad B deluge trench length,52.0,52.0,m,0.00%,<= 2.0%,True,kit_dims.json shared.trench_length_m
 Pad A V3 trench apron length,89.92,89.92,m,0.00%,<= 2.0%,True,OSM way 1549519359
 Deluge farm pad Y span (39.2 m tanks + apron),49.2,49.2,m,0.00%,<= 2.0%,True,OSM way 1454334531
+Pad 1 OLM BQD hood top height,27.9,27.9,m,0.00%,<= 2.0%,True,SpaceX Critical Path 09:35/10:00
+Pad 1 floodlight mast height,24.0,24.125,m,0.52%,<= 2.0%,True,SpaceX Test Like You Fly 12:05
+Pad 1 chopstick center reach vs pad offset,32.67,32.67,m,0.000 m,<= 3.0 m,True,OSM way 968227813 -> way 1549519359

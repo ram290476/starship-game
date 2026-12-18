@@ -217,7 +217,7 @@ class Kit(unittest.TestCase):
             if not is_url:
                 self.assertTrue(entry.get("method", "").strip(), f"{path}: method required for {prov}")
 
-        for sec in ("axis_probe", "shared", "tank_farm", "deluge"):
+        for sec in ("axis_probe", "shared", "tank_farm", "deluge", "pad1_olm", "pad1_structures"):
             for k, v in dims[sec].items():
                 check_entry(f"{sec}.{k}", v)
 
@@ -379,6 +379,43 @@ class Kit(unittest.TestCase):
             self.assertIn("MI_KitDeluge_WaterTank", farm_mats)
             self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
 
+
+    def test_pad1_launch_mount_and_structures(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        import build_kit  # noqa: E402
+        import glb  # noqa: E402
+
+        dims_path = REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json"
+        dims = json.loads(dims_path.read_text(encoding="utf-8"))
+        self.assertIn("not visible in references", dims["pad1_structures_notes"]["not_visible_in_references"])
+
+        p1 = dims["pad1_olm"]
+        sh = dims["shared"]
+        t1 = dims["variants"]["starbase_t1_upgrade"]
+        # Launch-sequence geometric clearance checks (Steps 2, 3, 4 on Pad 1):
+        self.assertGreaterEqual(6.4 + t1["chopstick_length_m"]["value"], t1["pad_offset_m"]["value"])
+        self.assertGreater(2.0 * p1["deck_inner_radius_m"]["value"], sh["vehicle_diameter_m"]["value"])
+        booster_pin_z = p1["deck_top_height_m"]["value"] + 66.0
+        self.assertGreaterEqual(booster_pin_z, sh["carriage_rail_min_z_m"]["value"])
+        self.assertLessEqual(booster_pin_z, sh["carriage_rail_max_z_m"]["value"])
+        ship_stack_z = p1["deck_top_height_m"]["value"] + p1["booster_height_m"]["value"] + 38.0
+        self.assertLessEqual(ship_stack_z, sh["carriage_rail_max_z_m"]["value"])
+
+        with tempfile.TemporaryDirectory() as d:
+            rep = build_kit.build_all(out_dir=Path(d))
+            for part in ("SM_OLM_PadA", "SM_Pad1_Structures"):
+                self.assertIn(part, rep["parts"], part)
+                self.assertGreater(rep["parts"][part]["triangles"], 0, part)
+                parsed = glb.validate_glb((Path(d) / f"{part}.glb").read_bytes())
+                self.assertEqual(parsed["asset"]["version"], "2.0")
+            olm1_mats = {m["name"] for m in glb.validate_glb((Path(d) / "SM_OLM_PadA.glb").read_bytes())["materials"]}
+            p1s_mats = {m["name"] for m in glb.validate_glb((Path(d) / "SM_Pad1_Structures.glb").read_bytes())["materials"]}
+            for req in ("MI_KitConcrete", "MI_KitSteel_Dark", "MI_KitSteel_Painted", "MI_KitHeatStain", "MI_KitDeluge_Steel", "MI_KitCryo_LOX", "MI_KitCryo_CH4"):
+                self.assertIn(req, olm1_mats)
+            for req in ("MI_KitConcrete", "MI_KitSteel_Dark", "MI_KitSteel_Painted", "MI_KitEmissive_White"):
+                self.assertIn(req, p1s_mats)
+            self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
 
 if __name__ == "__main__":
     unittest.main()

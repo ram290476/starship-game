@@ -14,6 +14,16 @@ class UStaticMeshComponent;
 class UStaticMesh;
 class AStarshipPawn;
 
+UENUM(BlueprintType)
+enum class EPadOperationStage : uint8
+{
+	Idle,
+	BoosterLift,
+	StaticFire,
+	ShipStacking,
+	Launch
+};
+
 UCLASS()
 class STARSHIPLANDING_API ATowerKitActor : public AActor
 {
@@ -30,6 +40,8 @@ public:
 
 	// Manually trigger or release Pad 2 water deluge & trench steam (e.g. booster static fire sequence).
 	void SetDelugeOverride(bool bActive, float Intensity = 1.f);
+	// Pose carriage, chopsticks, Ship QD arm, and deluge for launch-sequence steps 2-5 on Pad 1 / Pad 2.
+	void SetPadOperationStage(EPadOperationStage Stage);
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -39,6 +51,7 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CarriageRails;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ElevatorShaft;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> MountStructure;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> PadStructures;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Carriage;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ArmLeft;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ArmRight;
