@@ -136,12 +136,22 @@ def verify_axis_probe(info: dict) -> None:
     log("SM_AxisProbe axis/mirroring check PASSED (0..1000 X, 0..600 Y, 0..1400 Z cm).")
 
 
+def ensure_kit_materials() -> None:
+    if EAL.does_asset_exist("/Game/Materials/MI_KitSteel_Dark"):
+        return
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import build_levels  # noqa: E402
+    build_levels.build_kit_materials()
+
+
 def main() -> None:
     if not KIT_DIR.exists():
         raise SystemExit(f"[KitImport] missing {KIT_DIR}; run python3 tools/kit/build_kit.py first")
     glbs = sorted(KIT_DIR.glob("*.glb"))
     if not glbs:
         raise SystemExit(f"[KitImport] no .glb files in {KIT_DIR}")
+    ensure_kit_materials()
     results = {}
     for g in glbs:
         results[g.stem] = import_part(g)

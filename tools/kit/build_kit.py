@@ -312,6 +312,108 @@ def build_ship_qd(dims: dict, variant_key: str) -> MeshBuilder:
     return mb
 
 
+
+
+def build_olm_pad_b(dims: dict) -> MeshBuilder:
+    """Starbase Pad B (OLP-2) Orbital Launch Mount — as built.
+
+    Includes: concrete flame trench, split water-cooled deflector (two buckets + ridge cap),
+    OLM deck ring, 20 hold-down clamps, water-cooled deluge plate & outlets, split LOX/LCH4
+    booster QDs opposite the tower (+X), and side service structure.
+    """
+    sh = dims["shared"]
+    r_out = val(sh["olm_ring_outer_radius_m"])
+    r_in = val(sh["olm_ring_inner_radius_m"])
+    deck_z = val(sh["olm_deck_height_m"])
+    clamps = int(val(sh["olm_clamp_count"]))
+    tr_l = val(sh["trench_length_m"])
+    tr_w = val(sh["trench_width_m"])
+    tr_h = val(sh["trench_wall_height_m"])
+
+    mb = MeshBuilder()
+    # Concrete pad apron slab (58 m x 58 m, base at Z=-0.5 m to anchor into terrain)
+    mb.add_box((0.0, 0.0, -0.25), (58.0, 58.0, 1.0), "MI_KitConcrete")
+
+    # Flame trench retaining walls (trench runs along Y so exhaust vents perpendicular to tower-pad X axis)
+    wall_t = 3.2
+    for sx in (-1.0, 1.0):
+        mb.add_box((sx * (tr_w * 0.5 + wall_t * 0.5), 0.0, tr_h * 0.5), (wall_t, tr_l, tr_h), "MI_KitConcrete")
+        # Sloped outer concrete berm buttresses supporting the OLM deck
+        mb.add_box((sx * (tr_w * 0.5 + wall_t + 3.0), 0.0, tr_h * 0.35), (6.0, tr_l * 0.72, tr_h * 0.7), "MI_KitConcrete")
+
+    # Split water-cooled flame deflector inside trench (ridge cap + two angled water-cooled buckets)
+    mb.add_box((0.0, 0.0, 6.2), (tr_w * 0.85, 2.2, 2.6), "MI_KitHeatStain")  # central ridge cap
+    for sy in (-1.0, 1.0):
+        # Angled bucket ramp deflecting exhaust toward +-Y
+        mb.add_beam((0.0, sy * 0.8, 6.8), (0.0, sy * 15.0, 1.0), tr_w * 0.82, 1.4, "MI_KitHeatStain")
+        # Deflector side cheek plates
+        for sx in (-1.0, 1.0):
+            mb.add_box((sx * (tr_w * 0.43), sy * 7.5, 3.6), (0.8, 13.0, 4.8), "MI_KitSteel_Dark")
+
+    # Heavy OLM deck piers spanning from trench walls up to deck_z
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            mb.add_box((sx * (r_out * 0.78), sy * (r_out * 0.62), deck_z * 0.5), (4.6, 4.6, deck_z), "MI_KitConcrete")
+
+    # Main OLM annular ring deck (thickness 3.0 m, top at deck_z)
+    mb.add_ring((0.0, 0.0, deck_z - 3.0), r_in, r_out, 3.0, "MI_KitSteel_Dark", segments=24)
+    # Water-cooled steel deck plate collar + deluge manifold ring around aperture
+    mb.add_ring((0.0, 0.0, deck_z), r_in - 0.3, r_in + 1.8, 0.55, "MI_KitHeatStain", segments=24)
+
+    # 20 Booster hold-down clamps + deluge outlet nozzles arrayed around inner ring
+    for i in range(clamps):
+        ang = 2.0 * math.pi * i / clamps
+        ca, sa = math.cos(ang), math.sin(ang)
+        rc = r_in + 0.85
+        mb.add_box((rc * ca, rc * sa, deck_z + 1.0), (1.1, 0.75, 1.8), "MI_KitSteel_Painted", yaw_deg=math.degrees(ang))
+        # Radial water deluge outlet pipe every 2nd clamp
+        if i % 2 == 0:
+            mb.add_tube(((r_out - 0.8) * ca, (r_out - 0.8) * sa, deck_z - 1.2),
+                        ((r_in + 0.2) * ca, (r_in + 0.2) * sa, deck_z - 0.6), 0.26, "MI_KitSteel_Painted", 8)
+
+    # Split LOX and LCH4 Booster Quick Disconnects (BQDs) opposite the tower (+X side of mount)
+    for sy in (-1.0, 1.0):
+        # Armoured BQD housing & retractable hood on +X deck edge
+        mb.add_box((r_out + 1.6, sy * 3.8, deck_z + 1.8), (3.6, 2.8, 4.4), "MI_KitSteel_Painted")
+        mb.add_box((r_in + 1.8, sy * 3.2, deck_z + 2.2), (3.8, 1.9, 2.8), "MI_KitHeatStain")
+        # Cryogenic riser pipes from pad apron up to BQD
+        mb.add_tube((r_out + 2.4, sy * 3.8, 0.5), (r_out + 2.4, sy * 3.8, deck_z + 1.5), 0.45, "MI_KitSteel_Painted", 10)
+
+    # Side service structure beside mount (+Y flank)
+    mb.add_box((0.0, r_out + 5.5, deck_z * 0.48), (11.0, 5.2, deck_z * 0.96), "MI_KitSteel_Dark")
+    mb.add_box((0.0, r_out + 5.5, deck_z + 0.6), (11.4, 5.6, 0.8), "MI_KitSteel_Painted")
+
+    return mb
+
+
+def build_olm_pad_a(dims: dict) -> MeshBuilder:
+    """Starbase Pad A (OLP-1) — Under V3 upgrade (dated Dec 2026).
+
+    OLP-1 was decommissioned Oct 14, 2025 for a V3 upgrade (flame trench + diverter + water-cooled deck).
+    Models concrete foundation, open trench walls, and staged pier stubs; uninstalled OLM ring and
+    diverter are omitted and flagged as under construction / not visible in references.
+    """
+    sh = dims["shared"]
+    tr_l = val(sh["trench_length_m"]) * 0.92
+    tr_w = val(sh["trench_width_m"])
+    tr_h = val(sh["trench_wall_height_m"]) * 0.72
+
+    mb = MeshBuilder()
+    # Concrete pad apron slab
+    mb.add_box((0.0, 0.0, -0.25), (56.0, 56.0, 1.0), "MI_KitConcrete")
+    # Open V3 upgrade trench retaining walls (no finished OLM deck installed yet as of Dec 2026)
+    wall_t = 3.0
+    for sx in (-1.0, 1.0):
+        mb.add_box((sx * (tr_w * 0.5 + wall_t * 0.5), 0.0, tr_h * 0.5), (wall_t, tr_l, tr_h), "MI_KitConcrete")
+    # Staged concrete foundation pier stubs for upcoming V3 OLM
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            mb.add_box((sx * 9.0, sy * 7.2, tr_h * 0.65), (4.2, 4.2, tr_h * 1.3), "MI_KitConcrete")
+    # Construction crane/service pad marker strip on apron edge
+    mb.add_box((18.0, 0.0, 0.6), (4.0, 14.0, 0.5), "MI_KitSteel_Painted")
+    return mb
+
+
 BUILDERS = {
     "SM_AxisProbe": build_axis_probe,
     "SM_TrussSection": build_truss_section,
@@ -326,6 +428,8 @@ BUILDERS = {
     "SM_Chopstick_T2_R": lambda d: build_chopstick(d, "starbase_t2_asbuilt", "R"),
     "SM_ShipQD_T1": lambda d: build_ship_qd(d, "starbase_t1_upgrade"),
     "SM_ShipQD_T2": lambda d: build_ship_qd(d, "starbase_t2_asbuilt"),
+    "SM_OLM_PadA": build_olm_pad_a,
+    "SM_OLM_PadB": build_olm_pad_b,
 }
 
 
