@@ -40,6 +40,8 @@ struct FSiteInfo
 	UPROPERTY(BlueprintReadOnly) TArray<FPadInfo> Pads;
 	UPROPERTY(BlueprintReadOnly) bool bHasTankFarm = false;
 	UPROPERTY(BlueprintReadOnly) FVector2D TankFarmLocalM = FVector2D::ZeroVector;
+	UPROPERTY(BlueprintReadOnly) bool bHasProductionSite = false;
+	UPROPERTY(BlueprintReadOnly) FVector2D ProductionSiteLocalM = FVector2D::ZeroVector;
 	UPROPERTY(BlueprintReadOnly) TArray<FString> Sources;
 };
 

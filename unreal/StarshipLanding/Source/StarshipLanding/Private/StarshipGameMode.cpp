@@ -259,6 +259,11 @@ void AStarshipGameMode::SpawnSiteProps()
 		const FVector TankCm(Site->TankFarmLocalM.X * 100.0, Site->TankFarmLocalM.Y * 100.0, 0.0);
 		GetWorld()->SpawnActor<ATankFarmProp>(ATankFarmProp::StaticClass(), FTransform(TankCm));
 	}
+	if (Site->bHasProductionSite)
+	{
+		const FVector ProdCm(Site->ProductionSiteLocalM.X * 100.0, Site->ProductionSiteLocalM.Y * 100.0, 0.0);
+		GetWorld()->SpawnActor<AProductionSiteProp>(AProductionSiteProp::StaticClass(), FTransform(ProdCm));
+	}
 }
 
 void AStarshipGameMode::Fly(const FFlightSelection& InSelection)

@@ -296,3 +296,81 @@ class MeshBuilder:
             j = (i + 1) % segments
             n_mid = _norm(_add(nrms[i], nrms[j]))
             s.add_quad(ring0[i], ring0[j], ring1[j], ring1[i], n_mid)
+
+    def add_polygon_prism(
+        self,
+        poly_xy: Sequence[Tuple[float, float]],
+        z0: float,
+        z1: float,
+        mat_wall: str,
+        mat_roof: str | None = None,
+    ) -> None:
+        """Extrude a simple (possibly concave) 2D XY polygon from z0 to z1 with outward normals."""
+        pts = [(float(x), float(y)) for x, y in poly_xy]
+        if len(pts) < 3 or z1 <= z0:
+            return
+        # Ensure CCW order in (X, Y) so signed area > 0
+        area2 = 0.0
+        n = len(pts)
+        for i in range(n):
+            x0, y0 = pts[i]
+            x1, y1 = pts[(i + 1) % n]
+            area2 += x0 * y1 - x1 * y0
+        if area2 < 0.0:
+            pts.reverse()
+
+        sw = self.slot(mat_wall)
+        sr = self.slot(mat_roof or mat_wall)
+        # Side walls
+        for i in range(n):
+            ax, ay = pts[i]
+            bx, by = pts[(i + 1) % n]
+            dx, dy = bx - ax, by - ay
+            elen = math.hypot(dx, dy)
+            if elen < 1e-6:
+                continue
+            nrm = (dy / elen, -dx / elen, 0.0)
+            sw.add_quad((ax, ay, z0), (bx, by, z0), (bx, by, z1), (ax, ay, z1), nrm)
+
+        # Ear-clipping triangulation for top and bottom caps
+        def _cross2(o, a, b):
+            return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+        def _in_tri(p, a, b, c):
+            c1 = _cross2(a, b, p)
+            c2 = _cross2(b, c, p)
+            c3 = _cross2(c, a, p)
+            return c1 >= -1e-9 and c2 >= -1e-9 and c3 >= -1e-9
+
+        idx = list(range(n))
+        tris: List[Tuple[int, int, int]] = []
+        guard = 0
+        while len(idx) > 3 and guard < n * n + 10:
+            guard += 1
+            clipped = False
+            m = len(idx)
+            for k in range(m):
+                i_prev = idx[(k - 1) % m]
+                i_curr = idx[k]
+                i_next = idx[(k + 1) % m]
+                a, b, c = pts[i_prev], pts[i_curr], pts[i_next]
+                if _cross2(a, b, c) <= 1e-9:
+                    continue
+                if any(_in_tri(pts[j], a, b, c) for j in idx if j not in (i_prev, i_curr, i_next)):
+                    continue
+                tris.append((i_prev, i_curr, i_next))
+                idx.pop(k)
+                clipped = True
+                break
+            if not clipped:
+                # Fallback fan if degenerate collinear vertices remain
+                for k in range(1, len(idx) - 1):
+                    tris.append((idx[0], idx[k], idx[k + 1]))
+                break
+        if len(idx) == 3:
+            tris.append((idx[0], idx[1], idx[2]))
+
+        for i0, i1, i2 in tris:
+            p0, p1, p2 = pts[i0], pts[i1], pts[i2]
+            sr.add_triangle((p0[0], p0[1], z1), (p1[0], p1[1], z1), (p2[0], p2[1], z1), (0.0, 0.0, 1.0))
+            sw.add_triangle((p0[0], p0[1], z0), (p2[0], p2[1], z0), (p1[0], p1[1], z0), (0.0, 0.0, -1.0))

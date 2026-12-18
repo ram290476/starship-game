@@ -155,6 +155,24 @@ def run_checks(report_path: Path = KIT_REPORT, write_csv: bool = True) -> list[d
         inner_diam = 2.0 * float(p2["deck_inner_radius_m"]["value"])
         add_pct("Pad 2 OLM exhaust aperture diameter", 10.80, inner_diam, 2.0, "m", "OSM way 1486752423")
 
+    if "production_site" in dims and "SM_Gigabay" in rep and "SM_ProductionSite_Starbase" in rep:
+        ps = dims["production_site"]
+        pos_tol = float(ps["position_tolerance_m"]["value"])
+        giga_h = rep["SM_Gigabay"]["bounds_max_m"][2] - rep["SM_Gigabay"]["bounds_min_m"][2]
+        add_pct("Gigabay exterior height", float(ps["gigabay_height_m"]["value"]), giga_h, 5.0, "m", "OSM way 1413320503")
+        mb_h = rep["SM_MegaBay"]["bounds_max_m"][2] - rep["SM_MegaBay"]["bounds_min_m"][2]
+        add_pct("Mega Bay exterior height", float(ps["megabay1_height_m"]["value"]), mb_h, 5.0, "m", "OSM way 984432804")
+        sf_h = rep["SM_Starfactory"]["bounds_max_m"][2] - rep["SM_Starfactory"]["bounds_min_m"][2]
+        add_pct("Starfactory roof height", float(ps["starfactory_height_m"]["value"]), sf_h, 2.0, "m", "OSM relation 20322867")
+        sf_dx = rep["SM_Starfactory"]["bounds_max_m"][0] - rep["SM_Starfactory"]["bounds_min_m"][0]
+        sf_dy = rep["SM_Starfactory"]["bounds_max_m"][1] - rep["SM_Starfactory"]["bounds_min_m"][1]
+        add_abs("Starfactory OSM outer X span", 420.23, sf_dx, pos_tol, "m", "OSM way 793507091")
+        add_abs("Starfactory OSM outer Y span", 422.54, sf_dy, pos_tol, "m", "OSM way 793507091")
+        if "productionSite" in sb:
+            px, py = to_local(sb["origin"], sb["productionSite"])
+            p_dist = math.hypot(px, py)
+            add_abs("Production site anchor distance from Pad A", float(ps["rollout_distance_to_pad_a_m"]["value"]), p_dist, pos_tol, "m", "OSM way 1413320503")
+
     if write_csv:
         OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
         with OUT_CSV.open("w", newline="", encoding="utf-8") as f:

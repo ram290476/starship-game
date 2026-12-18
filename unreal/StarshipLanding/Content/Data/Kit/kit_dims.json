@@ -1479,5 +1479,533 @@
   },
   "pad2_structures_notes": {
     "not_visible_in_references": "Subsurface cable/pipe vault interiors, internal LOX/CH4/Power & Comms bunker valve manifolds, and subterranean deluge culvert routing beneath the Pad 2 apron are not visible in references. OSM Pad 2 off-pad GSE facilities (way/1290585483 Pad 2 LOX GSE, way/1290585484 Pad 2 CH4 GSE, way/1290585481 Pad 2 Power & Comms) sit 160-215 m from OLM-2 in the Starbase GSE corridor; SM_OLM_PadB and SM_Pad2_Structures model the complete as-built Pad 2 (OLP-2) trench-bridge launch mount, split water-cooled flame deflector, split LOX/LCH4 BQDs, access stairs, service structure, apron, blast walls, berms, fencing, 4x 24 m floodlight masts, local pad-side GSE bunker/switchgear shelters, elevated cryo pipe bridge, and deluge tie-in manifold to support launch-sequence steps 2 (booster lift), 3 (static fire), 4 (ship stacking), 5 (launch), and 7 (ship chopstick catch)."
+  },
+  "production_site": {
+    "site_heading_deg": {
+      "value": 43.9,
+      "unit": "deg",
+      "provenance": "source: https://www.openstreetmap.org/way/1413320503",
+      "method": "Dominant structural axis azimuth in Starbase local (East, South) coordinates across Gigabay (43.76 deg), Mega Bay 1 (43.95 deg), Mega Bay 2 (44.07 deg), and Starfactory (44.04 deg).",
+      "verified": true
+    },
+    "position_tolerance_m": {
+      "value": 3.0,
+      "unit": "m",
+      "provenance": "source: https://github.com/ram290476/starship-game/issues/19",
+      "method": "OSM/NAIP footprint alignment tolerance from issues #19 and #20.",
+      "verified": true
+    },
+    "gigabay_length_se_m": {
+      "value": 134.0,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1413320503",
+      "method": "Measured along NE/SW join and SE/NW edges of OSM way/1413320503 (134.00 m join wall to Starfactory; 133.98 m opposite wall).",
+      "verified": true
+    },
+    "gigabay_width_ne_m": {
+      "value": 114.6,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1413320503",
+      "method": "Measured along NW/SE depth of OSM way/1413320503 (114.60 m perpendicular span).",
+      "verified": true
+    },
+    "gigabay_height_m": {
+      "value": 116.0,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1413320503",
+      "method": "OSM way/1413320503 height=116 tag (~380 ft), updated 2026-11-27.",
+      "verified": true
+    },
+    "gigabay_parapet_height_m": {
+      "value": 4.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Estimated from SpaceX Gigabay exterior photos on Starship Desk (Dec 2026) relative to 116 m overall facade height.",
+      "verified": false
+    },
+    "gigabay_door_width_m": {
+      "value": 18.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Scaled from Booster 24 Gigabay rollout footage (Starship Desk Dec 6, 2026) relative to 9.0 m booster diameter and SPMT width.",
+      "verified": false
+    },
+    "gigabay_door_height_m": {
+      "value": 82.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Scaled from Gigabay facade door opening proportions relative to 116 m roof height; clears 71 m Super Heavy booster on SPMT.",
+      "verified": false
+    },
+    "megabay1_length_se_m": {
+      "value": 53.5,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/984432804",
+      "method": "OSM way/984432804 long edge (53.49 m).",
+      "verified": true
+    },
+    "megabay1_width_ne_m": {
+      "value": 38.1,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/984432804",
+      "method": "OSM way/984432804 short edge (38.09 m).",
+      "verified": true
+    },
+    "megabay1_height_m": {
+      "value": 100.0,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/984432804",
+      "method": "OSM way/984432804 height=100 tag (OSM default unit is metres; flagged unverified pending independent survey vs ~81-88 m public estimates per issue #19).",
+      "verified": false
+    },
+    "megabay2_length_ne_m": {
+      "value": 53.7,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1174313744",
+      "method": "OSM way/1174313744 long edge (53.71 m), oriented 90 deg from Mega Bay 1.",
+      "verified": true
+    },
+    "megabay2_width_se_m": {
+      "value": 38.1,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1174313744",
+      "method": "OSM way/1174313744 short edge (38.11 m).",
+      "verified": true
+    },
+    "megabay2_height_m": {
+      "value": 100.0,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1174313744",
+      "method": "OSM way/1174313744 height=100 tag (OSM default unit is metres; flagged unverified pending independent survey per issue #19).",
+      "verified": false
+    },
+    "megabay_door_width_m": {
+      "value": 15.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Measured against 9.0 m Super Heavy booster & SPMT exiting Mega Bay 1 in SpaceX Critical Path and Test Like You Fly footage.",
+      "verified": false
+    },
+    "megabay_door_height_m": {
+      "value": 76.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Measured against 71.0 m Super Heavy booster exiting Mega Bay 1 in SpaceX Critical Path footage.",
+      "verified": false
+    },
+    "starfactory_height_m": {
+      "value": 16.3,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/relation/20322867",
+      "method": "OSM relation/20322867 height=16.3 tag (check_date:height=2022, check_date=2026-03-14).",
+      "verified": true
+    },
+    "starfactory_span_se_m": {
+      "value": 281.1,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/793507091",
+      "method": "Outer polygon way/793507091 rotated span along 44 deg site SE axis.",
+      "verified": true
+    },
+    "starfactory_span_ne_m": {
+      "value": 342.6,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/793507091",
+      "method": "Outer polygon way/793507091 rotated span along -46 deg site NE axis.",
+      "verified": true
+    },
+    "rollout_road_width_m": {
+      "value": 18.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Rollout exit apron and Remedios Ave -> TX 4 junction width clearing 9 m booster/ship on SPMT plus escort vehicles.",
+      "verified": false
+    },
+    "staging_pad_diameter_m": {
+      "value": 16.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Concrete staging apron ring outside Mega Bay 1/2 & Gigabay for pre-rollout booster and ship stands.",
+      "verified": false
+    },
+    "staged_booster_height_m": {
+      "value": 71.0,
+      "unit": "m",
+      "provenance": "source: https://www.spacex.com/vehicles/starship/",
+      "method": "Official SpaceX Super Heavy booster height (71 m) staged at production site before rollout (sequence step 1).",
+      "verified": true
+    },
+    "staged_ship_height_m": {
+      "value": 52.0,
+      "unit": "m",
+      "provenance": "source: https://www.spacex.com/vehicles/starship/",
+      "method": "Official SpaceX Starship V2/V3 upper stage height (52 m) staged at production site before rollout (sequence step 1).",
+      "verified": true
+    },
+    "rollout_distance_to_pad_a_m": {
+      "value": 3497.3,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1413320503",
+      "method": "Straight-line distance from Gigabay centroid (way/1413320503) to Pad A origin (way/1549519359); road rollout along TX 4 is ~3.5 km.",
+      "verified": true
+    }
+  },
+  "production_site_layout": {
+    "anchor_source": "https://www.openstreetmap.org/way/1413320503",
+    "anchor_lat": 25.9856836,
+    "anchor_lon": -97.1874446,
+    "anchor_local_m": [
+      -3300.73,
+      1156.05
+    ],
+    "status_checked_date": "2026-12-18",
+    "gigabay_status": "Under construction (OSM way/1413320503 building=construction, height=116 m; exterior shell enclosed; interior fit-out and stacking-cell bridge crane installation ongoing; Ship 40 & Ship 42 inside Dec 16, 2026; Booster 24 rolled out Dec 6, 2026).",
+    "gigabay_status_sources": [
+      "https://www.openstreetmap.org/way/1413320503",
+      "https://starshipdesk.com/s/gigabay-tx/"
+    ],
+    "demolished_not_modelled": [
+      "Mid Bay (demolished August 2023 per Wikipedia SpaceX_Starbase)",
+      "High Bay (demolition began March 2025 to clear footprint for Gigabay per Wikipedia SpaceX_Starbase)"
+    ],
+    "buildings": {
+      "gigabay": {
+        "osm_url": "https://www.openstreetmap.org/way/1413320503",
+        "center_rel_m": [
+          0.0,
+          0.0
+        ],
+        "height_m": 116.0,
+        "polygon_rel_m": [
+          [
+            -11.11,
+            -86.77
+          ],
+          [
+            49.79,
+            -28.46
+          ],
+          [
+            85.68,
+            5.9
+          ],
+          [
+            68.86,
+            23.47
+          ],
+          [
+            62.04,
+            30.6
+          ],
+          [
+            55.72,
+            37.2
+          ],
+          [
+            32.87,
+            61.07
+          ],
+          [
+            26.27,
+            67.95
+          ],
+          [
+            19.74,
+            74.78
+          ],
+          [
+            6.42,
+            88.69
+          ],
+          [
+            -90.35,
+            -3.97
+          ],
+          [
+            -75.2,
+            -19.8
+          ],
+          [
+            -68.98,
+            -26.3
+          ],
+          [
+            -62.75,
+            -32.8
+          ],
+          [
+            -39.22,
+            -57.39
+          ],
+          [
+            -33.05,
+            -63.84
+          ],
+          [
+            -26.79,
+            -70.38
+          ]
+        ]
+      },
+      "megabay1": {
+        "osm_url": "https://www.openstreetmap.org/way/984432804",
+        "center_rel_m": [
+          -87.3,
+          -77.5
+        ],
+        "height_m": 100.0,
+        "heading_deg": 43.95,
+        "polygon_rel_m": [
+          [
+            -95.98,
+            -107.03
+          ],
+          [
+            -122.41,
+            -79.61
+          ],
+          [
+            -83.9,
+            -42.48
+          ],
+          [
+            -57.46,
+            -69.91
+          ],
+          [
+            -76.75,
+            -88.5
+          ]
+        ]
+      },
+      "megabay2": {
+        "osm_url": "https://www.openstreetmap.org/way/1174313744",
+        "center_rel_m": [
+          -113.25,
+          -174.37
+        ],
+        "height_m": 100.0,
+        "heading_deg": 134.06,
+        "polygon_rel_m": [
+          [
+            -85.03,
+            -177.93
+          ],
+          [
+            -107.01,
+            -199.23
+          ],
+          [
+            -112.41,
+            -204.44
+          ],
+          [
+            -149.76,
+            -165.85
+          ],
+          [
+            -122.38,
+            -139.34
+          ],
+          [
+            -102.92,
+            -159.44
+          ]
+        ]
+      },
+      "starfactory": {
+        "osm_url": "https://www.openstreetmap.org/relation/20322867",
+        "outer_way_url": "https://www.openstreetmap.org/way/793507091",
+        "courtyard_way_url": "https://www.openstreetmap.org/way/1488907233",
+        "center_rel_m": [
+          91.89,
+          -188.94
+        ],
+        "height_m": 16.3,
+        "polygon_rel_m": [
+          [
+            226.78,
+            -313.46
+          ],
+          [
+            120.11,
+            -416.64
+          ],
+          [
+            60.11,
+            -354.6
+          ],
+          [
+            17.05,
+            -310.07
+          ],
+          [
+            -38.02,
+            -253.12
+          ],
+          [
+            -67.06,
+            -223.1
+          ],
+          [
+            -83.6,
+            -206.0
+          ],
+          [
+            -92.3,
+            -214.43
+          ],
+          [
+            -107.01,
+            -199.23
+          ],
+          [
+            -85.03,
+            -177.93
+          ],
+          [
+            -70.25,
+            -163.65
+          ],
+          [
+            -4.26,
+            -100.24
+          ],
+          [
+            -0.49,
+            -96.63
+          ],
+          [
+            -11.11,
+            -86.77
+          ],
+          [
+            49.79,
+            -28.46
+          ],
+          [
+            85.68,
+            5.9
+          ],
+          [
+            95.52,
+            -4.58
+          ],
+          [
+            110.18,
+            -20.18
+          ],
+          [
+            241.13,
+            -159.59
+          ],
+          [
+            255.54,
+            -175.37
+          ],
+          [
+            269.35,
+            -191.41
+          ],
+          [
+            283.16,
+            -208.48
+          ],
+          [
+            285.16,
+            -211.18
+          ],
+          [
+            298.82,
+            -229.64
+          ],
+          [
+            313.21,
+            -249.81
+          ],
+          [
+            236.74,
+            -323.76
+          ]
+        ],
+        "courtyard_rel_m": [
+          [
+            60.11,
+            -354.6
+          ],
+          [
+            40.36,
+            -373.67
+          ],
+          [
+            9.47,
+            -341.56
+          ],
+          [
+            14.3,
+            -336.91
+          ],
+          [
+            2.05,
+            -324.17
+          ],
+          [
+            17.05,
+            -310.07
+          ]
+        ]
+      },
+      "sanchez_site": {
+        "osm_url": "https://www.openstreetmap.org/relation/17099726",
+        "center_rel_m": [
+          -181.04,
+          -7.5
+        ],
+        "note": "Sanchez Site rocket garden & work yard SW of Gigabay / Mega Bay 1."
+      }
+    },
+    "rollout_anchors": {
+      "note": "Anchor coordinates relative to Production Site anchor (Gigabay centroid) AND in Starbase Pad A world metres for #42 rollout transport and #43 aerial camera start.",
+      "booster_stage_rel_m": [
+        -98.0,
+        -32.0,
+        0.0
+      ],
+      "ship_stage_rel_m": [
+        -138.0,
+        -112.0,
+        0.0
+      ],
+      "gigabay_exit_rel_m": [
+        -56.0,
+        62.0,
+        0.0
+      ],
+      "highway4_junction_rel_m": [
+        51.99,
+        93.51,
+        0.0
+      ],
+      "highway4_ne_waypoint_rel_m": [
+        263.59,
+        -125.4,
+        0.0
+      ],
+      "highway4_source": "https://www.openstreetmap.org/way/140641138",
+      "remedios_ave_source": "https://www.openstreetmap.org/way/1240886760",
+      "aerial_camera_start_rel_m": [
+        -280.0,
+        220.0,
+        185.0
+      ],
+      "aerial_camera_lookat_rel_m": [
+        -30.0,
+        -25.0,
+        48.0
+      ]
+    }
+  },
+  "production_site_notes": {
+    "not_visible_in_references": "Interior Gigabay stacking-cell fixtures, office layouts, and unbuilt future annexes are not visible in public exterior references and are intentionally omitted per issue #20."
   }
 }
