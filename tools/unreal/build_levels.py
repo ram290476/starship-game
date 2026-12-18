@@ -4,7 +4,7 @@ the free government terrain tiles in unreal/TerrainData/.
 
 Run headless on Mac or Windows (never commits large generated .uasset/.umap files):
   UnrealEditor-Cmd unreal/StarshipLanding/StarshipLanding.uproject \
-    -ExecutePythonScript=tools/unreal/build_levels.py -unattended -nosplash -nullrhi
+    -ExecutePythonScript=tools/unreal/build_levels.py -unattended -nosplash -AllowCommandletRendering
 """
 from __future__ import annotations
 
@@ -125,7 +125,7 @@ def make_plume_materials() -> None:
     md.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     md.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
 
-    inten = MEL.create_material_expression(mat=md, expression_class=unreal.MaterialExpressionScalarParameter, node_pos_x=-400, node_pos_y=0)
+    inten = MEL.create_material_expression(md, unreal.MaterialExpressionScalarParameter, -400, 0)
     inten.set_editor_property("parameter_name", "Intensity")
     inten.set_editor_property("default_value", 1.0)
 
