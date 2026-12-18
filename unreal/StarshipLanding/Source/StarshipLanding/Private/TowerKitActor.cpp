@@ -155,7 +155,7 @@ void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InM
 	if (UStaticMesh* QdMesh = LoadKitMesh(bT2 ? TEXT("SM_ShipQD_T2") : TEXT("SM_ShipQD_T1")))
 	{
 		ShipQDArm->SetStaticMesh(QdMesh);
-		ShipQDArm->SetRelativeLocation(FVector(600.0, 520.0, 9200.0));
+		ShipQDArm->SetRelativeLocation(FVector(600.0, 520.0, 8110.0));
 		// Retracted by default during terminal descent
 		ShipQDArm->SetRelativeRotation(FRotator(0.f, 75.f * QdRetractAlpha, 0.f));
 	}

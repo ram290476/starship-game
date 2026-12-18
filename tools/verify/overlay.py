@@ -47,11 +47,21 @@ def normalize_mask(mask: np.ndarray, out_h: int = 512, out_w: int = 512) -> np.n
     resized = np.array(
         Image.fromarray((crop.astype(np.uint8) * 255)).resize((target_w, target_h), Image.Resampling.NEAREST)
     ) > 127
+    filled = fill_holes(resized)
+    # Align horizontally by vertical tower trunk centerline (median X in 20%..60% height)
+    # so projecting chopstick arms do not shift the tower shaft off-center.
+    mid = filled[int(target_h * 0.20) : int(target_h * 0.60), :]
+    _, mxs = np.nonzero(mid)
+    cx = int(round(float(np.median(mxs)))) if len(mxs) else target_w // 2
     canvas = np.zeros((out_h, out_w), dtype=bool)
     oy = (out_h - target_h) // 2
-    ox = (out_w - target_w) // 2
-    canvas[oy : oy + target_h, ox : ox + target_w] = resized
-    return fill_holes(canvas)
+    ox = out_w // 2 - cx
+    src_x0 = max(0, -ox)
+    dst_x0 = max(0, ox)
+    copy_w = min(target_w - src_x0, out_w - dst_x0)
+    if copy_w > 0:
+        canvas[oy : oy + target_h, dst_x0 : dst_x0 + copy_w] = filled[:, src_x0 : src_x0 + copy_w]
+    return canvas
 
 
 def compute_silhouette_iou(render_mask: np.ndarray, ref_mask: np.ndarray) -> tuple[float, np.ndarray]:
