@@ -210,9 +210,33 @@ checked through the Sketchfab API on Dec 15, 2026). They are fan-made, not Space
 * Booster (game-friendly): "Super Heavy rocket stage for Starship" by Sharpraptor (44k faces) — https://sketchfab.com/3d-models/ee8644e6f8c94931b09d03b498be6fc6
 * Booster (render-only, Nanite): "SpaceX Starship Superheavy V3" by Ijsz23 (3.8M faces) — https://sketchfab.com/3d-models/12c91924d743465aac22f29ad8ba2e45
 
-Import the glTF (*File → Import Into Level* or drag in; enable **Nanite**), save as `/Game/Vehicles/SM_Starship` and
-`/Game/Vehicles/SM_SuperHeavy`, with the pivot at the engine end and +Z toward the nose. The pawn scales the mesh
-to the sourced height (52 m / 72 m). Until then it draws a parametric placeholder (cylinder plus nose cone).
+The game now uses two of these models:
+* Ship `/Game/Vehicles/SM_Starship`: "SpaceX Starship Block 3" by Clarence365, modified. The Sketchfab download is the
+  full Block 3 stack, so only the ship part (body, flaps, cargo door and its Raptors) is kept.
+* Booster `/Game/Vehicles/SM_SuperHeavy`: "SpaceX Starship Superheavy V3" by Ijsz23, modified (recentred, base at the
+  pivot). It has about 3.8M triangles and is imported with Nanite, which built and rendered on the Mac mini.
+
+Rebuild them (downloads stay in `unreal/ExternalMedia/`, generated `.uasset` files stay in the git-ignored
+`Content/Vehicles/`; neither is committed):
+
+    pip install requests numpy
+    export SKETCHFAB_API_TOKEN=...            # your own token; read from the environment, never stored
+    python tools/media/fetch_media.py --only model
+    UnrealEditor-Cmd unreal/StarshipLanding/StarshipLanding.uproject -ExecutePythonScript=$PWD/tools/unreal/import_vehicles.py -unattended -nosplash -AllowCommandletRendering
+
+`fetch_media.py --only model` calls `GET https://api.sketchfab.com/v3/models/{uid}/download` with the header
+`Authorization: Token $SKETCHFAB_API_TOKEN` and downloads the glTF zip straight away, because that URL expires after
+300 s. `prepare_sketchfab.py` then bakes each part into one GLB: world transforms applied, centred horizontally,
+base at Y=0 (Unreal turns glTF Y-up into +Z up), textures embedded.
+
+The pawn loads `/Game/Vehicles/SM_Starship` and `/Game/Vehicles/SM_SuperHeavy` if they exist, scales each mesh by its
+bounding-box height to the sourced height (52 m / 72 m) and puts the base at the pivot. Without them it draws a
+parametric placeholder (cylinder plus nose cone).
+
+Fallback: the free npm package `@johnmorrisdotca/uchusen-rockets` (0.42.0) ships painted Block 3 meshes
+`dist/assets/models/starship-v3-ship.glb` and `dist/assets/models/starship-v3-booster.glb`. Its `NOTICE.md` credits both
+to "SpaceX Starship Block 3" by Clarence365, CC BY 4.0, reduced, logos and serial number removed, rescaled and
+separated into booster and ship. They import with Unreal's glTF importer, but they are not used here.
 
 ### Niagara plume
 

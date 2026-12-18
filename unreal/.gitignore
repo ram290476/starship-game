@@ -18,3 +18,5 @@ StarshipLanding/Content/Maps/
 StarshipLanding/Content/Terrain/
 StarshipLanding/Content/Materials/
 StarshipLanding/Content/FX/
+# Imported vehicle meshes (rebuild with tools/unreal/import_vehicles.py)
+StarshipLanding/Content/Vehicles/

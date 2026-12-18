@@ -930,18 +930,18 @@
     {
       "id": "sketchfab-starship-block3-clarence365",
       "kind": "model",
-      "title": "SpaceX Starship Block 3 (3D model, ~913k faces)",
+      "title": "SpaceX Starship Block 3 by Clarence365 (Sketchfab), modified: ship part only",
       "page_url": "https://sketchfab.com/3d-models/6f6c6f88a3eb4b4d822fdca66733fbb2",
       "sketchfab_uid": "6f6c6f88a3eb4b4d822fdca66733fbb2",
       "download_url": null,
       "fetch": "sketchfab",
       "license": "CC BY 4.0 (Sketchfab 'CC Attribution')",
       "license_url": "https://creativecommons.org/licenses/by/4.0/",
-      "credit": "\"SpaceX Starship Block 3\" by clarence365 on Sketchfab, CC BY 4.0",
+      "credit": "Clarence365 on Sketchfab | licence: https://creativecommons.org/licenses/by/4.0/",
       "commercial_ok": true,
       "noncommercial": false,
       "verify": "sketchfab",
-      "notes": "Fan-made model; not a SpaceX asset. SpaceX names and likeness may carry trademark rights separate from the CC licence. Heavy mesh: decimate or enable Nanite in UE."
+      "notes": "Fan-made model; not a SpaceX asset. SpaceX names and likeness may carry trademark rights separate from the CC licence. The download is the full Block 3 stack; only the ship part (node 'Starship Block 3 V4_13' and its flaps, cargo door and Raptors) is baked into /Game/Vehicles/SM_Starship. No SpaceX endorsement is implied."
     },
     {
       "id": "sketchfab-superheavy-sharpraptor",
@@ -962,18 +962,18 @@
     {
       "id": "sketchfab-superheavy-v3-ijsz23",
       "kind": "model",
-      "title": "SpaceX Starship Superheavy V3 (3D model, ~3.8M faces, render-only)",
+      "title": "SpaceX Starship Superheavy V3 by Ijsz23 (Sketchfab), modified",
       "page_url": "https://sketchfab.com/3d-models/12c91924d743465aac22f29ad8ba2e45",
       "sketchfab_uid": "12c91924d743465aac22f29ad8ba2e45",
       "download_url": null,
       "fetch": "sketchfab",
       "license": "CC BY 4.0 (Sketchfab 'CC Attribution')",
       "license_url": "https://creativecommons.org/licenses/by/4.0/",
-      "credit": "\"SpaceX Starship Superheavy V3\" by Ijsz23 on Sketchfab, CC BY 4.0",
+      "credit": "Ijsz23 on Sketchfab | licence: https://creativecommons.org/licenses/by/4.0/",
       "commercial_ok": true,
       "noncommercial": false,
       "verify": "sketchfab",
-      "notes": "Author says it is not optimised for real time; use for Movie Render Queue shots (Nanite) only."
+      "notes": "Fan-made model; not a SpaceX asset. SpaceX names and likeness may carry trademark rights separate from the CC licence. About 3.8M triangles; imported with Nanite as /Game/Vehicles/SM_SuperHeavy. No SpaceX endorsement is implied."
     }
   ]
 }
