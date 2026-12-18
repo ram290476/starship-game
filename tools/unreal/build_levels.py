@@ -232,8 +232,8 @@ def write_terrain_obj(tile_dir: Path, obj_path: Path, grid_n: int = 257) -> dict
                 x_cm = (col - ref_col) * pixel_m * 100.0
                 u16 = raw[row * size + col]
                 z_cm = (u16 - 32768.0) / 128.0 * z_scale + loc_z_cm
-                # OBJ Y-up -> UE Z-up: (obj_x, obj_y, obj_z) = (x_cm, z_cm, y_cm)
-                f.write(f"v {x_cm:.2f} {z_cm:.2f} {y_cm:.2f}\n")
+                # UE 5.9 imports OBJ coordinates directly as (X east, Y south, Z up)
+                f.write(f"v {x_cm:.2f} {y_cm:.2f} {z_cm:.2f}\n")
         for r in range(grid_n):
             v = 1.0 - r / (grid_n - 1)
             for c in range(grid_n):
@@ -247,8 +247,8 @@ def write_terrain_obj(tile_dir: Path, obj_path: Path, grid_n: int = 257) -> dict
                 i10 = i00 + 1
                 i01 = row1 + c
                 i11 = i01 + 1
-                f.write(f"f {i00}/{i00} {i01}/{i01} {i11}/{i11}\n")
-                f.write(f"f {i00}/{i00} {i11}/{i11} {i10}/{i10}\n")
+                f.write(f"f {i00}/{i00} {i10}/{i10} {i11}/{i11}\n")
+                f.write(f"f {i00}/{i00} {i11}/{i11} {i01}/{i01}\n")
     return meta
 
 
@@ -270,6 +270,7 @@ def import_asset(src_path: Path, dest_dir: str, dest_name: str):
 
 def make_terrain_material(tile_id: str, tex):
     mat = new_material("/Game/Terrain", f"M_{tile_id}_Terrain")
+    mat.set_editor_property("two_sided", True)
     ts = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -340, 0)
     ts.texture = tex
     MEL.connect_material_property(ts, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
