@@ -21,7 +21,8 @@ enum class EPadOperationStage : uint8
 	BoosterLift,
 	StaticFire,
 	ShipStacking,
-	Launch
+	Launch,
+	ShipCatch
 };
 
 UCLASS()
@@ -40,7 +41,7 @@ public:
 
 	// Manually trigger or release Pad 2 water deluge & trench steam (e.g. booster static fire sequence).
 	void SetDelugeOverride(bool bActive, float Intensity = 1.f);
-	// Pose carriage, chopsticks, Ship QD arm, and deluge for launch-sequence steps 2-5 on Pad 1 / Pad 2.
+	// Pose carriage, chopsticks, Ship QD arm, and deluge for launch-sequence steps 2-5 and 7 on Pad 1 / Pad 2.
 	void SetPadOperationStage(EPadOperationStage Stage);
 
 	virtual void Tick(float DeltaSeconds) override;

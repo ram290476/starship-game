@@ -139,7 +139,9 @@ void ATowerKitActor::SetDelugeOverride(bool bActive, float Intensity)
 
 void ATowerKitActor::SetPadOperationStage(EPadOperationStage Stage)
 {
-	// Coordinates aligned with kit_dims.json pad1_olm (deck top 21.8 m, booster 71 m, ship 52 m, rail 18..132 m).
+	// Coordinates aligned with kit_dims.json (Pad 1 deck 21.8 m, Pad 2 deck 18.0 m, booster 71 m, ship 52 m, rail 18..132 m).
+	const bool bT2 = TowerKitPrivate::IsPadB(TowerVariant);
+	const float DeckZ = bT2 ? 18.0f : 21.8f;
 	float TargetCarriageM = static_cast<float>(FlightCore::ChopstickAltitudeM);
 	float TargetArmDeg = ArmOpenAngleDeg;
 	float TargetQdAlpha = 1.f; // 1 = retracted, 0 = engaged
@@ -149,28 +151,33 @@ void ATowerKitActor::SetPadOperationStage(EPadOperationStage Stage)
 	switch (Stage)
 	{
 	case EPadOperationStage::BoosterLift:
-		TargetCarriageM = 87.8f; // 21.8 m OLM deck + ~66 m Super Heavy catch pins
+		TargetCarriageM = DeckZ + 66.0f; // OLM deck + ~66 m Super Heavy catch pins
 		TargetArmDeg = 3.5f;
 		TargetQdAlpha = 1.f;
 		break;
 	case EPadOperationStage::StaticFire:
-		TargetCarriageM = 78.0f; // parked clear below forward booster pins
+		TargetCarriageM = DeckZ + 56.2f; // parked clear below forward booster pins
 		TargetArmDeg = 18.0f;
 		TargetQdAlpha = 1.f;
 		bDelugeOn = true;
 		DelugeLevel = 0.85f;
 		break;
 	case EPadOperationStage::ShipStacking:
-		TargetCarriageM = 130.8f; // 21.8 m deck + 71 m booster + ~38 m ship lift pins (<= 132 m rail max)
+		TargetCarriageM = DeckZ + 71.0f + 38.0f; // OLM deck + 71 m booster + ~38 m ship lift pins (<= 132 m rail max)
 		TargetArmDeg = 3.5f;
 		TargetQdAlpha = 0.f; // Ship QD engaged once stacked
 		break;
 	case EPadOperationStage::Launch:
-		TargetCarriageM = 82.0f;
+		TargetCarriageM = DeckZ + 60.2f;
 		TargetArmDeg = ArmOpenAngleDeg;
 		TargetQdAlpha = 0.85f;
 		bDelugeOn = true;
 		DelugeLevel = 1.0f;
+		break;
+	case EPadOperationStage::ShipCatch:
+		TargetCarriageM = static_cast<float>(FlightCore::ChopstickAltitudeM);
+		TargetArmDeg = bShipCatch ? 3.5f : ArmOpenAngleDeg;
+		TargetQdAlpha = 1.f;
 		break;
 	case EPadOperationStage::Idle:
 	default:
@@ -273,11 +280,11 @@ void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InM
 			MountStructure->SetStaticMesh(Olm);
 			MountStructure->SetRelativeLocation(FVector(PadDistCm, 0.0, 0.0));
 		}
-		if (!bT2 && PadStructures)
+		if (PadStructures)
 		{
-			if (UStaticMesh* Pad1Structs = LoadKitMesh(TEXT("SM_Pad1_Structures")))
+			if (UStaticMesh* PadStructs = LoadKitMesh(bT2 ? TEXT("SM_Pad2_Structures") : TEXT("SM_Pad1_Structures")))
 			{
-				PadStructures->SetStaticMesh(Pad1Structs);
+				PadStructures->SetStaticMesh(PadStructs);
 			}
 		}
 	}

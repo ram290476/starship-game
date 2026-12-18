@@ -24,7 +24,7 @@ Generated for issue #17. Every dimension in `unreal/StarshipLanding/Content/Data
 | Flame trench / deflector | Present (concrete trench + split water-cooled deflector: two buckets + ridge cap) | Open excavated trench walls + staged pier stubs; new diverter/OLM not yet installed as of Dec 2026 |
 | Deluge outlets & ring header | Present (20 radial outlets, beneath-deck ring header, twin supply mains; `SM_OLM_PadB` + `SM_DelugeDeflector_PadB`) | Not visible in references (under V3 upgrade, Dec 2026) |
 | Deluge water tank & pump farm | Present (11 OSM horizontal water tanks, GN2 rack, pump skid; `SM_DelugeFarm_Starbase`) | Shared Starbase deluge farm (Pad 1 V3 trench OSM `way/1549519359` only) |
-| Side service structure | Present | Present (`SM_Pad1_Structures`: GSE blast bunker, blast walls, berms, fencing, 4x 24 m floodlight masts, switchgear/HPU shelters, cryo pipe bridge) |
+| Side service structure & pad structures | Present (`SM_OLM_PadB` + `SM_Pad2_Structures`: trench-bridge piers, catwalk, 2 access stairs, split LOX/LCH4 BQDs, GSE bunker, switchgear shelter, blast walls, berms, fencing, 4x 24 m floodlights, cryo pipe bridge, deluge vault) | Present (`SM_Pad1_Structures`: GSE blast bunker, blast walls, berms, fencing, 4x 24 m floodlight masts, switchgear/HPU shelters, cryo pipe bridge) |
 | Pad 1 OLP-1 6-legged launch mount | N/A (Pad 2 uses trench piers) | Present (`SM_OLM_PadA`: 6 splayed legs, 21.8 m ring deck, 20 clamps, BQD hood, Flights 2-11 steel deluge plate, catwalk & 2 access stairs) |
 
 ## 3. Dimension & offset checks (`docs/env-checks/starbase-dims-check.csv`)

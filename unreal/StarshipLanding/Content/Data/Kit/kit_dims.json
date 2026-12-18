@@ -1255,5 +1255,229 @@
   },
   "pad1_structures_notes": {
     "not_visible_in_references": "Subsurface cable/pipe vault interiors, internal GSE bunker valve manifolds, and the uninstalled Dec 2026 V3 OLP-1 flame diverter are not visible in references; SM_OLM_PadA and SM_Pad1_Structures model the complete operational 6-legged Pad 1 (OLP-1) launch mount and surrounding pad structures documented in SpaceX Critical Path (09:30-10:00) and Test Like You Fly to support launch-sequence steps 2 (booster lift), 3 (static fire), 4 (ship stacking), and 5 (launch)."
+  },
+  "pad2_olm": {
+    "deck_top_height_m": {
+      "value": 18.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 (OLP-2) trench-bridge OLM deck elevation above concrete apron, matching shared.olm_deck_height_m (SpaceX Flight 13/14 @SpaceX clips x_f13_stack_2077756272489664513.mp4 & x_f14_slomo_1_2105002201433231360.mp4).",
+      "verified": false
+    },
+    "deck_ring_thickness_m": {
+      "value": 3.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 annular steel/water-cooled OLM deck ring thickness spanning the flame-trench piers (SpaceX Flight 14 x_f14_slomo_2_2105002201437368321.mp4).",
+      "verified": false
+    },
+    "deck_outer_radius_m": {
+      "value": 11.5,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 OLM ring deck outer radius matching shared.olm_ring_outer_radius_m (SpaceX Flight 13/14 Pad 2 clips).",
+      "verified": false
+    },
+    "deck_inner_radius_m": {
+      "value": 5.4,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1486752423",
+      "method": "Half of OSM inner exhaust aperture diameter on Pad 2 multipolygon relation/20300851 (10.78 m x 10.81 m circular opening, clearing 9.0 m Super Heavy vehicle).",
+      "verified": true
+    },
+    "trench_bridge_span_x_m": {
+      "value": 28.92,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1486731987",
+      "method": "OSM outer member way/1486731987 of Pad 2 relation/20300851 (28.92 m x 28.89 m main OLM-2 trench-bridge deck footprint).",
+      "verified": true
+    },
+    "trench_bridge_span_y_m": {
+      "value": 40.26,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1486752422",
+      "method": "OSM outer member way/1486752422 of Pad 2 relation/20300851 (40.26 m x 26.46 m OLM-2 trench-bridge + service wing span).",
+      "verified": true
+    },
+    "pier_count": {
+      "value": 4,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Four reinforced concrete trench-bridge deck piers flanking the Pad 2 flame trench walls (SpaceX Flight 14 x_f14_slomo_1 & x_f14_slomo_2).",
+      "verified": false
+    },
+    "pier_width_m": {
+      "value": 4.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Reinforced concrete trench-bridge pier square section width supporting the Pad 2 OLM deck.",
+      "verified": false
+    },
+    "hold_down_clamp_count": {
+      "value": 20,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "20 Super Heavy hold-down/support clamps arrayed around the Pad 2 OLM inner deck aperture (matching shared.olm_clamp_count).",
+      "verified": false
+    },
+    "split_bqd_count": {
+      "value": 2,
+      "unit": "count",
+      "provenance": "source: https://www.nasaspaceflight.com/2025/08/starbase-pad-2-advancements-pad-1/",
+      "method": "NASASpaceFlight Pad 2 technical coverage: split LOX and LCH4 Booster Quick Disconnects mounted opposite Tower 2 (+X side of OLM-2).",
+      "verified": true
+    },
+    "bqd_hood_width_m": {
+      "value": 2.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Each split LOX/LCH4 BQD protective blast hood width on the +X face of OLM-2 (SpaceX Flight 13/14 Pad 2 clips).",
+      "verified": false
+    },
+    "bqd_hood_depth_m": {
+      "value": 3.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Each split LOX/LCH4 BQD protective blast hood radial depth on OLM-2.",
+      "verified": false
+    },
+    "bqd_hood_height_m": {
+      "value": 4.4,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Each split LOX/LCH4 BQD blast hood height above the 18.0 m OLM-2 deck (top at 22.4 m).",
+      "verified": false
+    },
+    "catwalk_outer_radius_m": {
+      "value": 12.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Steel perimeter maintenance catwalk and handrail ring encircling the Pad 2 OLM deck (1.3 m cantilevered outside 11.5 m ring).",
+      "verified": false
+    },
+    "access_stair_count": {
+      "value": 2,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Dual steel access stair flights with intermediate landings climbing the Pad 2 trench-wall flank to the OLM-2 deck and side service structure.",
+      "verified": false
+    },
+    "service_structure_length_m": {
+      "value": 11.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 side service structure length along X on the +Y flank of OLM-2.",
+      "verified": false
+    },
+    "service_structure_width_m": {
+      "value": 5.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 side service structure width along Y on the +Y flank of OLM-2.",
+      "verified": false
+    }
+  },
+  "pad2_structures": {
+    "apron_width_x_m": {
+      "value": 60.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 reinforced concrete apron span along the Tower 2 to OLM-2 axis (SpaceX Flight 13 x_f13_stack_2077756272489664513.mp4 00:02 & Flight 14 x_f14_slomo_2 00:01).",
+      "verified": false
+    },
+    "apron_length_y_m": {
+      "value": 72.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 concrete apron span along the flame trench axis (52 m trench plus 10 m north/south exhaust exit aprons; SpaceX Flight 14 x_f14_slomo_1 & x_f14_slomo_2).",
+      "verified": false
+    },
+    "blast_wall_height_m": {
+      "value": 4.5,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Reinforced concrete perimeter blast and deflection walls flanking Pad 2 GSE zones (SpaceX Flight 13 x_f13_stack_2077756272489664513.mp4 00:02).",
+      "verified": false
+    },
+    "lox_gse_length_m": {
+      "value": 47.73,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1290585483",
+      "method": "OSM Pad 2 LOX GSE industrial building/yard main span (47.73 m x 19.15 m; located at Pad 2 local XY = (-59.0, 205.5) m).",
+      "verified": true
+    },
+    "lox_gse_width_m": {
+      "value": 19.15,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1290585483",
+      "method": "OSM Pad 2 LOX GSE industrial building/yard width.",
+      "verified": true
+    },
+    "ch4_gse_length_m": {
+      "value": 60.46,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1290585484",
+      "method": "OSM Pad 2 CH4 GSE rectangular industrial facility length (60.46 m x 21.91 m; located at Pad 2 local XY = (-36.3, 187.0) m).",
+      "verified": true
+    },
+    "ch4_gse_width_m": {
+      "value": 21.91,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1290585484",
+      "method": "OSM Pad 2 CH4 GSE rectangular industrial facility width.",
+      "verified": true
+    },
+    "power_comms_length_m": {
+      "value": 33.83,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1290585481",
+      "method": "OSM Pad 2 Power & Comms building length (33.83 m x 9.12 m; located at Pad 2 local XY = (-126.4, 100.3) m).",
+      "verified": true
+    },
+    "power_comms_width_m": {
+      "value": 9.12,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1290585481",
+      "method": "OSM Pad 2 Power & Comms building width.",
+      "verified": true
+    },
+    "gse_bunker_height_m": {
+      "value": 5.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 concrete GSE valve/HPU bunker and switchgear shelter height along the pad perimeter (SpaceX Flight 13 x_f13_stack_2077756272489664513.mp4 00:02).",
+      "verified": false
+    },
+    "perimeter_fence_height_m": {
+      "value": 2.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 perimeter security fence height matching Starbase pad standard.",
+      "verified": false
+    },
+    "floodlight_mast_count": {
+      "value": 4,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Four perimeter floodlight masts illuminating Pad 2 during night stacking and launch prep (SpaceX Flight 13 x_f13_stack_2077756272489664513.mp4 00:02).",
+      "verified": false
+    },
+    "floodlight_mast_height_m": {
+      "value": 24.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 perimeter floodlight mast height (~24 m Starbase pad standard; SpaceX Flight 13 x_f13_stack_2077756272489664513.mp4 00:02, +-12%).",
+      "verified": false
+    },
+    "berm_height_m": {
+      "value": 2.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Sloped concrete/earthen coastal perimeter berm around Pad 2 mudflat boundary (SpaceX Flight 14 x_f14_slomo_1_2105002201433231360.mp4 00:01).",
+      "verified": false
+    }
+  },
+  "pad2_structures_notes": {
+    "not_visible_in_references": "Subsurface cable/pipe vault interiors, internal LOX/CH4/Power & Comms bunker valve manifolds, and subterranean deluge culvert routing beneath the Pad 2 apron are not visible in references. OSM Pad 2 off-pad GSE facilities (way/1290585483 Pad 2 LOX GSE, way/1290585484 Pad 2 CH4 GSE, way/1290585481 Pad 2 Power & Comms) sit 160-215 m from OLM-2 in the Starbase GSE corridor; SM_OLM_PadB and SM_Pad2_Structures model the complete as-built Pad 2 (OLP-2) trench-bridge launch mount, split water-cooled flame deflector, split LOX/LCH4 BQDs, access stairs, service structure, apron, blast walls, berms, fencing, 4x 24 m floodlight masts, local pad-side GSE bunker/switchgear shelters, elevated cryo pipe bridge, and deluge tie-in manifold to support launch-sequence steps 2 (booster lift), 3 (static fire), 4 (ship stacking), 5 (launch), and 7 (ship chopstick catch)."
   }
 }
