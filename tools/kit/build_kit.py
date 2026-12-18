@@ -428,22 +428,35 @@ def build_deluge_deflector_pad_b(dims: dict) -> MeshBuilder:
 
 
 def build_olm_pad_b(dims: dict) -> MeshBuilder:
-    """Starbase Pad B (OLP-2) Orbital Launch Mount — as built.
+    """Complete Starbase Pad B (OLP-2) Orbital Launch Mount — as built (Issue #40).
 
     Includes: concrete flame trench with stainless cladding, split water-cooled deflector
-    (two ribbed buckets + water-cooled ridge cap + supply mains), OLM deck ring, 20 hold-down
-    clamps, water-cooled deluge plate & 20 radial outlets, beneath-deck ring header, split
-    LOX/LCH4 booster QDs opposite the tower (+X), and side service structure.
+    (two ribbed buckets + water-cooled ridge cap + supply mains), four reinforced trench-bridge
+    piers & cross-girders, OLM annular ring deck (OSM way/1486752423 10.8 m inner aperture),
+    20 hold-down clamps, water-cooled deluge plate & 20 radial outlets, beneath-deck ring header,
+    split LOX/LCH4 booster QDs with blast hoods & umbilical arms opposite the tower (+X),
+    perimeter service catwalk + handrails, 2 steel access stair towers with landings, and
+    multi-level +Y side service structure.
     """
     sh = dims["shared"]
     dg = dims["deluge"]
-    r_out = val(sh["olm_ring_outer_radius_m"])
-    r_in = val(sh["olm_ring_inner_radius_m"])
-    deck_z = val(sh["olm_deck_height_m"])
-    clamps = int(val(sh["olm_clamp_count"]))
+    p2 = dims["pad2_olm"]
+    r_out = val(p2["deck_outer_radius_m"])
+    r_in = val(p2["deck_inner_radius_m"])
+    deck_z = val(p2["deck_top_height_m"])
+    ring_t = val(p2["deck_ring_thickness_m"])
+    clamps = int(val(p2["hold_down_clamp_count"]))
     tr_l = val(sh["trench_length_m"])
     tr_w = val(sh["trench_width_m"])
     tr_h = val(sh["trench_wall_height_m"])
+    pier_w = val(p2["pier_width_m"])
+    bridge_x = val(p2["trench_bridge_span_x_m"])
+    bqd_w = val(p2["bqd_hood_width_m"])
+    bqd_d = val(p2["bqd_hood_depth_m"])
+    bqd_h = val(p2["bqd_hood_height_m"])
+    cat_r = val(p2["catwalk_outer_radius_m"])
+    svc_l = val(p2["service_structure_length_m"])
+    svc_w = val(p2["service_structure_width_m"])
     plate_r_out = val(dg["pad2_deluge_plate_outer_radius_m"])
     plate_t = val(dg["pad2_deluge_plate_thickness_m"])
     hdr_r = val(dg["pad2_deluge_header_radius_m"])
@@ -464,16 +477,33 @@ def build_olm_pad_b(dims: dict) -> MeshBuilder:
     # Stainless-clad flame trench liners, split water-cooled deflector, and twin supply mains
     _add_pad_b_deluge_deflector(mb, dims)
 
-    # Heavy OLM deck piers spanning from trench walls up to deck_z
+    # Four heavy reinforced concrete trench-bridge piers spanning from apron/trench walls up to deck_z
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
-            mb.add_box((sx * (r_out * 0.78), sy * (r_out * 0.62), deck_z * 0.5), (4.6, 4.6, deck_z), "MI_KitConcrete")
+            mb.add_box((sx * (r_out * 0.78), sy * (r_out * 0.62), deck_z * 0.5), (pier_w, pier_w, deck_z), "MI_KitConcrete")
+    # Heavy trench-bridge concrete/steel cross-girders spanning X across the flame trench under the ring deck
+    for sy in (-1.0, 1.0):
+        mb.add_box((0.0, sy * (r_out * 0.62), deck_z - ring_t - 1.1), (bridge_x * 0.84, 2.2, 2.2), "MI_KitConcrete")
+        mb.add_box((0.0, sy * (r_out * 0.62), deck_z - ring_t - 2.3), (bridge_x * 0.76, 1.6, 0.45), "MI_KitSteel_Dark")
 
-    # Main OLM annular ring deck (thickness 3.0 m, top at deck_z)
-    mb.add_ring((0.0, 0.0, deck_z - 3.0), r_in, r_out, 3.0, "MI_KitSteel_Dark", segments=24)
-    # Water-cooled steel deck plate collar + deluge manifold ring around aperture
-    mb.add_ring((0.0, 0.0, deck_z), r_in - 0.3, plate_r_out, plate_t, "MI_KitDeluge_Steel", segments=24)
-    mb.add_ring((0.0, 0.0, deck_z + plate_t), r_in - 0.25, r_in + 0.55, 0.18, "MI_KitHeatStain", segments=24)
+    # Main OLM annular ring deck (thickness ring_t, top at deck_z)
+    mb.add_ring((0.0, 0.0, deck_z - ring_t), r_in, r_out, ring_t, "MI_KitSteel_Dark", segments=24)
+    # Water-cooled steel deck plate collar + deluge manifold ring around exhaust aperture
+    mb.add_ring((0.0, 0.0, deck_z), r_in - 0.15, plate_r_out, plate_t, "MI_KitDeluge_Steel", segments=24)
+    mb.add_ring((0.0, 0.0, deck_z + plate_t), r_in - 0.12, r_in + 0.55, 0.18, "MI_KitHeatStain", segments=24)
+
+    # Perimeter steel service catwalk deck + safety handrail ring around OLM-2
+    mb.add_ring((0.0, 0.0, deck_z - 0.25), r_out, cat_r, 0.25, "MI_KitSteel_Painted", segments=24)
+    rail_segs = 24
+    for i in range(rail_segs):
+        a0 = 2.0 * math.pi * i / rail_segs
+        a1 = 2.0 * math.pi * (i + 1) / rail_segs
+        p0 = ((cat_r - 0.08) * math.cos(a0), (cat_r - 0.08) * math.sin(a0))
+        p1 = ((cat_r - 0.08) * math.cos(a1), (cat_r - 0.08) * math.sin(a1))
+        mb.add_beam((p0[0], p0[1], deck_z + 1.10), (p1[0], p1[1], deck_z + 1.10), 0.06, 0.06, "MI_KitSteel_Painted")
+        mb.add_beam((p0[0], p0[1], deck_z + 0.55), (p1[0], p1[1], deck_z + 0.55), 0.05, 0.05, "MI_KitSteel_Painted")
+        if i % 2 == 0:
+            mb.add_beam((p0[0], p0[1], deck_z), (p0[0], p0[1], deck_z + 1.12), 0.07, 0.07, "MI_KitSteel_Dark")
 
     # 20 Booster hold-down clamps + 20 radial water deluge outlet nozzles arrayed around inner ring
     for i in range(clamps):
@@ -487,11 +517,20 @@ def build_olm_pad_b(dims: dict) -> MeshBuilder:
         mb.add_tube(((r_out - 0.8) * ca, (r_out - 0.8) * sa, deck_z - 1.2),
                     ((r_in + 0.15) * ca, (r_in + 0.15) * sa, deck_z - 0.55), 0.24, "MI_KitDeluge_WaterTank", 8)
 
-    # Split LOX and LCH4 Booster Quick Disconnects (BQDs) opposite the tower (+X side of mount)
-    for sy in (-1.0, 1.0):
-        mb.add_box((r_out + 1.6, sy * 3.8, deck_z + 1.8), (3.6, 2.8, 4.4), "MI_KitSteel_Painted")
-        mb.add_box((r_in + 1.8, sy * 3.2, deck_z + 2.2), (3.8, 1.9, 2.8), "MI_KitHeatStain")
-        mb.add_tube((r_out + 2.4, sy * 3.8, 0.5), (r_out + 2.4, sy * 3.8, deck_z + 1.5), 0.45, "MI_KitSteel_Painted", 10)
+    # Split LOX (-Y) and LCH4 (+Y) Booster Quick Disconnects (BQDs) opposite Tower 2 (+X side)
+    for sy, cryo_mat in ((-1.0, "MI_KitCryo_LOX"), (1.0, "MI_KitCryo_CH4")):
+        # Armored BQD blast hood (top at deck_z + bqd_h)
+        mb.add_box((r_out + 1.6, sy * 3.8, deck_z + bqd_h * 0.5), (bqd_d, bqd_w, bqd_h), "MI_KitSteel_Painted")
+        # Heat-shielded inner umbilical shroud reaching toward booster skirt
+        mb.add_box((r_in + 2.0, sy * 3.2, deck_z + bqd_h * 0.48), (3.8, 1.9, bqd_h * 0.64), "MI_KitHeatStain")
+        # Articulated propellant umbilical coupler beam
+        mb.add_beam((r_out + 0.4, sy * 3.5, deck_z + 1.6), (r_in + 0.6, sy * 2.8, deck_z + 2.2), 0.55, 0.55, cryo_mat)
+        # Vertical insulated cryogenic riser + jacketed feed pipe up into BQD hood
+        mb.add_tube((r_out + 2.4, sy * 3.8, 0.5), (r_out + 2.4, sy * 3.8, deck_z + bqd_h * 0.55), 0.48, cryo_mat, 10)
+        mb.add_tube((r_out + 3.1, sy * 4.5, 0.5), (r_out + 3.1, sy * 4.5, deck_z + bqd_h * 0.40), 0.26, "MI_KitSteel_Dark", 8)
+        # Horizontal cryogenic propellant feed lines across pad apron into split BQDs
+        mb.add_tube((r_out + 2.4, sy * 3.8, 1.4), (27.5, sy * 3.8, 1.4), 0.44, cryo_mat, segments=8)
+        mb.add_tube((r_out + 2.4, sy * 5.1, 1.4), (27.5, sy * 5.1, 1.4), 0.34, "MI_KitSteel_Dark", segments=8)
 
     # High-pressure water deluge ring header pipe beneath OLM deck + 20 vertical feed risers
     hdr_z = deck_z - 3.9
@@ -513,19 +552,33 @@ def build_olm_pad_b(dims: dict) -> MeshBuilder:
             mb.add_beam((sx * (r_out * 0.82), sy * (r_out * 0.65), deck_z - 7.5),
                         (sx * (r_out * 0.95), sy * (r_out * 0.30), deck_z - 2.6), 0.65, 0.65, "MI_KitSteel_Dark")
 
-    # Horizontal cryogenic propellant feed lines across pad apron into split BQDs
-    for sy in (-1.0, 1.0):
-        mb.add_tube((r_out + 2.4, sy * 3.8, 1.4), (27.5, sy * 3.8, 1.4), 0.42, "MI_KitSteel_Painted", segments=8)
-        mb.add_tube((r_out + 2.4, sy * 5.1, 1.4), (27.5, sy * 5.1, 1.4), 0.34, "MI_KitSteel_Dark", segments=8)
+    # Side service structure beside mount (+Y flank) with mid-level & roof work platforms + handrails
+    svc_y = r_out + 5.5
+    mb.add_box((0.0, svc_y, deck_z * 0.48), (svc_l, svc_w, deck_z * 0.96), "MI_KitSteel_Dark")
+    mb.add_box((0.0, svc_y, deck_z * 0.50), (svc_l + 0.6, svc_w + 0.6, 0.4), "MI_KitSteel_Painted")
+    mb.add_box((0.0, svc_y, deck_z + 0.4), (svc_l + 0.4, svc_w + 0.4, 0.8), "MI_KitSteel_Painted")
+    # Roof equipment skids & perimeter handrails
+    mb.add_box((-2.6, svc_y, deck_z + 1.5), (3.4, 2.4, 1.5), "MI_KitSteel_Dark")
+    mb.add_box((2.8, svc_y, deck_z + 1.3), (2.8, 2.2, 1.1), "MI_KitSteel_Painted")
+    for sy_r in (svc_y - svc_w * 0.5, svc_y + svc_w * 0.5):
+        mb.add_beam((-svc_l * 0.5, sy_r, deck_z + 1.9), (svc_l * 0.5, sy_r, deck_z + 1.9), 0.08, 0.08, "MI_KitSteel_Painted")
 
-    # Side service structure beside mount (+Y flank) with roof handrails
-    mb.add_box((0.0, r_out + 5.5, deck_z * 0.48), (11.0, 5.2, deck_z * 0.96), "MI_KitSteel_Dark")
-    mb.add_box((0.0, r_out + 5.5, deck_z + 0.6), (11.4, 5.6, 0.8), "MI_KitSteel_Painted")
-    for sy_r in (r_out + 2.9, r_out + 8.1):
-        mb.add_beam((-5.4, sy_r, deck_z + 2.0), (5.4, sy_r, deck_z + 2.0), 0.08, 0.08, "MI_KitSteel_Painted")
+    # Two steel access stair flights with intermediate landings climbing from apron to OLM-2 catwalk
+    for sx in (-1.0, 1.0):
+        st_x = sx * (tr_w * 0.5 + wall_t + 1.8)
+        # Lower flight: apron (Y=19.5, Z=0.4) -> mid landing (Y=14.2, Z=deck_z*0.5)
+        mb.add_beam((st_x, 19.5, 0.4), (st_x, 14.2, deck_z * 0.5), 1.35, 0.35, "MI_KitSteel_Dark")
+        mb.add_beam((st_x - 0.65, 19.5, 1.45), (st_x - 0.65, 14.2, deck_z * 0.5 + 1.05), 0.07, 0.07, "MI_KitSteel_Painted")
+        mb.add_beam((st_x + 0.65, 19.5, 1.45), (st_x + 0.65, 14.2, deck_z * 0.5 + 1.05), 0.07, 0.07, "MI_KitSteel_Painted")
+        # Intermediate steel landing platform + support columns
+        mb.add_box((st_x, 13.5, deck_z * 0.5), (2.2, 2.0, 0.25), "MI_KitSteel_Painted")
+        mb.add_beam((st_x, 13.5, 0.0), (st_x, 13.5, deck_z * 0.5), 0.28, 0.28, "MI_KitSteel_Dark")
+        # Upper flight: mid landing (Y=12.8, Z=deck_z*0.5) -> OLM-2 catwalk (Y=8.2, Z=deck_z)
+        mb.add_beam((st_x, 12.8, deck_z * 0.5), (st_x, 8.2, deck_z), 1.35, 0.35, "MI_KitSteel_Dark")
+        mb.add_beam((st_x - 0.65, 12.8, deck_z * 0.5 + 1.05), (st_x - 0.65, 8.2, deck_z + 1.05), 0.07, 0.07, "MI_KitSteel_Painted")
+        mb.add_beam((st_x + 0.65, 12.8, deck_z * 0.5 + 1.05), (st_x + 0.65, 8.2, deck_z + 1.05), 0.07, 0.07, "MI_KitSteel_Painted")
 
     return mb
-
 
 def build_olm_pad_a(dims: dict) -> MeshBuilder:
     """Starbase Pad 1 (OLP-1) complete 6-legged Orbital Launch Mount (SpaceX Critical Path 09:35-10:00).
@@ -859,6 +912,115 @@ def build_pad1_structures(dims: dict) -> MeshBuilder:
 
     return mb
 
+
+
+def build_pad2_structures(dims: dict) -> MeshBuilder:
+    """Remaining Starbase Pad 2 (OLP-2) pad structures (Issue #40).
+
+    Anchored at the Pad 2 OLM origin (0, 0, 0) so TowerKitActor attaches it directly alongside SM_OLM_PadB.
+    Includes: extended concrete apron & north/south flame-trench exhaust exit aprons, reinforced
+    blast walls, coastal perimeter berms, security perimeter fencing & gate, 4x 24 m floodlight
+    masts with emissive luminaire banks, pad-side GSE valve/HPU bunker & Power/Comms switchgear
+    shelter, elevated cryogenic propellant pipe bridge, deluge tie-in header vault, and elevated
+    steel maintenance walkways.
+    """
+    ps = dims["pad2_structures"]
+    ap_x = val(ps["apron_width_x_m"])
+    ap_y = val(ps["apron_length_y_m"])
+    bw_h = val(ps["blast_wall_height_m"])
+    gse_h = val(ps["gse_bunker_height_m"])
+    fence_h = val(ps["perimeter_fence_height_m"])
+    mast_h = val(ps["floodlight_mast_height_m"])
+    berm_h = val(ps["berm_height_m"])
+
+    mb = MeshBuilder()
+
+    # Extended Pad 2 concrete apron & north/south flame-trench exhaust exit aprons
+    mb.add_box((0.0, 0.0, -0.35), (ap_x, ap_y, 0.7), "MI_KitConcrete")
+    for sy in (-1.0, 1.0):
+        # Reinforced flame-trench exhaust exit slabs beyond the 52 m trench walls
+        mb.add_box((0.0, sy * (ap_y * 0.5 - 4.5), 0.12), (24.0, 11.0, 0.24), "MI_KitHeatStain")
+
+    # Reinforced concrete perimeter blast walls protecting GSE shelters & roadway from trench exhaust
+    mb.add_box((ap_x * 0.5 - 1.2, 0.0, bw_h * 0.5), (1.3, ap_y * 0.74, bw_h), "MI_KitConcrete")
+    for sy in (-1.0, 1.0):
+        mb.add_box((14.0, sy * (ap_y * 0.5 - 1.4), bw_h * 0.5), (26.0, 1.2, bw_h), "MI_KitConcrete")
+        # Concrete blast wall pilaster buttresses
+        for bx in (4.0, 14.0, 24.0):
+            mb.add_box((bx, sy * (ap_y * 0.5 - 2.3), bw_h * 0.42), (1.0, 1.6, bw_h * 0.84), "MI_KitConcrete")
+
+    # Pad-side GSE cryogenic valve & HPU blast bunker (+X/+Y quadrant inside blast wall)
+    bk_x, bk_y = 22.0, 22.0
+    mb.add_box((bk_x, bk_y, gse_h * 0.5), (10.5, 16.0, gse_h), "MI_KitConcrete")
+    mb.add_box((bk_x, bk_y, gse_h + 0.35), (11.1, 16.6, 0.7), "MI_KitSteel_Dark")
+    # Armored roof vents & HVAC units
+    for vy in (-4.2, 0.0, 4.2):
+        mb.add_box((bk_x, bk_y + vy, gse_h + 1.15), (2.2, 1.8, 0.9), "MI_KitSteel_Painted")
+
+    # Pad-side Power & Comms / electrical switchgear shelter (+X/-Y quadrant)
+    sw_x, sw_y = 22.0, -21.5
+    mb.add_box((sw_x, sw_y, gse_h * 0.44), (9.0, 13.5, gse_h * 0.88), "MI_KitSteel_Painted")
+    mb.add_box((sw_x, sw_y, gse_h * 0.88 + 0.25), (9.4, 13.9, 0.5), "MI_KitSteel_Dark")
+    mb.add_box((sw_x - 4.7, sw_y, 1.4), (0.6, 3.2, 2.8), "MI_KitSteel_Dark")  # blast door
+
+    # Elevated cryogenic propellant pipe bridge (LOX, CH4, GN2) tying OLM-2 +X feed headers to pad edge
+    rack_x0, rack_x1 = 27.5, ap_x * 0.5 + 8.0
+    for bx in (28.5, 33.5, 37.5):
+        for sy_p in (-6.2, 6.2):
+            mb.add_beam((bx, sy_p, 0.0), (bx, sy_p, 4.6), 0.34, 0.34, "MI_KitSteel_Dark")
+        mb.add_beam((bx, -6.2, 4.4), (bx, 6.2, 4.4), 0.32, 0.32, "MI_KitSteel_Dark")
+    mb.add_tube((rack_x0, -3.8, 4.9), (rack_x1, -3.8, 4.9), 0.46, "MI_KitCryo_LOX", segments=10)
+    mb.add_tube((rack_x0,  3.8, 4.9), (rack_x1,  3.8, 4.9), 0.46, "MI_KitCryo_CH4", segments=10)
+    mb.add_tube((rack_x0,  0.0, 4.85), (rack_x1,  0.0, 4.85), 0.28, "MI_KitSteel_Painted", segments=8)
+
+    # Water deluge tie-in header vault & twin manifold mains on -X flank (linking to Starbase deluge farm)
+    dv_x = -26.5
+    mb.add_box((dv_x, 0.0, 1.5), (5.0, 10.0, 3.0), "MI_KitConcrete")
+    mb.add_box((dv_x, 0.0, 3.15), (5.4, 10.4, 0.35), "MI_KitDeluge_Steel")
+    for sy_d in (-2.4, 2.4):
+        mb.add_tube((dv_x - 8.0, sy_d, 1.15), (dv_x + 2.5, sy_d, 1.15), 0.56, "MI_KitDeluge_WaterTank", segments=10)
+
+    # Elevated steel maintenance walkways connecting GSE bunker, deluge vault, and OLM-2 stair bases
+    mb.add_box((19.5, 11.5, 0.55), (2.2, 10.0, 0.22), "MI_KitSteel_Painted")
+    mb.add_box((0.0, 22.8, 0.55), (26.0, 2.0, 0.22), "MI_KitSteel_Painted")
+    mb.add_beam((-13.0, 23.7, 1.55), (13.0, 23.7, 1.55), 0.06, 0.06, "MI_KitSteel_Painted")
+    mb.add_beam((-13.0, 21.9, 1.55), (13.0, 21.9, 1.55), 0.06, 0.06, "MI_KitSteel_Painted")
+
+    # Coastal earthen/concrete perimeter berms along Pad 2 mudflat boundary
+    berm_y = ap_y * 0.5 + 3.2
+    for sy in (-1.0, 1.0):
+        mb.add_box((0.0, sy * berm_y, berm_h * 0.5), (ap_x + 8.0, 4.6, berm_h), "MI_KitConcrete")
+    mb.add_box((ap_x * 0.5 + 3.4, 0.0, berm_h * 0.5), (4.6, ap_y + 4.0, berm_h), "MI_KitConcrete")
+
+    # Security perimeter fencing along +X and +-Y boundaries with steel posts & horizontal rails
+    fx = ap_x * 0.5 + 0.8
+    fy = ap_y * 0.5 + 0.6
+    for sy in (-1.0, 1.0):
+        mb.add_beam((-ap_x * 0.5, sy * fy, fence_h), (fx, sy * fy, fence_h), 0.07, 0.07, "MI_KitSteel_Dark")
+        mb.add_beam((-ap_x * 0.5, sy * fy, fence_h * 0.5), (fx, sy * fy, fence_h * 0.5), 0.06, 0.06, "MI_KitSteel_Dark")
+        for px in range(-28, 32, 6):
+            mb.add_beam((float(px), sy * fy, 0.0), (float(px), sy * fy, fence_h), 0.09, 0.09, "MI_KitSteel_Dark")
+    mb.add_beam((fx, -fy, fence_h), (fx, fy, fence_h), 0.07, 0.07, "MI_KitSteel_Dark")
+    mb.add_beam((fx, -fy, fence_h * 0.5), (fx, fy, fence_h * 0.5), 0.06, 0.06, "MI_KitSteel_Dark")
+    for py in range(-36, 40, 6):
+        mb.add_beam((fx, float(py), 0.0), (fx, float(py), fence_h), 0.09, 0.09, "MI_KitSteel_Dark")
+
+    # Four 24 m perimeter floodlight masts illuminating Pad 2 (SpaceX Flight 13 night stacking clip)
+    mast_coords = [
+        (-ap_x * 0.45, -ap_y * 0.44),
+        (-ap_x * 0.45,  ap_y * 0.44),
+        ( ap_x * 0.45, -ap_y * 0.44),
+        ( ap_x * 0.45,  ap_y * 0.44),
+    ]
+    for mx, my in mast_coords:
+        # Concrete plinth + tapered steel floodlight mast + luminaire crossarm
+        mb.add_box((mx, my, 0.6), (1.8, 1.8, 1.2), "MI_KitConcrete")
+        mb.add_tube((mx, my, 1.2), (mx, my, mast_h - 0.5), 0.30, "MI_KitSteel_Dark", segments=8)
+        yaw = math.degrees(math.atan2(-my, -mx))
+        mb.add_box((mx, my, mast_h - 0.45), (0.65, 3.6, 0.75), "MI_KitSteel_Painted", yaw_deg=yaw)
+        mb.add_box((mx, my, mast_h - 0.45), (0.72, 3.2, 0.55), "MI_KitEmissive_White", yaw_deg=yaw)
+
+    return mb
 
 def build_deluge_farm_starbase(dims: dict) -> MeshBuilder:
     """Modular Starbase water deluge tank & pump farm (OSM ways 1454334531-1454334538, 1527519851-1527519853).
@@ -1245,6 +1407,7 @@ BUILDERS = {
     "SM_OLM_PadA": build_olm_pad_a,
     "SM_Pad1_Structures": build_pad1_structures,
     "SM_OLM_PadB": build_olm_pad_b,
+    "SM_Pad2_Structures": build_pad2_structures,
     "SM_TankFarm_LOX": build_tank_farm_lox,
     "SM_TankFarm_CH4": build_tank_farm_ch4,
     "SM_TankFarm_Vertical": build_tank_farm_vertical,
@@ -1287,7 +1450,8 @@ def build_all(dims_path: Path = DEFAULT_DIMS, out_dir: Path = DEFAULT_OUT, only:
         tf_tris = p["SM_TankFarm_Starbase"]["triangles"] if "SM_TankFarm_Starbase" in p else 0
         df_tris = p["SM_DelugeFarm_Starbase"]["triangles"] if "SM_DelugeFarm_Starbase" in p else 0
         p1s_tris = p["SM_Pad1_Structures"]["triangles"] if "SM_Pad1_Structures" in p else 0
-        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris + p1s_tris
+        p2s_tris = p["SM_Pad2_Structures"]["triangles"] if "SM_Pad2_Structures" in p else 0
+        report["scene_instanced_triangles"] = t1_tris + t2_tris + tf_tris + df_tris + p1s_tris + p2s_tris
         report["triangle_budget"] = 1500000
     (out_dir / "kit_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report

@@ -141,6 +141,20 @@ def run_checks(report_path: Path = KIT_REPORT, write_csv: bool = True) -> list[d
         t1_offset = float(dims["variants"]["starbase_t1_upgrade"]["pad_offset_m"]["value"])
         add_abs("Pad 1 chopstick center reach vs pad offset", t1_offset, min(t1_reach, t1_offset), 3.0, "m", "OSM way 968227813 -> way 1549519359")
 
+    if "pad2_olm" in dims and "pad2_structures" in dims and "SM_OLM_PadB" in rep and "SM_Pad2_Structures" in rep:
+        p2 = dims["pad2_olm"]
+        ps2 = dims["pad2_structures"]
+        olm2_top = rep["SM_OLM_PadB"]["bounds_max_m"][2]
+        bqd2_top_target = float(p2["deck_top_height_m"]["value"]) + float(p2["bqd_hood_height_m"]["value"])
+        add_pct("Pad 2 OLM split BQD hood top height", bqd2_top_target, olm2_top, 2.0, "m", "SpaceX Flight 13/14 Pad 2 clips")
+        p2s_top = rep["SM_Pad2_Structures"]["bounds_max_m"][2]
+        add_pct("Pad 2 floodlight mast height", float(ps2["floodlight_mast_height_m"]["value"]), p2s_top, 2.0, "m", "SpaceX Flight 13 night stacking clip")
+        t2_reach = 6.4 + float(dims["variants"]["starbase_t2_asbuilt"]["chopstick_length_m"]["value"])
+        t2_offset = float(dims["variants"]["starbase_t2_asbuilt"]["pad_offset_m"]["value"])
+        add_abs("Pad 2 chopstick center reach vs pad offset", t2_offset, t2_reach, 3.0, "m", "OSM way 1207227015 -> relation 20300851")
+        inner_diam = 2.0 * float(p2["deck_inner_radius_m"]["value"])
+        add_pct("Pad 2 OLM exhaust aperture diameter", 10.80, inner_diam, 2.0, "m", "OSM way 1486752423")
+
     if write_csv:
         OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
         with OUT_CSV.open("w", newline="", encoding="utf-8") as f:

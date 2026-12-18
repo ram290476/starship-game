@@ -21,3 +21,7 @@ Deluge farm pad Y span (39.2 m tanks + apron),49.2,49.2,m,0.00%,<= 2.0%,True,OSM
 Pad 1 OLM BQD hood top height,27.9,27.9,m,0.00%,<= 2.0%,True,SpaceX Critical Path 09:35/10:00
 Pad 1 floodlight mast height,24.0,24.125,m,0.52%,<= 2.0%,True,SpaceX Test Like You Fly 12:05
 Pad 1 chopstick center reach vs pad offset,32.67,32.67,m,0.000 m,<= 3.0 m,True,OSM way 968227813 -> way 1549519359
+Pad 2 OLM split BQD hood top height,22.4,22.4,m,0.00%,<= 2.0%,True,SpaceX Flight 13/14 Pad 2 clips
+Pad 2 floodlight mast height,24.0,23.925,m,0.31%,<= 2.0%,True,SpaceX Flight 13 night stacking clip
+Pad 2 chopstick center reach vs pad offset,35.42,35.4,m,0.020 m,<= 3.0 m,True,OSM way 1207227015 -> relation 20300851
+Pad 2 OLM exhaust aperture diameter,10.8,10.8,m,0.00%,<= 2.0%,True,OSM way 1486752423
