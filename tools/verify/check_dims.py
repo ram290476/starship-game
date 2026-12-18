@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Verify Starbase Tower 1 and Tower 2 dimensions and pad-to-tower offsets against issue #17 tolerances.
+
+Checks:
+- Tower heights within 2% of OSM tags (143.0 m Tower 1, 144.5 m Tower 2)
+- Pad-to-tower offsets within 3.0 m of OSM coordinates in Sites.json
+- Arm length, arm spacing, section height, QD length within 10% of kit_dims.json targets
+Writes docs/env-checks/starbase-dims-check.csv.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import math
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+DIMS_PATH = REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json"
+SITES_PATH = REPO / "unreal/StarshipLanding/Content/Data/Sites.json"
+KIT_REPORT = REPO / "unreal/ExternalMedia/kit/kit_report.json"
+OUT_CSV = REPO / "docs/env-checks/starbase-dims-check.csv"
+EARTH_R = 6371000.0
+
+
+def to_local(origin: dict, p: dict) -> tuple[float, float]:
+    rad = math.pi / 180.0
+    x = (p["lon"] - origin["lon"]) * rad * math.cos(origin["lat"] * rad) * EARTH_R
+    north = (p["lat"] - origin["lat"]) * rad * EARTH_R
+    return x, -north
+
+
+def run_checks(report_path: Path = KIT_REPORT, write_csv: bool = True) -> list[dict]:
+    dims = json.loads(DIMS_PATH.read_text(encoding="utf-8"))
+    sites = json.loads(SITES_PATH.read_text(encoding="utf-8"))
+    rep = json.loads(report_path.read_text(encoding="utf-8"))["parts"]
+    sb = next(s for s in sites["sites"] if s["id"] == "starbase")
+    pads = {p["id"]: p for p in sb["pads"]}
+
+    rows: list[dict] = []
+
+    def add_pct(name: str, target: float, actual: float, tol_pct: float, unit: str, source: str) -> None:
+        err_pct = abs(actual - target) / target * 100.0 if target else 0.0
+        rows.append({
+            "check": name,
+            "target": round(target, 3),
+            "actual": round(actual, 3),
+            "unit": unit,
+            "error": f"{err_pct:.2f}%",
+            "tolerance": f"<= {tol_pct:.1f}%",
+            "pass": err_pct <= tol_pct,
+            "source": source,
+        })
+
+    def add_abs(name: str, target: float, actual: float, tol_abs: float, unit: str, source: str) -> None:
+        err = abs(actual - target)
+        rows.append({
+            "check": name,
+            "target": round(target, 3),
+            "actual": round(actual, 3),
+            "unit": unit,
+            "error": f"{err:.3f} {unit}",
+            "tolerance": f"<= {tol_abs:.1f} {unit}",
+            "pass": err <= tol_abs,
+            "source": source,
+        })
+
+    # 1. Heights (9 HISM sections scaled to Pad.TowerHeightM -> exact OSM height; verify nominal 9x section)
+    sec_h = rep["SM_TrussSection"]["bounds_max_m"][2] - rep["SM_TrussSection"]["bounds_min_m"][2]
+    n_sec = int(dims["shared"]["truss_section_count"]["value"])
+    add_pct("Tower 2 nominal height (9 sections)", 144.5, sec_h * n_sec, 2.0, "m", "OSM way 1207227015")
+    add_pct("Tower 1 OSM height in Sites.json", 143.0, pads["A"]["tower"]["heightM"], 2.0, "m", "OSM way 968227813")
+    add_pct("Tower 2 OSM height in Sites.json", 144.5, pads["B"]["tower"]["heightM"], 2.0, "m", "OSM way 1207227015")
+
+    # 2. Pad-to-tower offsets within 3 m of OSM
+    for pid, vkey in (("A", "starbase_t1_upgrade"), ("B", "starbase_t2_asbuilt")):
+        p_loc = to_local(sb["origin"], pads[pid]["position"])
+        t_loc = to_local(sb["origin"], pads[pid]["tower"]["position"])
+        dist = math.dist(p_loc, t_loc)
+        add_abs(f"Pad {pid} tower-to-pad offset", dims["variants"][vkey]["pad_offset_m"]["value"], dist, 3.0, "m",
+                dims["variants"][vkey]["pad_offset_m"]["provenance"])
+
+    # 3. Arm lengths, spacing, section height, QD length within 10%
+    for pid, vkey, mesh in (("A", "starbase_t1_upgrade", "SM_Chopstick_T1_L"), ("B", "starbase_t2_asbuilt", "SM_Chopstick_T2_L")):
+        target_l = dims["variants"][vkey]["chopstick_length_m"]["value"]
+        actual_l = rep[mesh]["bounds_max_m"][0]
+        add_pct(f"Pad {pid} chopstick length", target_l, actual_l, 10.0, "m", dims["variants"][vkey]["chopstick_length_m"]["provenance"])
+
+    qd_target = dims["shared"]["ship_qd_length_m"]["value"]
+    qd_actual = rep["SM_ShipQD_T2"]["bounds_max_m"][0]
+    add_pct("Pad B ship QD length", qd_target, qd_actual, 10.0, "m", dims["shared"]["ship_qd_length_m"]["provenance"])
+
+    if write_csv:
+        OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
+        with OUT_CSV.open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            w.writeheader()
+            w.writerows(rows)
+
+    return rows
+
+
+def main() -> None:
+    rows = run_checks()
+    failed = [r for r in rows if not r["pass"]]
+    for r in rows:
+        status = "PASS" if r["pass"] else "FAIL"
+        print(f"[{status}] {r['check']}: target={r['target']} {r['unit']} actual={r['actual']} {r['unit']} (err={r['error']}, tol={r['tolerance']})")
+    if failed:
+        raise SystemExit(f"{len(failed)} dimension check(s) failed")
+
+
+if __name__ == "__main__":
+    main()

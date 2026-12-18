@@ -244,6 +244,30 @@ class Kit(unittest.TestCase):
         self.assertEqual(pads["B"].get("towerVariant"), "starbase_t2_asbuilt")
         self.assertEqual(pads["B"].get("mountVariant"), "starbase_olm2_asbuilt")
 
+
+    def test_tower_kit_parts_and_dimension_tolerances(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        sys.path.insert(0, str(REPO / "tools" / "verify"))
+        import build_kit  # noqa: E402
+        import check_dims  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as d:
+            rep = build_kit.build_all(out_dir=Path(d))
+            for part in ("SM_TrussSection", "SM_TowerCrown", "SM_CarriageRails", "SM_ElevatorShaft",
+                         "SM_ElevatorCar", "SM_Carriage", "SM_Chopstick_T1_L", "SM_Chopstick_T1_R",
+                         "SM_Chopstick_T2_L", "SM_Chopstick_T2_R", "SM_ShipQD_T1", "SM_ShipQD_T2"):
+                self.assertIn(part, rep["parts"], part)
+                self.assertGreater(rep["parts"][part]["triangles"], 0, part)
+            # Pad B chopsticks must be shorter than Pad A placeholder (Wikipedia)
+            self.assertLess(
+                rep["parts"]["SM_Chopstick_T2_L"]["bounds_max_m"][0],
+                rep["parts"]["SM_Chopstick_T1_L"]["bounds_max_m"][0],
+            )
+            rows = check_dims.run_checks(report_path=Path(d) / "kit_report.json", write_csv=False)
+            for r in rows:
+                self.assertTrue(r["pass"], f"failed dim check: {r}")
+
     def test_glb_build_valid_and_deterministic(self):
         import tempfile
         sys.path.insert(0, str(REPO / "tools" / "kit"))
