@@ -122,6 +122,8 @@ void FSiteDatabase::Load()
 				Pad.bShipCatch = Pad.bHasTower && !StringOr(PO, TEXT("shipCatchSource")).IsEmpty();
 				Pad.Status = StringOr(PO, TEXT("status"));
 				Pad.Source = StringOr(PO, TEXT("statusSource"));
+				Pad.TowerVariant = StringOr(PO, TEXT("towerVariant"));
+				Pad.MountVariant = StringOr(PO, TEXT("mountVariant"));
 				Site.Pads.Add(Pad);
 			}
 			const TSharedPtr<FJsonObject>* TankPtr = nullptr;

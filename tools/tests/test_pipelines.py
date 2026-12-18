@@ -234,6 +234,16 @@ class Kit(unittest.TestCase):
         self.assertFalse(t1["ship_catch_capable"])
         self.assertTrue(t2["ship_catch_capable"])
 
+
+    def test_starbase_pad_variants_in_sites_json(self):
+        sb = site("starbase")
+        pads = {p["id"]: p for p in sb["pads"]}
+        self.assertEqual(pads["A"].get("towerVariant"), "starbase_t1_upgrade")
+        self.assertEqual(pads["A"].get("mountVariant"), "starbase_olm1_upgrade")
+        self.assertIn("Dec 2026", pads["A"].get("status", ""))
+        self.assertEqual(pads["B"].get("towerVariant"), "starbase_t2_asbuilt")
+        self.assertEqual(pads["B"].get("mountVariant"), "starbase_olm2_asbuilt")
+
     def test_glb_build_valid_and_deterministic(self):
         import tempfile
         sys.path.insert(0, str(REPO / "tools" / "kit"))
