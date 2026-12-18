@@ -31,6 +31,18 @@
 			"Name": "CesiumForUnreal",
 			"Enabled": false,
 			"MarketplaceURL": "https://www.fab.com/listings/76c295fe-0dc6-4fd6-8319-e9833be427cd"
+		},
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
+		},
+		{
+			"Name": "PythonScriptPlugin",
+			"Enabled": true
+		},
+		{
+			"Name": "EditorScriptingUtilities",
+			"Enabled": true
 		}
 	]
 }

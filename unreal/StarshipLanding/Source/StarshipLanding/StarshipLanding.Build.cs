@@ -6,6 +6,6 @@ public class StarshipLanding : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "Niagara", "CinematicCamera", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "Niagara", "CinematicCamera", "Slate", "SlateCore", "ProceduralMeshComponent" });
 	}
 }

@@ -14,7 +14,7 @@ void AStarshipCinematicCamera::SetTarget(AStarshipPawn* InTarget)
 	UCineCameraComponent* Cine = GetCineCameraComponent();
 	Cine->FocusSettings.FocusMethod = ECameraFocusMethod::Tracking;
 	Cine->FocusSettings.TrackingFocusSettings.ActorToTrack = InTarget;
-	Cine->CurrentAperture = 5.6f;
+	Cine->CurrentAperture = 4.0f;
 }
 
 void AStarshipCinematicCamera::Tick(float DeltaSeconds)
@@ -28,5 +28,5 @@ void AStarshipCinematicCamera::Tick(float DeltaSeconds)
 	const double Dist = FVector::Dist(Aim, From);
 	const double Visible = Target->GetVehicleHeightCm() / FMath::Max(0.05f, FrameFill);
 	const double Focal = Cine->Filmback.SensorHeight * Dist / FMath::Max(1.0, Visible);
-	Cine->CurrentFocalLength = static_cast<float>(FMath::Clamp(Focal, 12.0, 1200.0));
+	Cine->CurrentFocalLength = static_cast<float>(FMath::Clamp(Focal, 24.0, 800.0));
 }

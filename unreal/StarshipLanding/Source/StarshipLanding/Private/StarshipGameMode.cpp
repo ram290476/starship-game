@@ -10,8 +10,10 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -66,6 +68,7 @@ void AStarshipGameMode::InitGame(const FString& MapName, const FString& Options,
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 	bMenu = !UGameplayStatics::HasOption(Options, TEXT("Site"));
+	bStartCinematic = UGameplayStatics::ParseOption(Options, TEXT("Cam")).Equals(TEXT("cine"), ESearchCase::IgnoreCase);
 	Selection = FFlightSelection::FromOptions(Options);
 	const FSiteDatabase& Db = FSiteDatabase::Get();
 	const FSiteInfo* Site = Db.FindSite(Selection.SiteId);
@@ -84,7 +87,7 @@ const FSiteInfo* AStarshipGameMode::GetSite() const
 const FPadInfo* AStarshipGameMode::GetPad() const
 {
 	const FSiteInfo* Site = GetSite();
-	if (!Site || Selection.Body != TEXT("earth")) { return nullptr; } // Moon and Mars: single landing zone at the origin
+	if (!Site || Selection.Body != TEXT("earth")) { return nullptr; }
 	return Site->Pads.FindByPredicate([this](const FPadInfo& P) { return P.Id == Selection.PadId; });
 }
 
@@ -113,7 +116,6 @@ FString AStarshipGameMode::GetDisclaimer() const
 
 void AStarshipGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
 {
-	// No Super call: the default would try to spawn DefaultPawnClass.
 	EnsureEnvironment();
 	if (bMenu)
 	{
@@ -136,11 +138,16 @@ void AStarshipGameMode::HandleStartingNewPlayer_Implementation(APlayerController
 	Vessel->StartFlight(Scenario);
 	NewPlayer->Possess(Vessel);
 
-	// Cinematic camera 450 m from the target pad, 2 m up (game assumption: a typical long-lens spot).
+	// Ground telephoto tracking camera 360 m from the target pad, 4 m up (reads like launch broadcast footage).
 	const FVector PadCm(PadX * 100.0, PadZ * 100.0, 0.0);
 	CinematicCamera = GetWorld()->SpawnActor<AStarshipCinematicCamera>(AStarshipCinematicCamera::StaticClass(),
-		FTransform(PadCm + FVector(-30000.0, 33000.0, 200.0)), Params);
+		FTransform(PadCm + FVector(-24000.0, 26500.0, 400.0)), Params);
 	CinematicCamera->SetTarget(Vessel);
+	if (bStartCinematic)
+	{
+		NewPlayer->SetViewTarget(CinematicCamera);
+		if (AStarshipPlayerController* SPC = Cast<AStarshipPlayerController>(NewPlayer)) { SPC->bCinematic = true; }
+	}
 	UE_LOG(LogStarship, Log, TEXT("Flight: %s"), *GetScenarioLabel());
 }
 
@@ -148,10 +155,11 @@ void AStarshipGameMode::EnsureEnvironment()
 {
 	UWorld* World = GetWorld();
 	const FString Body = bMenu ? FString(TEXT("earth")) : Selection.Body;
-	bool bHasLight = false, bHasGround = false;
+	bool bHasLight = false, bHasGround = false, bHasPostProcess = false;
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
 		if (It->IsA<ADirectionalLight>()) { bHasLight = true; }
+		if (It->IsA<APostProcessVolume>()) { bHasPostProcess = true; }
 		const FString ClassName = It->GetClass()->GetName();
 		if (ClassName.Contains(TEXT("Landscape")) || It->ActorHasTag(TEXT("Terrain"))) { bHasGround = true; }
 	}
@@ -159,30 +167,51 @@ void AStarshipGameMode::EnsureEnvironment()
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (!bHasLight)
 	{
-		ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FTransform(FRotator(-28.f, -60.f, 0.f)), P);
+		const FRotator SunRot = Body == TEXT("moon") ? FRotator(-22.f, -45.f, 0.f)
+			: (Body == TEXT("mars") ? FRotator(-20.f, -55.f, 0.f) : FRotator(-18.f, -52.f, 0.f));
+		ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FTransform(SunRot), P);
 		UDirectionalLightComponent* SunLight = Cast<UDirectionalLightComponent>(Sun->GetLightComponent());
 		SunLight->SetMobility(EComponentMobility::Movable);
 		SunLight->SetAtmosphereSunLight(Body != TEXT("moon"));
-		SunLight->SetIntensity(Body == TEXT("mars") ? 6.f : 10.f);
+		SunLight->SetIntensity(Body == TEXT("mars") ? 6.5f : (Body == TEXT("moon") ? 12.f : 10.f));
+		SunLight->SetLightColor(Body == TEXT("mars") ? FLinearColor(1.0f, 0.85f, 0.72f)
+			: (Body == TEXT("moon") ? FLinearColor(1.0f, 1.0f, 1.0f) : FLinearColor(1.0f, 0.94f, 0.86f)));
 		if (Body != TEXT("moon"))
 		{
 			ASkyAtmosphere* Sky = World->SpawnActor<ASkyAtmosphere>(ASkyAtmosphere::StaticClass(), FTransform::Identity, P);
 			if (Body == TEXT("mars"))
 			{
-				// game assumption: dusty butterscotch sky tint, not a measured Mars scattering model.
-				Sky->GetComponent()->SetRayleighScattering(FLinearColor(0.20f, 0.10f, 0.05f));
-				Sky->GetComponent()->SetMieScatteringScale(0.08f);
+				Sky->GetComponent()->SetRayleighScattering(FLinearColor(0.24f, 0.11f, 0.05f));
+				Sky->GetComponent()->SetMieScatteringScale(0.09f);
+			}
+			else
+			{
+				World->SpawnActor<AVolumetricCloud>(AVolumetricCloud::StaticClass(), FTransform::Identity, P);
 			}
 			AExponentialHeightFog* Fog = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FTransform::Identity, P);
-			Fog->GetComponent()->SetFogDensity(Body == TEXT("mars") ? 0.01f : 0.004f);
+			Fog->GetComponent()->SetFogDensity(Body == TEXT("mars") ? 0.008f : 0.002f);
 		}
 		ASkyLight* SkyLight = World->SpawnActor<ASkyLight>(ASkyLight::StaticClass(), FTransform::Identity, P);
 		SkyLight->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-		SkyLight->GetLightComponent()->RecaptureSky();
+		// Real-time capture avoids a synchronous Frame-0 CubemapCapture Metal OOM on unified-memory Macs.
+		SkyLight->GetLightComponent()->bRealTimeCapture = (Body != TEXT("moon"));
+		SkyLight->GetLightComponent()->SetIntensity(Body == TEXT("moon") ? 0.15f : 1.0f);
+	}
+	if (!bHasPostProcess)
+	{
+		APostProcessVolume* PP = World->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FTransform::Identity, P);
+		PP->bUnbound = true;
+		PP->Settings.bOverride_AutoExposureMethod = true;
+		PP->Settings.AutoExposureMethod = EAutoExposureMethod::AEM_Histogram;
+		PP->Settings.bOverride_AutoExposureBias = true;
+		PP->Settings.AutoExposureBias = Body == TEXT("moon") ? -0.4f : 0.15f;
+		PP->Settings.bOverride_BloomIntensity = true;
+		PP->Settings.BloomIntensity = 0.45f;
+		PP->Settings.bOverride_VignetteIntensity = true;
+		PP->Settings.VignetteIntensity = 0.25f;
 	}
 	if (!bHasGround)
 	{
-		// No landscape yet (the per-site level has not been built): a flat 8 km plane at altitude 0.
 		UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 		AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FTransform::Identity, P);
 		Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
@@ -197,19 +226,26 @@ void AStarshipGameMode::SpawnSiteProps()
 	const FSiteInfo* Site = GetSite();
 	if (!Site || Selection.Body != TEXT("earth"))
 	{
-		GetWorld()->SpawnActor<ALaunchPadProp>(ALaunchPadProp::StaticClass(), FTransform(FVector(0, 0, -50.0)));
+		ALaunchPadProp* Pad = GetWorld()->SpawnActor<ALaunchPadProp>(ALaunchPadProp::StaticClass(), FTransform(FVector(0, 0, -50.0)));
+		if (Pad) { Pad->Configure(false); }
 		return;
 	}
 	for (const FPadInfo& Pad : Site->Pads)
 	{
 		const FVector PadCm(Pad.LocalM.X * 100.0, Pad.LocalM.Y * 100.0, -50.0);
-		GetWorld()->SpawnActor<ALaunchPadProp>(ALaunchPadProp::StaticClass(), FTransform(PadCm));
+		ALaunchPadProp* PadActor = GetWorld()->SpawnActor<ALaunchPadProp>(ALaunchPadProp::StaticClass(), FTransform(PadCm));
+		if (PadActor) { PadActor->Configure(Pad.bHasTower); }
 		if (Pad.bHasTower)
 		{
 			const FVector TowerCm(Pad.TowerLocalM.X * 100.0, Pad.TowerLocalM.Y * 100.0, 0.0);
 			ALaunchTowerProp* Tower = GetWorld()->SpawnActor<ALaunchTowerProp>(ALaunchTowerProp::StaticClass(), FTransform(TowerCm));
-			Tower->Configure(Pad.TowerHeightM, PadCm);
+			if (Tower) { Tower->Configure(Pad.TowerHeightM, PadCm); }
 		}
+	}
+	if (Site->bHasTankFarm)
+	{
+		const FVector TankCm(Site->TankFarmLocalM.X * 100.0, Site->TankFarmLocalM.Y * 100.0, 0.0);
+		GetWorld()->SpawnActor<ATankFarmProp>(ATankFarmProp::StaticClass(), FTransform(TankCm));
 	}
 }
 
