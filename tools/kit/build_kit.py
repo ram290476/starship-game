@@ -83,11 +83,38 @@ def build_truss_section(dims: dict) -> MeshBuilder:
             mb.add_beam(a0, b1, bd, bd, "MI_KitSteel_Dark")
             mb.add_beam(b0, a1, bd, bd, "MI_KitSteel_Dark")
 
-    # Internal service deck grating + perimeter catwalk frame at section bottom
-    mb.add_box((0.0, 0.0, 0.18), (w - col * 1.6, w - col * 1.6, 0.22), "MI_KitSteel_Painted")
-    # Vertical cable trays along back (-X) interior corners
+    # Walkways, steel grating decks and perimeter handrails at bottom and mid-deck of each section
+    deck_w = w - col * 1.5
+    for deck_z in (0.18, sec_h * 0.5):
+        mb.add_box((0.0, 0.0, deck_z), (deck_w, deck_w, 0.20), "MI_KitSteel_Painted")
+        # Perimeter safety handrails (top rail +1.1 m, mid rail +0.55 m) and stanchions
+        hr = deck_w * 0.48
+        for rz in (deck_z + 0.55, deck_z + 1.10):
+            mb.add_beam((-hr, -hr, rz), (hr, -hr, rz), 0.08, 0.08, "MI_KitSteel_Painted")
+            mb.add_beam((-hr, +hr, rz), (hr, +hr, rz), 0.08, 0.08, "MI_KitSteel_Painted")
+            mb.add_beam((-hr, -hr, rz), (-hr, +hr, rz), 0.08, 0.08, "MI_KitSteel_Painted")
+            mb.add_beam((+hr, -hr, rz), (+hr, +hr, rz), 0.08, 0.08, "MI_KitSteel_Painted")
+        for sx in (-hr, 0.0, hr):
+            for sy in (-hr, hr):
+                mb.add_box((sx, sy, deck_z + 0.55), (0.08, 0.08, 1.1), "MI_KitSteel_Painted")
+
+    # Vertical cryogenic propellant (LOX, LCH4, LN2) and water deluge standpipes + clamp collars
+    pipe_specs = [
+        (-hs + col + 0.45, -hs + col + 1.2, 0.34, "MI_KitSteel_Painted"),  # LOX riser
+        (-hs + col + 0.45, -hs + col + 2.2, 0.34, "MI_KitSteel_Painted"),  # LCH4 riser
+        (-hs + col + 0.45, +hs - col - 1.2, 0.28, "MI_KitSteel_Dark"),     # Water deluge riser
+        (-hs + col + 0.45, +hs - col - 2.1, 0.22, "MI_KitSteel_Painted"),  # LN2 / purge line
+    ]
+    for px, py, rad, pmat in pipe_specs:
+        mb.add_tube((px, py, 0.0), (px, py, sec_h), rad, pmat, segments=8)
+        for cz in (4.0, 8.0, 12.0):
+            mb.add_box((px, py, cz), (rad * 2.5, rad * 2.5, 0.28), "MI_KitSteel_Dark")
+
+    # Twin slatted cable trays and electrical junction boxes along back (-X) corners
     for sy in (-1.0, 1.0):
-        mb.add_box((-hs + col + 0.35, sy * (hs - col - 0.5), sec_h * 0.5), (0.45, 0.65, sec_h), "MI_KitSteel_Painted")
+        ty = sy * (hs - col - 0.45)
+        mb.add_box((-hs + col + 0.25, ty, sec_h * 0.5), (0.42, 0.62, sec_h), "MI_KitSteel_Painted")
+        mb.add_box((-hs + col + 0.55, ty, sec_h * 0.5 + 1.4), (0.55, 0.85, 1.1), "MI_KitHeatStain")
 
     # Section-joint floodlight brackets on pad-facing (+X) and side faces
     for sy in (-1.0, 1.0):
@@ -153,24 +180,43 @@ def build_carriage_rails(dims: dict) -> MeshBuilder:
 
 
 def build_elevator_shaft(dims: dict) -> MeshBuilder:
-    """Exterior elevator/stair lattice shaft on the back (-X) face of the tower."""
+    """Exterior elevator/stair lattice shaft on the back (-X) face, with stairs, handrails, and base enclosure."""
     sh = dims["shared"]
     hs = val(sh["tower_width_m"]) * 0.5
     ew = val(sh["elevator_width_m"])
     shaft_h = 136.0
     x_inner = -hs
     x_outer = -hs - ew
+    x_mid = 0.5 * (x_inner + x_outer)
 
     mb = MeshBuilder()
-    # 4 corner posts of elevator shaft
+    # Concrete/steel lower tower base machinery enclosure & stabilizer struts (matches real base silhouette)
+    mb.add_box((0.0, 0.0, 3.2), (hs * 2.55, hs * 2.55, 6.4), "MI_KitConcrete")
+    mb.add_box((-hs * 0.2, 0.0, 8.5), (hs * 2.15, hs * 2.15, 4.2), "MI_KitSteel_Dark")
+    for sy in (-1.0, 1.0):
+        mb.add_beam((-hs * 1.45, sy * (hs * 0.9), 0.0), (-hs, sy * (hs * 0.9), 11.5), 0.55, 0.55, "MI_KitSteel_Dark")
+        mb.add_beam((+hs * 1.35, sy * (hs * 0.9), 0.0), (+hs, sy * (hs * 0.9), 10.0), 0.55, 0.55, "MI_KitSteel_Dark")
+
+    # 4 corner posts of elevator & stair shaft
     posts = [(x_inner, -ew * 0.5), (x_outer, -ew * 0.5), (x_outer, ew * 0.5), (x_inner, ew * 0.5)]
     for px, py in posts:
-        mb.add_box((px, py, shaft_h * 0.5), (0.32, 0.32, shaft_h), "MI_KitSteel_Painted")
-    # Landings and cross-ties every 16 m
+        mb.add_box((px, py, shaft_h * 0.5), (0.34, 0.34, shaft_h), "MI_KitSteel_Painted")
+
+    # Landings every 8 m with handrails and zigzagging stair flights between landings
+    step_z = 8.0
     z = 8.0
+    flip = 1.0
     while z <= shaft_h:
-        mb.add_box((0.5 * (x_inner + x_outer), 0.0, z), (ew, ew, 0.25), "MI_KitSteel_Dark")
-        z += 16.0
+        mb.add_box((x_mid, 0.0, z), (ew, ew, 0.24), "MI_KitSteel_Dark")
+        mb.add_beam((x_outer, -ew * 0.48, z + 1.05), (x_outer, +ew * 0.48, z + 1.05), 0.08, 0.08, "MI_KitSteel_Painted")
+        if z + step_z <= shaft_h:
+            y0, y1 = flip * (ew * 0.36), -flip * (ew * 0.36)
+            # Twin stair stringers + handrail along flight
+            mb.add_beam((x_outer + 0.35, y0, z), (x_outer + 0.35, y1, z + step_z), 0.22, 0.38, "MI_KitSteel_Painted")
+            mb.add_beam((x_mid + 0.25, y0, z), (x_mid + 0.25, y1, z + step_z), 0.22, 0.38, "MI_KitSteel_Painted")
+            mb.add_beam((x_outer + 0.35, y0, z + 1.0), (x_outer + 0.35, y1, z + step_z + 1.0), 0.07, 0.07, "MI_KitSteel_Painted")
+            flip = -flip
+        z += step_z
     return mb
 
 
@@ -379,9 +425,33 @@ def build_olm_pad_b(dims: dict) -> MeshBuilder:
         # Cryogenic riser pipes from pad apron up to BQD
         mb.add_tube((r_out + 2.4, sy * 3.8, 0.5), (r_out + 2.4, sy * 3.8, deck_z + 1.5), 0.45, "MI_KitSteel_Painted", 10)
 
-    # Side service structure beside mount (+Y flank)
+    # High-pressure water deluge ring header pipe beneath OLM deck + 20 vertical feed risers
+    hdr_r = r_out - 1.4
+    hdr_z = deck_z - 3.9
+    for i in range(20):
+        a0 = 2.0 * math.pi * i / 20
+        a1 = 2.0 * math.pi * (i + 1) / 20
+        p0 = (hdr_r * math.cos(a0), hdr_r * math.sin(a0), hdr_z)
+        p1 = (hdr_r * math.cos(a1), hdr_r * math.sin(a1), hdr_z)
+        mb.add_tube(p0, p1, 0.42, "MI_KitSteel_Painted", segments=8)
+        mb.add_tube(p0, (p0[0], p0[1], deck_z - 0.5), 0.20, "MI_KitSteel_Dark", segments=6)
+
+    # Diagonal structural steel gussets bracing OLM ring deck to concrete piers
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            mb.add_beam((sx * (r_out * 0.82), sy * (r_out * 0.65), deck_z - 7.5),
+                        (sx * (r_out * 0.95), sy * (r_out * 0.30), deck_z - 2.6), 0.65, 0.65, "MI_KitSteel_Dark")
+
+    # Horizontal cryogenic propellant feed lines across pad apron into split BQDs
+    for sy in (-1.0, 1.0):
+        mb.add_tube((r_out + 2.4, sy * 3.8, 1.4), (27.5, sy * 3.8, 1.4), 0.42, "MI_KitSteel_Painted", segments=8)
+        mb.add_tube((r_out + 2.4, sy * 5.1, 1.4), (27.5, sy * 5.1, 1.4), 0.34, "MI_KitSteel_Dark", segments=8)
+
+    # Side service structure beside mount (+Y flank) with roof handrails
     mb.add_box((0.0, r_out + 5.5, deck_z * 0.48), (11.0, 5.2, deck_z * 0.96), "MI_KitSteel_Dark")
     mb.add_box((0.0, r_out + 5.5, deck_z + 0.6), (11.4, 5.6, 0.8), "MI_KitSteel_Painted")
+    for sy_r in (r_out + 2.9, r_out + 8.1):
+        mb.add_beam((-5.4, sy_r, deck_z + 2.0), (5.4, sy_r, deck_z + 2.0), 0.08, 0.08, "MI_KitSteel_Painted")
 
     return mb
 
@@ -457,6 +527,14 @@ def build_all(dims_path: Path = DEFAULT_DIMS, out_dir: Path = DEFAULT_OUT, only:
             "bounds_max_m": [round(v, 4) for v in mx],
         }
     report["total_triangles"] = total_tris
+    # Compute full-scene instanced triangles for both Starbase towers (9 HISM sections each) + both mounts
+    p = report["parts"]
+    if "SM_TrussSection" in p and "SM_OLM_PadB" in p:
+        per_tower_static = p["SM_TrussSection"]["triangles"] * 9 + p["SM_TowerCrown"]["triangles"] + p["SM_CarriageRails"]["triangles"] + p["SM_ElevatorShaft"]["triangles"]
+        t1_tris = per_tower_static + p["SM_Carriage"]["triangles"] + p["SM_ElevatorCar"]["triangles"] + p["SM_Chopstick_T1_L"]["triangles"] + p["SM_Chopstick_T1_R"]["triangles"] + p["SM_ShipQD_T1"]["triangles"] + p["SM_OLM_PadA"]["triangles"]
+        t2_tris = per_tower_static + p["SM_Carriage"]["triangles"] + p["SM_ElevatorCar"]["triangles"] + p["SM_Chopstick_T2_L"]["triangles"] + p["SM_Chopstick_T2_R"]["triangles"] + p["SM_ShipQD_T2"]["triangles"] + p["SM_OLM_PadB"]["triangles"]
+        report["scene_instanced_triangles"] = t1_tris + t2_tris
+        report["triangle_budget"] = 1500000
     (out_dir / "kit_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
 

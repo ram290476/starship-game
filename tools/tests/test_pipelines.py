@@ -264,6 +264,7 @@ class Kit(unittest.TestCase):
                 rep["parts"]["SM_Chopstick_T2_L"]["bounds_max_m"][0],
                 rep["parts"]["SM_Chopstick_T1_L"]["bounds_max_m"][0],
             )
+            self.assertLessEqual(rep["scene_instanced_triangles"], 1_500_000)
             rows = check_dims.run_checks(report_path=Path(d) / "kit_report.json", write_csv=False)
             for r in rows:
                 self.assertTrue(r["pass"], f"failed dim check: {r}")
