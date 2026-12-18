@@ -224,7 +224,7 @@
   },
   "variants": {
     "starbase_t1_upgrade": {
-      "label": "Starbase Tower 1 / Pad A (OLP-1) — Under V3 upgrade (as of Dec 2026)",
+      "label": "Starbase Tower 1 / Pad A (OLP-1) \u2014 Under V3 upgrade (as of Dec 2026)",
       "statusDate": "2026-12-17",
       "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
       "tower_height_m": {
@@ -253,10 +253,11 @@
       "has_split_deflector": false,
       "has_split_bqd": false,
       "has_water_cooled_deck": false,
-      "mount_notes": "OLP-1 decommissioned Oct 14, 2025 for V3 upgrade (flame trench + diverter + water-cooled deck). Rendered in dated Dec 2026 upgrade/construction state; uninstalled mount components marked not visible in references."
+      "mount_notes": "OLP-1 decommissioned Oct 14, 2025 for V3 upgrade (flame trench + diverter + water-cooled deck). Rendered in dated Dec 2026 upgrade/construction state; uninstalled mount components marked not visible in references.",
+      "deluge_status": "not visible in references (under V3 upgrade, Dec 2026): open excavated flame trench (OSM way/1549519359) with staged pier stubs; new diverter, water-cooled deck plate, outlets, and deluge header not yet installed"
     },
     "starbase_t2_asbuilt": {
-      "label": "Starbase Tower 2 / Pad B (OLP-2) — As built",
+      "label": "Starbase Tower 2 / Pad B (OLP-2) \u2014 As built",
       "statusDate": "2026-12-17",
       "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
       "tower_height_m": {
@@ -285,7 +286,8 @@
       "has_split_deflector": true,
       "has_split_bqd": true,
       "has_water_cooled_deck": true,
-      "mount_notes": "As built: flame trench with split water-cooled deflector (two buckets + ridge cap), water-cooled deck plate, split LOX/LCH4 booster QDs opposite tower, redesigned ship QD arm, side service structure."
+      "mount_notes": "As built: flame trench with split water-cooled deflector (two buckets + ridge cap), water-cooled deck plate, split LOX/LCH4 booster QDs opposite tower, redesigned ship QD arm, side service structure.",
+      "deluge_status": "as built: stainless-clad concrete flame trench, split water-cooled flame deflector (two buckets + water-cooled ridge cap), water-cooled deck plate, 20 radial deluge outlets, beneath-deck ring header, twin supply mains, and 11-tank OSM water deluge farm"
     }
   },
   "tank_farm": {
@@ -832,5 +834,230 @@
         ]
       ]
     }
+  },
+  "deluge": {
+    "pad2_deflector_ridge_height_m": {
+      "value": 7.5,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 split water-cooled deflector ridge apex height (~0.42x 18 m OLM deck height) measured from NASASpaceFlight Pad 2 construction photos and SpaceX Flight 14 slow-mo clips",
+      "verified": false
+    },
+    "pad2_deflector_ridge_width_m": {
+      "value": 13.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad 2 split deflector width (~0.85x 16 m trench width) spanning between stainless-clad trench walls",
+      "verified": false
+    },
+    "pad2_deflector_bucket_run_m": {
+      "value": 15.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Each angled water-cooled flame bucket horizontal run from central ridge to trench floor along +-Y in Pad 2 aerial photos",
+      "verified": false
+    },
+    "pad2_deluge_plate_outer_radius_m": {
+      "value": 7.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Water-cooled steel deck plate collar outer radius (aperture 5.2 m + 1.8 m collar) around Pad 2 OLM exhaust opening",
+      "verified": false
+    },
+    "pad2_deluge_plate_thickness_m": {
+      "value": 0.55,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Water-cooled steel deck plate thickness on top of Pad 2 OLM ring (NASASpaceFlight Pad 2 overview)",
+      "verified": false
+    },
+    "pad2_deluge_header_radius_m": {
+      "value": 10.1,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "High-pressure water deluge ring header centerline radius beneath Pad 2 OLM deck (r_out - 1.4 m)",
+      "verified": false
+    },
+    "pad2_deluge_header_pipe_diameter_m": {
+      "value": 0.84,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "High-pressure beneath-deck deluge ring header pipe outer diameter (2 x 0.42 m radius) from Pad 2 under-mount views",
+      "verified": false
+    },
+    "pad2_deluge_outlet_count": {
+      "value": 20,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Radial deluge deck outlet nozzles and vertical feed risers arrayed around Pad 2 OLM aperture matching the 20 hold-down clamps",
+      "verified": false
+    },
+    "pad2_supply_main_diameter_m": {
+      "value": 1.1,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Twin high-pressure water deluge supply mains entering Pad 2 trench/header from the deluge farm",
+      "verified": false
+    },
+    "pad2_trench_cladding_thickness_m": {
+      "value": 0.35,
+      "unit": "m",
+      "provenance": "source: https://www.nasaspaceflight.com/2025/08/starbase-pad-2-advancements-pad-1/",
+      "method": "Stainless steel floor and concrete-filled wall cladding lining the Pad 2 bathtub flame trench; exact plate thickness estimated",
+      "verified": false
+    },
+    "pad1_upgrade_trench_length_m": {
+      "value": 83.92,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1549519359",
+      "method": "OSM way 1549519359 (construction:aeroway=flame_trench) Pad 1 V3 flame trench long edge",
+      "verified": true
+    },
+    "pad1_upgrade_trench_width_m": {
+      "value": 18.34,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1549519359",
+      "method": "OSM way 1549519359 (construction:aeroway=flame_trench) Pad 1 V3 flame trench width",
+      "verified": true
+    },
+    "deluge_water_tank_long_length_m": {
+      "value": 39.2,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1454334531",
+      "method": "Mean oriented length (39.16-39.23 m) of the 5 long horizontal water deluge tanks in OSM ways 1454334531-1454334534 and 1527519851",
+      "verified": true
+    },
+    "deluge_water_tank_long_diameter_m": {
+      "value": 3.41,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1454334531",
+      "method": "Mean oriented diameter (3.35-3.53 m) of the 5 long horizontal water deluge tanks in OSM ways 1454334531-1454334534 and 1527519851",
+      "verified": true
+    },
+    "deluge_water_tank_short_length_m": {
+      "value": 25.96,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1454334535",
+      "method": "Mean oriented length (25.77-26.16 m) of the 6 short horizontal water deluge tanks in OSM ways 1454334535-1454334538 and 1527519852-1527519853",
+      "verified": true
+    },
+    "deluge_water_tank_short_diameter_m": {
+      "value": 3.51,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1454334535",
+      "method": "Mean oriented diameter (3.36-3.63 m) of the 6 short horizontal water deluge tanks in OSM ways 1454334535-1454334538 and 1527519852-1527519853",
+      "verified": true
+    },
+    "deluge_water_tank_count": {
+      "value": 11,
+      "unit": "count",
+      "provenance": "source: https://www.openstreetmap.org/way/1454334531",
+      "method": "Total horizontal water deluge storage tanks mapped in OSM (5 long + 6 short)",
+      "verified": true
+    },
+    "deluge_max_volume_gal": {
+      "value": 422000,
+      "unit": "gal",
+      "provenance": "source: https://www.nasaspaceflight.com/2025/08/starbase-pad-2-advancements-pad-1/",
+      "method": "FAA EA maximum deluge water applied per booster static fire, launch, or landing (17% pre-ignition, 75% launch, 8% post-launch)",
+      "verified": true
+    },
+    "deluge_pre_ignition_lead_s": {
+      "value": 4.0,
+      "unit": "s",
+      "provenance": "photo-measured",
+      "method": "Pre-ignition water deluge ramp lead time observed in SpaceX Flight 14 slow-mo launch clips (x_f14_slomo_1 / x_f14_slomo_2) and FAA EA 17% pre-ignition water share",
+      "verified": false
+    },
+    "deluge_post_liftoff_tail_s": {
+      "value": 5.0,
+      "unit": "s",
+      "provenance": "photo-measured",
+      "method": "Post-liftoff / post-static-fire water & steam cooldown tail matching FAA EA 8% post-launch water share",
+      "verified": false
+    }
+  },
+  "deluge_farm_layout": {
+    "anchor_source": "https://www.openstreetmap.org/way/1454334531",
+    "note": "11 horizontal water deluge storage tanks mapped in OSM (content=water), local offsets relative to deluge farm centroid",
+    "tanks": [
+      {
+        "id": "deluge_long_1",
+        "kind": "long",
+        "length_m": 39.19,
+        "diameter_m": 3.36,
+        "osm_way": "https://www.openstreetmap.org/way/1454334531"
+      },
+      {
+        "id": "deluge_long_2",
+        "kind": "long",
+        "length_m": 39.22,
+        "diameter_m": 3.35,
+        "osm_way": "https://www.openstreetmap.org/way/1454334532"
+      },
+      {
+        "id": "deluge_long_3",
+        "kind": "long",
+        "length_m": 39.22,
+        "diameter_m": 3.53,
+        "osm_way": "https://www.openstreetmap.org/way/1454334533"
+      },
+      {
+        "id": "deluge_long_4",
+        "kind": "long",
+        "length_m": 39.23,
+        "diameter_m": 3.42,
+        "osm_way": "https://www.openstreetmap.org/way/1454334534"
+      },
+      {
+        "id": "deluge_long_5",
+        "kind": "long",
+        "length_m": 39.16,
+        "diameter_m": 3.37,
+        "osm_way": "https://www.openstreetmap.org/way/1527519851"
+      },
+      {
+        "id": "deluge_short_1",
+        "kind": "short",
+        "length_m": 26.16,
+        "diameter_m": 3.5,
+        "osm_way": "https://www.openstreetmap.org/way/1454334535"
+      },
+      {
+        "id": "deluge_short_2",
+        "kind": "short",
+        "length_m": 26.13,
+        "diameter_m": 3.59,
+        "osm_way": "https://www.openstreetmap.org/way/1454334536"
+      },
+      {
+        "id": "deluge_short_3",
+        "kind": "short",
+        "length_m": 26.04,
+        "diameter_m": 3.48,
+        "osm_way": "https://www.openstreetmap.org/way/1454334537"
+      },
+      {
+        "id": "deluge_short_4",
+        "kind": "short",
+        "length_m": 25.87,
+        "diameter_m": 3.36,
+        "osm_way": "https://www.openstreetmap.org/way/1454334538"
+      },
+      {
+        "id": "deluge_short_5",
+        "kind": "short",
+        "length_m": 25.78,
+        "diameter_m": 3.63,
+        "osm_way": "https://www.openstreetmap.org/way/1527519852"
+      },
+      {
+        "id": "deluge_short_6",
+        "kind": "short",
+        "length_m": 25.77,
+        "diameter_m": 3.51,
+        "osm_way": "https://www.openstreetmap.org/way/1527519853"
+      }
+    ]
   }
 }

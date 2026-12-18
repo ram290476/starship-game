@@ -118,6 +118,17 @@ def run_checks(report_path: Path = KIT_REPORT, write_csv: bool = True) -> list[d
         tf_dist = math.hypot(tf_x, tf_y)
         add_abs("TankFarm anchor distance from Pad A", 114.99, tf_dist, pos_tol, "m", "OSM way 1002874668")
 
+    if "deluge" in dims and "SM_DelugeDeflector_PadB" in rep and "SM_DelugeFarm_Starbase" in rep:
+        dg = dims["deluge"]
+        sh = dims["shared"]
+        d_def = rep["SM_DelugeDeflector_PadB"]
+        def_trench_len = d_def["bounds_max_m"][1] - d_def["bounds_min_m"][1]
+        add_pct("Pad B deluge trench length", float(sh["trench_length_m"]["value"]), def_trench_len, 2.0, "m", "kit_dims.json shared.trench_length_m")
+        pad_a_len = rep["SM_OLM_PadA"]["bounds_max_m"][1] - rep["SM_OLM_PadA"]["bounds_min_m"][1]
+        add_pct("Pad A V3 trench apron length", float(dg["pad1_upgrade_trench_length_m"]["value"]) + 6.0, pad_a_len, 2.0, "m", "OSM way 1549519359")
+        df_len = rep["SM_DelugeFarm_Starbase"]["bounds_max_m"][1] - rep["SM_DelugeFarm_Starbase"]["bounds_min_m"][1]
+        add_pct("Deluge farm pad Y span (39.2 m tanks + apron)", float(dg["deluge_water_tank_long_length_m"]["value"]) + 10.0, df_len, 2.0, "m", "OSM way 1454334531")
+
     if write_csv:
         OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
         with OUT_CSV.open("w", newline="", encoding="utf-8") as f:
