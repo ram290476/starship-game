@@ -1,0 +1,9 @@
+check,target,actual,unit,error,tolerance,pass,source
+Tower 2 nominal height (9 sections),144.5,144.5,m,0.00%,<= 2.0%,True,OSM way 1207227015
+Tower 1 OSM height in Sites.json,143.0,143,m,0.00%,<= 2.0%,True,OSM way 968227813
+Tower 2 OSM height in Sites.json,144.5,144.5,m,0.00%,<= 2.0%,True,OSM way 1207227015
+Pad A tower-to-pad offset,32.67,32.67,m,0.000 m,<= 3.0 m,True,source: https://www.openstreetmap.org/way/1549519359
+Pad B tower-to-pad offset,35.42,35.419,m,0.001 m,<= 3.0 m,True,source: https://www.openstreetmap.org/relation/20300851
+Pad A chopstick length,34,34.3,m,0.88%,<= 10.0%,True,game assumption
+Pad B chopstick length,29,29.3,m,1.03%,<= 10.0%,True,photo-measured
+Pad B ship QD length,24,25.2,m,5.00%,<= 10.0%,True,photo-measured
