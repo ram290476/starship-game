@@ -184,11 +184,8 @@ void ATowerKitActor::Tick(float DeltaSeconds)
 
 	if (!CachedPawn.IsValid())
 	{
-		for (TActorIterator<AStarshipPawn> It(GetWorld()); It; ++It)
-		{
-			CachedPawn = *It;
-			break;
-		}
+		TActorIterator<AStarshipPawn> It(GetWorld());
+		if (It) { CachedPawn = *It; }
 	}
 	const AStarshipPawn* Pawn = CachedPawn.Get();
 	const FlightCore::FFlightSession* Session = Pawn ? Pawn->GetSession() : nullptr;
