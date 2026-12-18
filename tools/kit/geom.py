@@ -1,0 +1,197 @@
+"""Geometry primitives in Unreal local metres (+X forward, +Y right, +Z up).
+
+All primitives emit outward-facing faces with consistent winding matching glb.ue_to_gltf().
+"""
+from __future__ import annotations
+
+import math
+from typing import Dict, List, Sequence, Tuple
+
+from glb import PrimitiveData, Vec3
+
+
+def _add(a: Vec3, b: Vec3) -> Vec3:
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def _sub(a: Vec3, b: Vec3) -> Vec3:
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _scale(a: Vec3, s: float) -> Vec3:
+    return (a[0] * s, a[1] * s, a[2] * s)
+
+
+def _cross(a: Vec3, b: Vec3) -> Vec3:
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _norm(a: Vec3) -> Vec3:
+    l = math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+    if l < 1e-12:
+        return (0.0, 0.0, 1.0)
+    return (a[0] / l, a[1] / l, a[2] / l)
+
+
+class MeshBuilder:
+    """Collects geometry into per-material PrimitiveData slots in UE local metres."""
+
+    def __init__(self) -> None:
+        self._slots: Dict[str, PrimitiveData] = {}
+
+    def slot(self, mat: str) -> PrimitiveData:
+        if mat not in self._slots:
+            self._slots[mat] = PrimitiveData(mat)
+        return self._slots[mat]
+
+    def primitives(self) -> List[PrimitiveData]:
+        return [self._slots[k] for k in sorted(self._slots)]
+
+    def triangle_count(self) -> int:
+        return sum(len(p.indices) // 3 for p in self._slots.values())
+
+    def bounds(self) -> Tuple[Vec3, Vec3]:
+        pts = [v for p in self._slots.values() for v in p.positions]
+        if not pts:
+            return ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        return (
+            (min(v[0] for v in pts), min(v[1] for v in pts), min(v[2] for v in pts)),
+            (max(v[0] for v in pts), max(v[1] for v in pts), max(v[2] for v in pts)),
+        )
+
+    def add_oriented_box(
+        self,
+        center: Vec3,
+        ux: Vec3,
+        uy: Vec3,
+        uz: Vec3,
+        hx: float,
+        hy: float,
+        hz: float,
+        mat: str,
+    ) -> None:
+        """Add an oriented box from orthonormal basis (ux, uy, uz) and half-extents (hx, hy, hz)."""
+        s = self.slot(mat)
+        dx, dy, dz = _scale(ux, hx), _scale(uy, hy), _scale(uz, hz)
+
+        def pt(sx: float, sy: float, sz: float) -> Vec3:
+            return (
+                center[0] + sx * dx[0] + sy * dy[0] + sz * dz[0],
+                center[1] + sx * dx[1] + sy * dy[1] + sz * dz[1],
+                center[2] + sx * dx[2] + sy * dy[2] + sz * dz[2],
+            )
+
+        # Six faces; winding is CCW when viewed from outside in right-handed space,
+        # and glb.build_glb_bytes flips winding for the RH<->LH transform.
+        # In UE (+X, +Y, +Z) with ue_to_gltf(x,y,z)=(x,z,-y), outward normal n matches RH (p1-p0)x(p2-p0).
+        faces = [
+            (pt(1, -1, -1), pt(1, 1, -1), pt(1, 1, 1), pt(1, -1, 1), ux),
+            (pt(-1, 1, -1), pt(-1, -1, -1), pt(-1, -1, 1), pt(-1, 1, 1), _scale(ux, -1)),
+            (pt(1, 1, -1), pt(-1, 1, -1), pt(-1, 1, 1), pt(1, 1, 1), uy),
+            (pt(-1, -1, -1), pt(1, -1, -1), pt(1, -1, 1), pt(-1, -1, 1), _scale(uy, -1)),
+            (pt(-1, -1, 1), pt(1, -1, 1), pt(1, 1, 1), pt(-1, 1, 1), uz),
+            (pt(-1, 1, -1), pt(1, 1, -1), pt(1, -1, -1), pt(-1, -1, -1), _scale(uz, -1)),
+        ]
+        for p0, p1, p2, p3, n in faces:
+            s.add_quad(p0, p1, p2, p3, n)
+
+    def add_box(
+        self,
+        center: Vec3,
+        size: Vec3,
+        mat: str,
+        yaw_deg: float = 0.0,
+    ) -> None:
+        rad = math.radians(yaw_deg)
+        c, sn = math.cos(rad), math.sin(rad)
+        ux = (c, sn, 0.0)
+        uy = (-sn, c, 0.0)
+        uz = (0.0, 0.0, 1.0)
+        self.add_oriented_box(center, ux, uy, uz, size[0] * 0.5, size[1] * 0.5, size[2] * 0.5, mat)
+
+    def add_box_minmax(self, pmin: Vec3, pmax: Vec3, mat: str) -> None:
+        center = ((pmin[0] + pmax[0]) * 0.5, (pmin[1] + pmax[1]) * 0.5, (pmin[2] + pmax[2]) * 0.5)
+        size = (pmax[0] - pmin[0], pmax[1] - pmin[1], pmax[2] - pmin[2])
+        self.add_box(center, size, mat)
+
+    def add_beam(self, p0: Vec3, p1: Vec3, width: float, depth: float, mat: str) -> None:
+        """Add a rectangular structural beam connecting p0 and p1."""
+        d = _sub(p1, p0)
+        length = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+        if length < 1e-6:
+            return
+        ux = _scale(d, 1.0 / length)
+        ref = (0.0, 0.0, 1.0) if abs(ux[2]) < 0.95 else (1.0, 0.0, 0.0)
+        uy = _norm(_cross(ref, ux))
+        uz = _norm(_cross(ux, uy))
+        center = ((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5, (p0[2] + p1[2]) * 0.5)
+        self.add_oriented_box(center, ux, uy, uz, length * 0.5, width * 0.5, depth * 0.5, mat)
+
+    def add_tube(self, p0: Vec3, p1: Vec3, radius: float, mat: str, segments: int = 10) -> None:
+        """Add a capped cylinder/tube connecting p0 and p1."""
+        d = _sub(p1, p0)
+        length = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+        if length < 1e-6:
+            return
+        axis = _scale(d, 1.0 / length)
+        ref = (0.0, 0.0, 1.0) if abs(axis[2]) < 0.95 else (1.0, 0.0, 0.0)
+        u = _norm(_cross(ref, axis))
+        v = _norm(_cross(axis, u))
+        s = self.slot(mat)
+
+        ring0: List[Vec3] = []
+        ring1: List[Vec3] = []
+        nrms: List[Vec3] = []
+        for i in range(segments):
+            ang = 2.0 * math.pi * i / segments
+            ca, sa = math.cos(ang), math.sin(ang)
+            n = _add(_scale(u, ca), _scale(v, sa))
+            off = _scale(n, radius)
+            ring0.append(_add(p0, off))
+            ring1.append(_add(p1, off))
+            nrms.append(n)
+
+        neg_axis = _scale(axis, -1.0)
+        for i in range(segments):
+            j = (i + 1) % segments
+            n_mid = _norm(_add(nrms[i], nrms[j]))
+            s.add_quad(ring0[i], ring0[j], ring1[j], ring1[i], n_mid)
+            s.add_triangle(p0, ring0[j], ring0[i], neg_axis)
+            s.add_triangle(p1, ring1[i], ring1[j], axis)
+
+    def add_ring(
+        self,
+        center_z0: Vec3,
+        inner_r: float,
+        outer_r: float,
+        height: float,
+        mat: str,
+        segments: int = 24,
+    ) -> None:
+        """Add an annular ring (e.g. OLM deck ring) with base at center_z0.z."""
+        cx, cy, z0 = center_z0
+        z1 = z0 + height
+        s = self.slot(mat)
+        for i in range(segments):
+            a0 = 2.0 * math.pi * i / segments
+            a1 = 2.0 * math.pi * (i + 1) / segments
+            c0, s0 = math.cos(a0), math.sin(a0)
+            c1, s1 = math.cos(a1), math.sin(a1)
+            am = 0.5 * (a0 + a1)
+            no = (math.cos(am), math.sin(am), 0.0)
+            ni = (-no[0], -no[1], 0.0)
+
+            o00 = (cx + outer_r * c0, cy + outer_r * s0, z0)
+            o10 = (cx + outer_r * c1, cy + outer_r * s1, z0)
+            o11 = (cx + outer_r * c1, cy + outer_r * s1, z1)
+            o01 = (cx + outer_r * c0, cy + outer_r * s0, z1)
+
+            i00 = (cx + inner_r * c0, cy + inner_r * s0, z0)
+            i10 = (cx + inner_r * c1, cy + inner_r * s1, z0)
+            i11 = (cx + inner_r * c1, cy + inner_r * s1, z1)
+            i01 = (cx + inner_r * c0, cy + inner_r * s0, z1)
+
+            s.add_quad(o00, o10, o11, o01, no)
+            s.add_quad(i10, i00, i01, i11, ni)
+            s.add_quad(i01, o01, o11, i11, (0.0, 0.0, 1.0))
+            s.add_quad(o00, i00, i10, o10, (0.0, 0.0, -1.0))

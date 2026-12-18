@@ -198,5 +198,60 @@ class Media(unittest.TestCase):
             self.assertRegex(m["sketchfab_uid"], r"^[0-9a-f]{32}$")
 
 
+
+
+class Kit(unittest.TestCase):
+    def test_kit_dims_provenance_and_variants(self):
+        dims_path = REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json"
+        dims = json.loads(dims_path.read_text(encoding="utf-8"))
+        valid_prov = ("photo-measured", "game assumption")
+
+        def check_entry(path: str, entry: dict):
+            self.assertIn("value", entry, path)
+            self.assertIn("unit", entry, path)
+            self.assertIn("provenance", entry, path)
+            self.assertIn("verified", entry, path)
+            prov = entry["provenance"]
+            is_url = prov.startswith("source: https://")
+            self.assertTrue(is_url or prov in valid_prov, f"{path}: bad provenance {prov!r}")
+            if not is_url:
+                self.assertTrue(entry.get("method", "").strip(), f"{path}: method required for {prov}")
+
+        for sec in ("axis_probe", "shared"):
+            for k, v in dims[sec].items():
+                check_entry(f"{sec}.{k}", v)
+
+        t1 = dims["variants"]["starbase_t1_upgrade"]
+        t2 = dims["variants"]["starbase_t2_asbuilt"]
+        for name, var in (("starbase_t1_upgrade", t1), ("starbase_t2_asbuilt", t2)):
+            for k in ("tower_height_m", "pad_offset_m", "chopstick_length_m"):
+                check_entry(f"variants.{name}.{k}", var[k])
+
+        self.assertEqual(t1["tower_height_m"]["value"], 143.0)
+        self.assertEqual(t2["tower_height_m"]["value"], 144.5)
+        self.assertTrue(t1["statusDate"])
+        self.assertFalse(t1["chopstick_length_m"]["verified"])
+        self.assertFalse(t1["ship_catch_capable"])
+        self.assertTrue(t2["ship_catch_capable"])
+
+    def test_glb_build_valid_and_deterministic(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        import build_kit  # noqa: E402
+        import glb  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+            r1 = build_kit.build_all(out_dir=Path(d1))
+            r2 = build_kit.build_all(out_dir=Path(d2))
+            self.assertEqual(r1, r2)
+            p = r1["parts"]["SM_AxisProbe"]
+            self.assertEqual(p["bounds_min_m"], [0.0, 0.0, 0.0])
+            self.assertEqual(p["bounds_max_m"], [10.0, 6.0, 14.0])
+            raw = (Path(d1) / "SM_AxisProbe.glb").read_bytes()
+            parsed = glb.validate_glb(raw)
+            self.assertEqual(parsed["asset"]["version"], "2.0")
+            self.assertEqual(parsed["nodes"][0]["name"], "SM_AxisProbe")
+
+
 if __name__ == "__main__":
     unittest.main()

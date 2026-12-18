@@ -1,0 +1,291 @@
+{
+  "$comment": "Provenance-tracked dimensions for the Starbase Tower 1 & 2 / OLM kit. Every numeric entry records value, unit, provenance ('source: <url>', 'photo-measured', or 'game assumption'), method (required for photo-measured and game assumption), and verified (bool).",
+  "schemaVersion": 1,
+  "axis_probe": {
+    "x_m": {
+      "value": 10,
+      "unit": "m",
+      "provenance": "game assumption",
+      "method": "Asymmetric calibration probe +X arm (10 m) for UE 5.9 glTF axis/mirroring import test",
+      "verified": true
+    },
+    "y_m": {
+      "value": 6,
+      "unit": "m",
+      "provenance": "game assumption",
+      "method": "Asymmetric calibration probe +Y arm (6 m) for UE 5.9 glTF axis/mirroring import test",
+      "verified": true
+    },
+    "z_m": {
+      "value": 14,
+      "unit": "m",
+      "provenance": "game assumption",
+      "method": "Asymmetric calibration probe +Z arm (14 m) for UE 5.9 glTF axis/mirroring import test",
+      "verified": true
+    }
+  },
+  "shared": {
+    "vehicle_diameter_m": {
+      "value": 9,
+      "unit": "m",
+      "provenance": "source: https://www.spacex.com/vehicles/starship/",
+      "method": "Published Starship / Super Heavy outer diameter (9 m)",
+      "verified": true
+    },
+    "chopstick_catch_altitude_m": {
+      "value": 100,
+      "unit": "m",
+      "provenance": "game assumption",
+      "method": "Matches FlightCore::ChopstickAltitudeM = 100.0 m so catch physics and 42 autopilot runs remain aligned",
+      "verified": false
+    },
+    "tower_width_m": {
+      "value": 12,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Ratio of tower truss outer width to 9 m Booster diameter (~1.33x) in SpaceX Flickr Starbase integration tower side views; perspective caveat +-10%",
+      "verified": false
+    },
+    "column_width_m": {
+      "value": 1.4,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Corner steel box-column width estimated as ~1/8.5 of 12 m tower width in SpaceX Flickr close-ups; perspective caveat +-10%",
+      "verified": false
+    },
+    "truss_section_count": {
+      "value": 9,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Count of stacked prefabricated lattice modules on Starbase towers from public SpaceX Flickr launch/stacking photos; verify against high-res elevation photo",
+      "verified": false
+    },
+    "brace_diameter_m": {
+      "value": 0.65,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Diagonal and horizontal tubular/box bracing thickness estimated ~0.45x corner column width in SpaceX Flickr close-ups",
+      "verified": false
+    },
+    "lightning_mast_height_m": {
+      "value": 14,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Mast above crown measured as ~10% of 144.5 m tower height in SpaceX Flickr wide views; check whether OSM height tag includes mast",
+      "verified": false
+    },
+    "carriage_height_m": {
+      "value": 11.5,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Carriage vertical span ~0.72 of one ~16 m truss section in SpaceX Flickr catch photos",
+      "verified": false
+    },
+    "carriage_depth_m": {
+      "value": 4.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Carriage wrap depth around pad-facing columns estimated from side-view SpaceX Flickr photos",
+      "verified": false
+    },
+    "carriage_rest_altitude_m": {
+      "value": 100,
+      "unit": "m",
+      "provenance": "game assumption",
+      "method": "Default pre-catch ready altitude matching FlightCore::ChopstickAltitudeM until per-phase carriage travel profile is photo-verified",
+      "verified": false
+    },
+    "carriage_rail_min_z_m": {
+      "value": 18,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Lowest visible carriage rail stop above tower base in SpaceX Flickr stacking photos",
+      "verified": false
+    },
+    "carriage_rail_max_z_m": {
+      "value": 132,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Upper carriage rail stop below crown pulley deck in SpaceX Flickr photos",
+      "verified": false
+    },
+    "chopstick_root_depth_m": {
+      "value": 4.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Tapered arm vertical depth at hinge estimated ~0.5x 9 m vehicle diameter in side-view SpaceX Flickr photos",
+      "verified": false
+    },
+    "chopstick_tip_depth_m": {
+      "value": 1.8,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Tapered arm vertical depth at tip estimated ~0.4x root depth in side-view SpaceX Flickr photos",
+      "verified": false
+    },
+    "chopstick_width_m": {
+      "value": 1.7,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Arm truss lateral width estimated from oblique SpaceX Flickr catch photos",
+      "verified": false
+    },
+    "chopstick_pivot_half_span_m": {
+      "value": 6.4,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Hinge centres just outside the 12 m tower face (~half tower width + 0.4 m)",
+      "verified": false
+    },
+    "chopstick_closed_half_gap_m": {
+      "value": 4.85,
+      "unit": "m",
+      "provenance": "game assumption",
+      "method": "Half of 9.0 m vehicle diameter plus 0.35 m catch-pin landing rail clearance per side",
+      "verified": false
+    },
+    "chopstick_open_angle_deg": {
+      "value": 16,
+      "unit": "deg",
+      "provenance": "photo-measured",
+      "method": "Pre-catch splayed arm half-angle estimated from SpaceX Flickr Flight 5/7 catch approach photos",
+      "verified": false
+    },
+    "ship_qd_altitude_m": {
+      "value": 92,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Ship quick-disconnect arm hinge height estimated at ~64% of tower height (just above Booster top / Ship aft interface) in full-stack SpaceX Flickr photos",
+      "verified": false
+    },
+    "ship_qd_length_m": {
+      "value": 24,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Ship QD truss boom reach from tower face toward pad centre (~70% of tower-to-pad offset) in full-stack SpaceX Flickr photos",
+      "verified": false
+    },
+    "elevator_width_m": {
+      "value": 2.6,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Exterior elevator shaft width ~0.22x tower width on back/side face in SpaceX Flickr photos",
+      "verified": false
+    },
+    "olm_ring_outer_radius_m": {
+      "value": 11.5,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Orbital launch mount deck outer radius estimated ~1.28x 9 m Booster diameter from aerial/oblique photos",
+      "verified": false
+    },
+    "olm_ring_inner_radius_m": {
+      "value": 5.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Exhaust aperture radius inside mount ring (~9 m Booster + clearance) from overhead photos",
+      "verified": false
+    },
+    "olm_deck_height_m": {
+      "value": 18,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Launch mount top deck height above pad grade (~0.125x tower height) in side-view SpaceX Flickr photos",
+      "verified": false
+    },
+    "olm_clamp_count": {
+      "value": 20,
+      "unit": "count",
+      "provenance": "photo-measured",
+      "method": "Booster hold-down clamps arrayed around the OLM ring from public launch mount photos",
+      "verified": false
+    },
+    "trench_length_m": {
+      "value": 52,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad B flame trench concrete channel length estimated from public aerial photos",
+      "verified": false
+    },
+    "trench_width_m": {
+      "value": 16,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad B flame trench channel width (~1.8x 9 m vehicle diameter) from public aerial photos",
+      "verified": false
+    },
+    "trench_wall_height_m": {
+      "value": 12,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Pad B flame trench / berm concrete retaining wall height relative to OLM deck from public photos",
+      "verified": false
+    }
+  },
+  "variants": {
+    "starbase_t1_upgrade": {
+      "label": "Starbase Tower 1 / Pad A (OLP-1) — Under V3 upgrade (as of Dec 2026)",
+      "statusDate": "2026-12-17",
+      "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
+      "tower_height_m": {
+        "value": 143,
+        "unit": "m",
+        "provenance": "source: https://www.openstreetmap.org/way/968227813",
+        "method": "OSM height tag (143) on Starbase Integration Tower 1",
+        "verified": true
+      },
+      "pad_offset_m": {
+        "value": 32.67,
+        "unit": "m",
+        "provenance": "source: https://www.openstreetmap.org/way/1549519359",
+        "method": "Computed distance from OSM way 968227813 (tower) to way 1549519359 (Pad A)",
+        "verified": true
+      },
+      "chopstick_length_m": {
+        "value": 34,
+        "unit": "m",
+        "provenance": "game assumption",
+        "method": "UNVERIFIED: original Pad A arms were cut after Flight 11 during V3 upgrade; placeholder longer than Pad B shorter arms until post-upgrade photos confirm length",
+        "verified": false
+      },
+      "ship_catch_capable": false,
+      "mount_variant": "starbase_olm1_upgrade",
+      "has_split_deflector": false,
+      "has_split_bqd": false,
+      "has_water_cooled_deck": false,
+      "mount_notes": "OLP-1 decommissioned Oct 14, 2025 for V3 upgrade (flame trench + diverter + water-cooled deck). Rendered in dated Dec 2026 upgrade/construction state; uninstalled mount components marked not visible in references."
+    },
+    "starbase_t2_asbuilt": {
+      "label": "Starbase Tower 2 / Pad B (OLP-2) — As built",
+      "statusDate": "2026-12-17",
+      "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
+      "tower_height_m": {
+        "value": 144.5,
+        "unit": "m",
+        "provenance": "source: https://www.openstreetmap.org/way/1207227015",
+        "method": "OSM height tag (144.5) on Starbase Integration Tower 2",
+        "verified": true
+      },
+      "pad_offset_m": {
+        "value": 35.42,
+        "unit": "m",
+        "provenance": "source: https://www.openstreetmap.org/relation/20300851",
+        "method": "Computed distance from OSM way 1207227015 (tower) to relation 20300851 (Pad B)",
+        "verified": true
+      },
+      "chopstick_length_m": {
+        "value": 29,
+        "unit": "m",
+        "provenance": "photo-measured",
+        "method": "Wikipedia notes OLP-2 chopsticks have a shorter design than original OLP-1; length estimated from SpaceX Flickr / public Pad B side views scaled to 144.5 m tower height (+-10%)",
+        "verified": false
+      },
+      "ship_catch_capable": true,
+      "mount_variant": "starbase_olm2_asbuilt",
+      "has_split_deflector": true,
+      "has_split_bqd": true,
+      "has_water_cooled_deck": true,
+      "mount_notes": "As built: flame trench with split water-cooled deflector (two buckets + ridge cap), water-cooled deck plate, split LOX/LCH4 booster QDs opposite tower, redesigned ship QD arm, side service structure."
+    }
+  }
+}

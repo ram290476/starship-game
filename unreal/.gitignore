@@ -20,3 +20,7 @@ StarshipLanding/Content/Materials/
 StarshipLanding/Content/FX/
 # Imported vehicle meshes (rebuild with tools/unreal/import_vehicles.py)
 StarshipLanding/Content/Vehicles/
+# Imported environment kit meshes (rebuild with tools/kit/build_kit.py + tools/unreal/import_kit.py)
+StarshipLanding/Content/EnvKit/
+# Local silhouette/photo verification overlays (never commit reference-derived images)
+docs/env-checks/local/
