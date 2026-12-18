@@ -19,12 +19,12 @@ Vec3 = Tuple[float, float, float]
 def ue_to_gltf(v: Vec3) -> Vec3:
     """Convert Unreal local metres (+X fwd, +Y right, +Z up, LH) to glTF metres (+X, +Y up, +Z, RH).
 
-    Unreal's Interchange glTF importer maps glTF (gx, gy, gz) -> UE (gx, -gz, gy) * 100 cm
+    Unreal's Interchange glTF importer maps glTF (gx, gy, gz) -> UE (gx, +gz, gy) * 100 cm
     (verified by SM_AxisProbe in tools/unreal/import_kit.py).
-    The inverse is gx = ux, gy = uz, gz = -uy (determinant -1 -> flip triangle winding).
+    The inverse is gx = ux, gy = uz, gz = +uy (determinant -1 -> flip triangle winding).
     """
     ux, uy, uz = v
-    return (ux, uz, -uy)
+    return (ux, uz, uy)
 
 
 def _norm3(v: Vec3) -> Vec3:
