@@ -288,6 +288,73 @@
       "has_water_cooled_deck": true,
       "mount_notes": "As built: flame trench with split water-cooled deflector (two buckets + ridge cap), water-cooled deck plate, split LOX/LCH4 booster QDs opposite tower, redesigned ship QD arm, side service structure.",
       "deluge_status": "as built: stainless-clad concrete flame trench, split water-cooled flame deflector (two buckets + water-cooled ridge cap), water-cooled deck plate, 20 radial deluge outlets, beneath-deck ring header, twin supply mains, and 11-tank OSM water deluge farm"
+    },
+    "lc39a_t1": {
+      "label": "KSC LC-39A Integration Tower 1 \u2014 Pad B / Tower 2 variant (as of Dec 18, 2026)",
+      "base_variant": "starbase_t2_asbuilt",
+      "statusDate": "2026-12-18",
+      "statusSource": "https://www.openstreetmap.org/way/1445875980",
+      "tower_height_m": {
+        "value": 144.5,
+        "unit": "m",
+        "provenance": "source: https://www.openstreetmap.org/way/1445875980 (FAA OE/AAA case 619969843)",
+        "method": "Live OSM height=144.5 tag on LC-39A Integration Tower 1 (Florida Starship Tower 39A)",
+        "verified": true
+      },
+      "pad_offset_m": {
+        "value": 33.7,
+        "unit": "m",
+        "provenance": "source: https://www.openstreetmap.org/way/1445875980 & https://www.openstreetmap.org/relation/22914454",
+        "method": "UTM17N distance from LC-39A Integration Tower 1 centroid to LC-39A Starship Pad ref (rel=(-33.5, -3.2) m)",
+        "verified": true
+      },
+      "chopstick_length_m": {
+        "value": 29,
+        "unit": "m",
+        "provenance": "inherited from starbase_t2_asbuilt (photo-measured)",
+        "method": "LC-39A Tower 1 uses Starbase Tower 2 short-chopstick design; OSM gantry ways 1591808532-1591808544 confirm chopstick span",
+        "verified": false
+      },
+      "ship_catch_capable": true,
+      "mount_variant": "starbase_olm2_asbuilt",
+      "has_split_deflector": true,
+      "has_split_bqd": true,
+      "has_water_cooled_deck": true,
+      "mount_notes": "Pad B-equivalent Starship mount over OSM flame trench way/1445875982 (70.9x84.0 m) with retaining walls ways 1496277648-1496277649."
+    },
+    "slc37a_t1": {
+      "label": "Cape Canaveral SLC-37A Launch Tower \u2014 Under construction (re-checked Dec 18, 2026)",
+      "base_variant": "starbase_t2_asbuilt",
+      "statusDate": "2026-12-18",
+      "statusSource": "https://www.openstreetmap.org/way/1533416748",
+      "construction_state": "construction",
+      "tower_height_m": {
+        "value": 144.5,
+        "unit": "m",
+        "provenance": "source: https://www.openstreetmap.org/way/1533416748 (building=construction, FAA OE/AAA case 619969843)",
+        "method": "Live OSM height=144.5 tag on SLC-37A Launch Tower (SLC-37A Integration Tower)",
+        "verified": true
+      },
+      "pad_offset_m": {
+        "value": 24.9,
+        "unit": "m",
+        "provenance": "source: https://www.openstreetmap.org/way/1533416748 & https://www.openstreetmap.org/way/1533416750",
+        "method": "UTM17N distance from SLC-37A Tower centroid to SLC-37A flame trench centroid (rel=(+24.9, -1.1) m)",
+        "verified": true
+      },
+      "chopstick_length_m": {
+        "value": 29,
+        "unit": "m",
+        "provenance": "inherited from starbase_t2_asbuilt (assumption while under construction)",
+        "method": "Tower 2 variant geometry scaled to 144.5 m OSM height",
+        "verified": false
+      },
+      "ship_catch_capable": false,
+      "mount_variant": "slc37a_construction",
+      "has_split_deflector": false,
+      "has_split_bqd": false,
+      "has_water_cooled_deck": false,
+      "mount_notes": "Construction state (Dec 18, 2026): OSM flame trench way/1533416750 (70.9x84.1 m) and retaining wall way/1533416749 east of tower."
     }
   },
   "tank_farm": {
@@ -4631,5 +4698,277 @@
       "verified": true
     },
     "standalone_frame": "SM_Gigabay is authored in the game frame relative to the Gigabay centroid (same orientation as SM_ProductionSite_Starbase), replacing the #41 axis-aligned 134.0 x 114.6 m box."
+  },
+  "florida_pads21": {
+    "$comment": "Issue #21 Florida pads (LC-39A, SLC-37, LC-39B) verified from live OSM, USGS 3DEP, NAIP Plus, and NOAA NGS CUSP on 2026-12-18.",
+    "status_checked_date": "2026-12-18",
+    "crs": "EPSG:32617",
+    "lc39a": {
+      "ref_lat": 28.6082721,
+      "ref_lon": -80.6008052,
+      "tower_1": {
+        "osm": "https://www.openstreetmap.org/way/1445875980",
+        "lat": 28.6082446,
+        "lon": -80.6011484,
+        "rel_en_m": [
+          -33.54,
+          -3.16
+        ],
+        "height_m": 144.5,
+        "verified": true
+      },
+      "flame_trench": {
+        "osm": "https://www.openstreetmap.org/way/1445875982",
+        "lat": 28.6082654,
+        "lon": -80.6008492,
+        "rel_en_m": [
+          -4.3,
+          -0.76
+        ],
+        "size_m": [
+          70.91,
+          84.05
+        ],
+        "verified": true
+      },
+      "falcon_pad": {
+        "osm": "https://www.openstreetmap.org/way/568771622",
+        "lat": 28.6083606,
+        "lon": -80.6040955,
+        "rel_en_m": [
+          -321.71,
+          8.74
+        ],
+        "size_m": [
+          35.65,
+          21.6
+        ],
+        "verified": true
+      },
+      "falcon_fss": {
+        "osm": "https://www.openstreetmap.org/way/569088673",
+        "lat": 28.6082837,
+        "lon": -80.6044669,
+        "rel_en_m": [
+          -357.99,
+          0.1
+        ],
+        "size_m": [
+          13.32,
+          21.96
+        ],
+        "height_m": 100.0,
+        "verified": true
+      },
+      "hardstand": {
+        "osm": "https://www.openstreetmap.org/way/1059594148",
+        "lat": 28.6080856,
+        "lon": -80.6044953,
+        "rel_en_m": [
+          -360.7,
+          -21.86
+        ],
+        "size_m": [
+          247.02,
+          556.44
+        ],
+        "height_m": 15.0,
+        "verified": true
+      },
+      "hif": {
+        "osm": "https://www.openstreetmap.org/way/475501780",
+        "lat": 28.6042541,
+        "lon": -80.6041022,
+        "rel_en_m": [
+          -320.86,
+          -446.21
+        ],
+        "size_m": [
+          48.02,
+          94.31
+        ],
+        "verified": true
+      },
+      "landing_zone": {
+        "osm": "https://www.openstreetmap.org/way/1293327549",
+        "lat": 28.6058784,
+        "lon": -80.6017215,
+        "rel_en_m": [
+          -88.7,
+          -265.49
+        ],
+        "size_m": [
+          86.04,
+          85.52
+        ],
+        "verified": true
+      },
+      "tank_farm": {
+        "osm_ways": [
+          "https://www.openstreetmap.org/way/1496277651",
+          "https://www.openstreetmap.org/way/1496277652",
+          "https://www.openstreetmap.org/way/1496277653",
+          "https://www.openstreetmap.org/way/1535462057",
+          "https://www.openstreetmap.org/way/1535462058",
+          "https://www.openstreetmap.org/way/1535462059",
+          "https://www.openstreetmap.org/way/1535462060"
+        ],
+        "lat": 28.6085452,
+        "lon": -80.6022609,
+        "rel_en_m": [
+          -142.42,
+          29.78
+        ],
+        "horizontal_tank_count": 7,
+        "ch4_sphere": {
+          "osm": "https://www.openstreetmap.org/way/153125073",
+          "rel_en_m": [
+            47.34,
+            235.68
+          ],
+          "diameter_m": 22.1
+        },
+        "lox_sphere_ne": {
+          "osm": "https://www.openstreetmap.org/way/1242558083",
+          "rel_en_m": [
+            10.7,
+            294.66
+          ],
+          "diameter_m": 16.2
+        },
+        "lox_sphere_nw": {
+          "osm": "https://www.openstreetmap.org/way/153125071",
+          "rel_en_m": [
+            -723.56,
+            249.02
+          ],
+          "diameter_m": 22.1
+        },
+        "verified": true,
+        "assumption_note": "Horizontal tank positions and CH4/LOX spheres come from live OSM; unmapped subcooler/manifold piping details are an explicit assumption."
+      }
+    },
+    "slc37": {
+      "ref_lat": 28.5351387,
+      "ref_lon": -80.5679417,
+      "status_label": "Under construction (re-checked 2026-12-18)",
+      "slc37a_tower": {
+        "osm": "https://www.openstreetmap.org/way/1533416748",
+        "lat": 28.5351387,
+        "lon": -80.5679417,
+        "rel_en_m": [
+          0.0,
+          0.0
+        ],
+        "height_m": 144.5,
+        "building": "construction",
+        "verified": true
+      },
+      "slc37a_flame_trench": {
+        "osm": "https://www.openstreetmap.org/way/1533416750",
+        "lat": 28.5351283,
+        "lon": -80.5676873,
+        "rel_en_m": [
+          24.89,
+          -1.06
+        ],
+        "size_m": [
+          70.94,
+          84.11
+        ],
+        "verified": true
+      },
+      "slc37b_placement": {
+        "provenance": "assumption",
+        "rel_en_m": [
+          -700.0,
+          40.0
+        ],
+        "verified": false,
+        "note": "No public coordinates found in OSM or FAA filings as of 2026-12-18; SLC-37B placement is explicitly labelled an assumption."
+      },
+      "tank_farm": {
+        "provenance": "assumption",
+        "rel_en_m": [
+          -330.0,
+          -160.0
+        ],
+        "verified": false,
+        "note": "SLC-37 Starship tank farm not yet mapped in OSM as of 2026-12-18; placement is explicitly labelled an assumption."
+      }
+    },
+    "lc39b": {
+      "ref_lat": 28.62722,
+      "ref_lon": -80.62083,
+      "hypothetical": true,
+      "banner_label": "HYPOTHETICAL \u2014 NASA SLS pad (no Starship tower; re-checked 2026-12-18)",
+      "has_starship_tower": false,
+      "hardstand": {
+        "osm": "https://www.openstreetmap.org/way/1074042259",
+        "lat": 28.6269669,
+        "lon": -80.6211709,
+        "rel_en_m": [
+          -33.23,
+          -28.15
+        ],
+        "size_m": [
+          247.84,
+          552.14
+        ],
+        "height_m": 15.0,
+        "verified": true
+      },
+      "flame_diverter": {
+        "osm": "https://www.openstreetmap.org/way/1218638444",
+        "lat": 28.6271122,
+        "lon": -80.620862,
+        "rel_en_m": [
+          -3.09,
+          -11.95
+        ],
+        "verified": true
+      },
+      "lightning_towers": [
+        {
+          "id": "SW",
+          "osm": "https://www.openstreetmap.org/node/3281217398",
+          "rel_en_m": [
+            -105.18,
+            -119.12
+          ],
+          "height_m": 183.0,
+          "verified": true
+        },
+        {
+          "id": "E",
+          "osm": "https://www.openstreetmap.org/node/3281217399",
+          "rel_en_m": [
+            122.18,
+            38.21
+          ],
+          "height_m": 183.0,
+          "verified": true
+        },
+        {
+          "id": "NW",
+          "osm": "https://www.openstreetmap.org/node/3281217400",
+          "rel_en_m": [
+            -146.87,
+            65.89
+          ],
+          "height_m": 183.0,
+          "verified": true
+        }
+      ],
+      "ssws_water_tower": {
+        "osm": "https://www.openstreetmap.org/node/8651215902",
+        "rel_en_m": [
+          98.56,
+          114.22
+        ],
+        "height_m": 88.0,
+        "verified": true
+      }
+    }
   }
 }

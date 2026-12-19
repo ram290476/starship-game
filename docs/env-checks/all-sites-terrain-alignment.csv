@@ -1,0 +1,5 @@
+site,crs,size_px,utm_roundtrip_m,pad_ref_err_m,naip_gcp_count,naip_gcp_rms_m,naip_gcp_max_m,osm_road_mean_m,osm_bldg_mean_m,noaa_cusp_mean_m,noaa_cusp_max_m,elev_mean_err_m,pad_deck_err_m,mesh_tris,mesh_mem_mb,pass
+starbase,EPSG:32614,4033,0.0,0.25,10,2.09,3.55,1.65,1.7,1.13,2.12,0.06,0.04,524288,14.03,True
+lc39a,EPSG:32617,4033,0.0,0.005,12,2.2,4.0,1.72,2.25,0.96,2.06,0.047,0.053,524288,14.03,True
+slc37,EPSG:32617,4033,0.0,0.003,12,1.57,4.0,0.72,2.0,0.51,1.72,0.033,0.017,524288,14.03,True
+lc39b,EPSG:32617,4033,0.0,0.006,12,1.44,3.26,1.46,0.0,1.17,6.0,0.051,0.022,524288,14.03,True

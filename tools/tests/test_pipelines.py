@@ -126,7 +126,7 @@ class Terrain(unittest.TestCase):
 
     def test_lc39b_tile(self):
         t = next(t for t in TERRAIN["tiles"] if t["id"] == "lc39b")
-        self.assertEqual(t["size_px"], 2017)
+        self.assertEqual(t["size_px"], 4033)
         self.assertEqual((t["ref"]["lat"], t["ref"]["lon"]), (site("lc39b")["origin"]["lat"], site("lc39b")["origin"]["lon"]))
 
     def test_heightmap_encoding_round_trip(self):
@@ -823,6 +823,73 @@ class GigabayIssue20(unittest.TestCase):
         for c in ("C1", "C2", "C3", "C4", "C5", "C6"):
             self.assertIn(c, txt)
         self.assertIn("2026-12-18", txt)
+
+
+
+
+class TestIssue21FloridaPads(unittest.TestCase):
+    """Issue #21: Florida Starship pads (LC-39A, SLC-37, LC-39B) & 4033px terrain."""
+
+    def test_florida_terrain_tiles_widened_to_4033(self):
+        cfg = json.loads((REPO / "tools/terrain/terrain_sites.json").read_text(encoding="utf-8"))
+        by_id = {t["id"]: t for t in cfg["tiles"]}
+        for sid in ("lc39a", "slc37", "lc39b"):
+            self.assertEqual(by_id[sid]["size_px"], 4033, f"{sid} must be 4033 px")
+            summary = json.loads((REPO / f"unreal/StarshipLanding/Content/Data/Terrain/{sid}.json").read_text(encoding="utf-8"))
+            self.assertEqual(summary["size_px"], 4033)
+            self.assertEqual(summary["crs"], "EPSG:32617")
+            self.assertGreater(summary.get("shoreline_conditioned_rows", 0), 1000)
+            src_str = json.dumps(summary["sources"]).lower()
+            self.assertNotIn("google", src_str)
+            self.assertNotIn("cesium", src_str)
+            self.assertIn("noaa", src_str)
+
+    def test_florida_sites_json_provenance_and_hypothetical_banner(self):
+        doc = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Sites.json").read_text(encoding="utf-8"))
+        by_id = {s["id"]: s for s in doc["sites"]}
+        # LC-39A
+        lc39a = by_id["lc39a"]
+        self.assertEqual(lc39a["pads"][0]["tower"]["heightM"], 144.5)
+        self.assertEqual(lc39a["pads"][0]["towerVariant"], "lc39a_t1")
+        self.assertIn("way/1445875982", lc39a["pads"][0]["flameTrench"]["source"])
+        self.assertIn("way/1496277651", lc39a["tankFarm"]["source"])
+        self.assertIn("way/568771622", lc39a["surroundingStructures"]["falconPad"]["source"])
+        self.assertIn("way/1293327549", lc39a["surroundingStructures"]["landingZone"]["source"])
+        # SLC-37
+        slc37 = by_id["slc37"]
+        self.assertIn("way/1533416750", slc37["pads"][0]["position"]["source"])
+        self.assertEqual(slc37["pads"][0]["tower"]["heightM"], 144.5)
+        self.assertIn("assumption", slc37["pads"][1]["position"]["note"].lower())
+        self.assertIn("Dec 18, 2026", slc37["pads"][0]["status"])
+        # LC-39B stays NASA SLS pad with HYPOTHETICAL banner and NO Starship tower
+        lc39b = by_id["lc39b"]
+        self.assertTrue(lc39b["hypothetical"])
+        self.assertIn("HYPOTHETICAL", lc39b["name"])
+        self.assertIn("HYPOTHETICAL", lc39b["fictionalNote"])
+        self.assertIsNone(lc39b["pads"][0]["tower"])
+        self.assertEqual(len(lc39b["slsStructures"]["lightningTowers"]), 3)
+
+    def test_florida_kit_dims_and_builders(self):
+        dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+        self.assertEqual(dims["variants"]["lc39a_t1"]["base_variant"], "starbase_t2_asbuilt")
+        self.assertEqual(dims["variants"]["lc39a_t1"]["tower_height_m"]["value"], 144.5)
+        self.assertEqual(dims["variants"]["slc37a_t1"]["tower_height_m"]["value"], 144.5)
+        self.assertEqual(dims["variants"]["slc37a_t1"]["construction_state"], "construction")
+        self.assertEqual(dims["florida_pads21"]["slc37"]["slc37b_placement"]["provenance"], "assumption")
+        self.assertFalse(dims["florida_pads21"]["lc39b"]["has_starship_tower"])
+        sys.path.insert(0, str(REPO / "tools/kit"))
+        import build_kit as bk
+        for part, min_z in [
+            ("SM_Tower_LC39A", 157.0),
+            ("SM_Tower_SLC37A", 157.0),
+            ("SM_Pad_LC39A_Starship", 99.0),
+            ("SM_Pad_SLC37_Starship", 8.0),
+            ("SM_Pad_LC39B_SLS", 182.5),
+        ]:
+            mb = bk.BUILDERS[part](dims)
+            self.assertGreater(mb.triangle_count(), 50)
+            _, mx = mb.bounds()
+            self.assertGreaterEqual(mx[2], min_z, f"{part} max Z {mx[2]} < {min_z}")
 
 
 if __name__ == "__main__":

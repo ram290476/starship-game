@@ -481,7 +481,7 @@ def build_site_level(tile_id: str, level_name: str, body: str, has_ocean: bool, 
 
     # 2. Coastal ocean plane at sea level (Z = -ref_elev_m * 100 cm) for Earth launch sites
     if has_ocean:
-        sea_z = (-0.95 - float(meta["ref_elev_m"])) * 100.0 if tile_id == "starbase" else -float(meta["ref_elev_m"]) * 100.0 - 15.0
+        sea_z = (-0.95 - float(meta["ref_elev_m"])) * 100.0 if tile_id == "starbase" else ((-0.50 - float(meta["ref_elev_m"])) * 100.0 if meta.get("shoreline_conditioned_rows", 0) > 0 else -float(meta["ref_elev_m"]) * 100.0 - 15.0)
         plane_mesh = EAL.load_asset("/Engine/BasicShapes/Plane.Plane")
         ocean_mat = EAL.load_asset("/Game/Materials/M_OceanWater.M_OceanWater")
         ocean = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, sea_z))

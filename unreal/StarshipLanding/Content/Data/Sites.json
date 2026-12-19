@@ -113,27 +113,64 @@
             "heightSource": "https://www.openstreetmap.org/way/1445875980 (height tag)"
           },
           "shipCatchSource": "",
-          "status": "Starship pad built to a configuration equivalent to Starbase Pad B; tower ready for pre-flight testing (Nov 16, 2026)",
-          "statusSource": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39A"
+          "status": "Starship pad built to Pad B configuration; LC-39A Integration Tower 1 (144.5 m, OSM way/1445875980) and flame trench (way/1445875982) in place (re-checked Dec 18, 2026)",
+          "statusSource": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39A",
+          "towerVariant": "lc39a_t1",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "flameTrench": {
+            "lat": 28.6082654,
+            "lon": -80.6008492,
+            "source": "https://www.openstreetmap.org/way/1445875982"
+          }
         }
       ],
       "tankFarm": {
-        "x": -220,
-        "z": 80,
-        "note": "Position not taken from a public map (game assumption)"
+        "lat": 28.6085452,
+        "lon": -80.6022609,
+        "source": "https://www.openstreetmap.org/way/1496277651",
+        "note": "LC-39A horizontal propellant tank cluster (OSM ways 1496277651-1496277653, 1535462057-1535462060) plus NE CH4/LOX spheres (ways 153125073, 1242558083); unmapped subcooler/manifold details are game assumptions (re-checked Dec 18, 2026)"
       },
       "sources": [
         "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39A",
         "https://www.spacex.com/sites"
       ],
-      "hypothetical": false
+      "hypothetical": false,
+      "surroundingStructures": {
+        "falconPad": {
+          "lat": 28.6083606,
+          "lon": -80.6040955,
+          "source": "https://www.openstreetmap.org/way/568771622"
+        },
+        "falconFSS": {
+          "lat": 28.6082837,
+          "lon": -80.6044669,
+          "heightM": 100.0,
+          "source": "https://www.openstreetmap.org/way/569088673"
+        },
+        "hardstand": {
+          "lat": 28.6080856,
+          "lon": -80.6044953,
+          "source": "https://www.openstreetmap.org/way/1059594148"
+        },
+        "hif": {
+          "lat": 28.6042541,
+          "lon": -80.6041022,
+          "source": "https://www.openstreetmap.org/way/475501780"
+        },
+        "landingZone": {
+          "lat": 28.6058784,
+          "lon": -80.6017215,
+          "source": "https://www.openstreetmap.org/way/1293327549"
+        }
+      },
+      "statusCheckedDate": "2026-12-18"
     },
     {
       "id": "lc39b",
       "name": "KSC LC-39B (HYPOTHETICAL for Starship)",
       "fictional": false,
       "hypothetical": true,
-      "fictionalNote": "HYPOTHETICAL. LC-39B is NASA's pad for the Space Launch System (SLS; operator NASA; last launch Artemis II, Apr 1, 2026, per Wikipedia). No public source found says SpaceX uses or plans LC-39B for Starship. Landing Starship or Super Heavy here is a what-if scenario; there is no catch tower.",
+      "fictionalNote": "HYPOTHETICAL. LC-39B is NASA's pad for the Space Launch System (SLS; operator NASA; last launch Artemis II, Apr 1, 2026, per Wikipedia). No public source says SpaceX uses or plans LC-39B for Starship (re-checked Dec 18, 2026). Landing Starship or Super Heavy here is a what-if scenario; there is no catch tower.",
       "level": "L_LC39B",
       "terrainId": "lc39b",
       "origin": {
@@ -152,14 +189,57 @@
           },
           "tower": null,
           "shipCatchSource": "",
-          "status": "Active NASA SLS pad; Starship use is hypothetical",
-          "statusSource": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B"
+          "status": "Active NASA SLS pad (no Starship tower); Starship use is HYPOTHETICAL (re-checked Dec 18, 2026)",
+          "statusSource": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B",
+          "mountVariant": "lc39b_sls_nasa"
         }
       ],
       "tankFarm": null,
       "sources": [
         "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B"
-      ]
+      ],
+      "slsStructures": {
+        "hardstand": {
+          "lat": 28.6269669,
+          "lon": -80.6211709,
+          "source": "https://www.openstreetmap.org/way/1074042259"
+        },
+        "flameDiverter": {
+          "lat": 28.6271122,
+          "lon": -80.620862,
+          "source": "https://www.openstreetmap.org/way/1218638444"
+        },
+        "lightningTowers": [
+          {
+            "id": "SW",
+            "lat": 28.6261478,
+            "lon": -80.6219099,
+            "heightM": 183.0,
+            "source": "https://www.openstreetmap.org/node/3281217398"
+          },
+          {
+            "id": "E",
+            "lat": 28.6275614,
+            "lon": -80.6195788,
+            "heightM": 183.0,
+            "source": "https://www.openstreetmap.org/node/3281217399"
+          },
+          {
+            "id": "NW",
+            "lat": 28.6278189,
+            "lon": -80.6223304,
+            "heightM": 183.0,
+            "source": "https://www.openstreetmap.org/node/3281217400"
+          }
+        ],
+        "sswsWaterTower": {
+          "lat": 28.6282482,
+          "lon": -80.619818,
+          "heightM": 88.0,
+          "source": "https://www.openstreetmap.org/node/8651215902"
+        }
+      },
+      "statusCheckedDate": "2026-12-18"
     },
     {
       "id": "slc37",
@@ -178,9 +258,10 @@
           "id": "A",
           "name": "SLC-37A",
           "position": {
-            "x": -26,
-            "z": 0,
-            "note": "Mount placed next to the mapped SLC-37A tower (game assumption)"
+            "lat": 28.5351283,
+            "lon": -80.5676873,
+            "source": "https://www.openstreetmap.org/way/1533416750",
+            "note": "SLC-37A Starship flame trench centroid from OSM (way/1533416750), 24.9 m east of SLC-37A tower (way/1533416748)"
           },
           "tower": {
             "position": {
@@ -192,8 +273,10 @@
             "heightSource": "https://www.openstreetmap.org/way/1533416748 (height tag)"
           },
           "shipCatchSource": "",
-          "status": "Under construction; future Starship",
-          "statusSource": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37"
+          "status": "Under construction; SLC-37A Integration Tower (144.5 m, OSM way/1533416748) & flame trench (way/1533416750) (re-checked Dec 18, 2026)",
+          "statusSource": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37",
+          "towerVariant": "slc37a_t1",
+          "mountVariant": "slc37a_construction"
         },
         {
           "id": "B",
@@ -201,32 +284,35 @@
           "position": {
             "x": -700,
             "z": -40,
-            "note": "SLC-37B has no public coordinates; spacing is schematic (game assumption)"
+            "note": "SLC-37B has no public coordinates in OSM/FAA filings; placement is an explicit assumption (re-checked Dec 18, 2026)"
           },
           "tower": {
             "position": {
               "x": 26,
               "z": 0,
-              "note": "Tower offset from the mount (game assumption)"
+              "note": "Tower offset from assumed SLC-37B mount (explicit assumption)"
             },
             "heightM": 144.5,
-            "heightSource": "game assumption: same as the SLC-37A tower height tag"
+            "heightSource": "assumption: same as SLC-37A tower OSM height tag (144.5 m)"
           },
           "shipCatchSource": "",
-          "status": "Undergoing renovation; future Starship",
-          "statusSource": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37"
+          "status": "Under construction / renovation; placement is an explicit assumption (re-checked Dec 18, 2026)",
+          "statusSource": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37",
+          "towerVariant": "slc37b_assumption",
+          "mountVariant": "slc37b_assumption"
         }
       ],
       "tankFarm": {
         "x": -330,
         "z": 160,
-        "note": "Position not taken from a public map (game assumption)"
+        "note": "SLC-37 Starship tank farm position not mapped in OSM/public filings (explicit assumption, re-checked Dec 18, 2026)"
       },
       "sources": [
         "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37",
         "https://www.spacex.com/sites"
       ],
-      "hypothetical": false
+      "hypothetical": false,
+      "statusCheckedDate": "2026-12-18"
     },
     {
       "id": "illinois",

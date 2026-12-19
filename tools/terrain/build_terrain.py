@@ -252,8 +252,9 @@ def condition_shoreline_dem(
     res: float,
     epsg: int,
     cusp_geojson: Path,
-    sea_elev_m: float = -0.95,
+    sea_elev_m: float | None = None,
     swash_m: float = 24.0,
+    min_easting_m: float = 684850.0,
 ) -> tuple[np.ndarray, int]:
     """Hydro-condition the coastal surf/swash zone to the official NOAA NGS CUSP shoreline.
 
@@ -275,8 +276,8 @@ def condition_shoreline_dem(
         pts_px = []
         for lon, lat in coords:
             ux, uy = fwd.transform(lon, lat)
-            # Restrict to Gulf beach (east of launch pads)
-            if ux < 684850.0:
+            # Restrict to open-ocean beach (east of launch pads)
+            if ux < min_easting_m:
                 continue
             c = (ux - x0) / res - 0.5
             r = (y1 - uy) / res - 0.5
@@ -297,12 +298,15 @@ def condition_shoreline_dem(
         return elev, 0
     out = elev.copy()
     gulf_floor = float(np.nanmin(elev))
+    if sea_elev_m is None:
+        # Derive waterline threshold just above the 3DEP ocean hydro-flattened floor
+        sea_elev_m = round(gulf_floor + 0.06, 3)
     swash_px = max(4.0, swash_m / res)
     conditioned_rows = 0
     for ri, cs in row_cols.items():
         c_shore = max(cs)  # easternmost (open-Gulf) beach shoreline on this row
         c_dry = max(0, int(math.floor(c_shore - swash_px)))
-        c_wet = min(w - 1, int(math.ceil(c_shore + 6.0 / res)))
+        c_wet = min(w - 1, int(math.ceil(c_shore + 2.0 / res)))
         z_dry = float(out[ri, c_dry])
         if not np.isfinite(z_dry):
             continue
@@ -350,10 +354,14 @@ def fetch_earth(tile: dict, cache: Path) -> tuple[np.ndarray, Image.Image, float
     cusp_file = cache / f"{tile['id']}_noaa_cusp_shoreline.geojson"
     shoreline_conditioned_rows = 0
     if cusp_file.exists():
-        elev, shoreline_conditioned_rows = condition_shoreline_dem(elev, x0, y1, res, epsg, cusp_file)
+        min_e = 684850.0 if tile["id"] == "starbase" else (rx + 150.0)
+        sea_z = -0.95 if tile["id"] == "starbase" else -0.50
+        elev, shoreline_conditioned_rows = condition_shoreline_dem(
+            elev, x0, y1, res, epsg, cusp_file, sea_elev_m=sea_z, min_easting_m=min_e
+        )
         if shoreline_conditioned_rows > 0:
             sources["shoreline"] = SOURCES["noaa_cusp"]
-            print(f"  NOAA CUSP shoreline conditioned on {shoreline_conditioned_rows} rows (sea_elev_m=-0.95)")
+            print(f"  NOAA CUSP shoreline conditioned on {shoreline_conditioned_rows} rows (min_easting={min_e:.1f})")
 
     color, img_src = fetch_imagery(tile["id"], bbox, epsg, size, cache)
     sources["imagery"] = SOURCES[img_src]
