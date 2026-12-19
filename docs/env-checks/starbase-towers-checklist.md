@@ -36,4 +36,4 @@ Generated for issue #17. Every dimension in `unreal/StarshipLanding/Content/Data
 
 ## 4. Silhouette IoU verification status
 - Fixed camera definitions committed in `Content/Data/Kit/ref_views.json` (3 views per tower: side, tower-to-pad axis, aerial oblique) and outer-silhouette IoU tool committed in `tools/verify/overlay.py`.
-- **Remaining:** local SpaceX Flickr (CC BY-NC) reference photos and hand-traced masks are not committed to the public repo; run `tools/verify/overlay.py` locally once reference masks are traced to record the 6 numeric IoU scores (>= 0.85) and eye-review overlays in git-ignored `docs/env-checks/local/`.
+- Full 6-view real-photo 1024×1024 silhouette IoU results and acceptance criteria status are recorded in `docs/env-checks/issue17-tower-verification.md` (5/6 views >= 0.85: `t1_side` 0.8687, `t1_axis` 0.9190, `t1_aerial` 0.8695, `t2_side` 0.8664, `t2_axis` 0.8753; `t2_aerial` 0.8068 vs completed Early 2026 4K aerial photo, gap -0.0432). Local reference photos, masks, and overlays remain untracked under `/Volumes/backuphome/starship/refs/`.
