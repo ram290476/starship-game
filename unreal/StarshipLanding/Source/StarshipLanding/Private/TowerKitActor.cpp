@@ -29,7 +29,35 @@ namespace TowerKitPrivate
 
 	bool IsPadB(const FString& Variant)
 	{
-		return Variant.Contains(TEXT("t2")) || Variant.Contains(TEXT("olm2"));
+		return Variant.Contains(TEXT("t2")) || Variant.Contains(TEXT("olm2"))
+			|| Variant.Contains(TEXT("lc39a")) || Variant.Contains(TEXT("slc37"))
+			|| Variant.Contains(TEXT("generic"));
+	}
+
+	bool IsCatchOnly(const FString& Variant)
+	{
+		return Variant.Contains(TEXT("catch_only"));
+	}
+
+	bool IsConstructionState(const FString& Variant)
+	{
+		return Variant.Contains(TEXT("slc37a")) || Variant.Contains(TEXT("construction"));
+	}
+
+	const TCHAR* ResolveMountMeshName(const FString& InMountVariant)
+	{
+		if (InMountVariant.Contains(TEXT("lc39a"))) { return TEXT("SM_OLM_LC39A"); }
+		if (InMountVariant.Contains(TEXT("slc37a")) || InMountVariant.Contains(TEXT("construction"))) { return TEXT("SM_OLM_SLC37A"); }
+		if (InMountVariant.Contains(TEXT("catch_only"))) { return TEXT("SM_Pad_CatchOnly"); }
+		if (InMountVariant.Contains(TEXT("generic"))) { return TEXT("SM_OLM_Generic"); }
+		return IsPadB(InMountVariant) ? TEXT("SM_OLM_PadB") : TEXT("SM_OLM_PadA");
+	}
+
+	int32 ResolveSectionCount(const FString& InTowerVariant)
+	{
+		if (IsCatchOnly(InTowerVariant)) { return 7; }
+		if (InTowerVariant.Contains(TEXT("generic_launch"))) { return 8; }
+		return 9;
 	}
 }
 
@@ -127,8 +155,21 @@ bool ATowerKitActor::HasMountKit(const FString& InVariant)
 {
 	using namespace TowerKitPrivate;
 	if (InVariant.IsEmpty()) { return false; }
+	if (LoadKitMesh(ResolveMountMeshName(InVariant)) != nullptr) { return true; }
 	const bool bT2 = IsPadB(InVariant);
 	return LoadKitMesh(bT2 ? TEXT("SM_OLM_PadB") : TEXT("SM_OLM_PadA")) != nullptr;
+}
+
+void ATowerKitActor::SetForcedLodLevel(int32 ForcedLodModel)
+{
+	UStaticMeshComponent* Comps[] = {
+		TrussSections, CrownAndMast, CarriageRails, ElevatorShaft,
+		MountStructure, PadStructures, Carriage, ArmLeft, ArmRight, ShipQDArm, ElevatorCar
+	};
+	for (UStaticMeshComponent* Comp : Comps)
+	{
+		if (Comp) { Comp->SetForcedLodModel(ForcedLodModel); }
+	}
 }
 
 void ATowerKitActor::SetDelugeOverride(bool bActive, float Intensity)
@@ -248,18 +289,22 @@ void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InM
 	// Pivot each chopstick at its carriage hinge (+6.4 m / -6.4 m Y, +6.4 m X on pad-facing side)
 	constexpr double PivotXCm = 640.0;
 	constexpr double PivotYCm = 640.0;
-	if (UStaticMesh* LeftMesh = LoadKitMesh(bT2 ? TEXT("SM_Chopstick_T2_L") : TEXT("SM_Chopstick_T1_L")))
+	const TCHAR* LeftArmName = IsCatchOnly(TowerVariant) ? TEXT("SM_Chopstick_CatchOnly_L") : (bT2 ? TEXT("SM_Chopstick_T2_L") : TEXT("SM_Chopstick_T1_L"));
+	if (UStaticMesh* LeftMesh = LoadKitMesh(LeftArmName) ? LoadKitMesh(LeftArmName) : LoadKitMesh(TEXT("SM_Chopstick_T2_L")))
 	{
 		ArmLeft->SetStaticMesh(LeftMesh);
 		ArmLeft->SetRelativeLocation(FVector(PivotXCm, -PivotYCm, 0.0));
 		ArmLeft->SetRelativeRotation(FRotator(0.f, -ArmOpenAngleDeg, 0.f));
 	}
-	if (UStaticMesh* RightMesh = LoadKitMesh(bT2 ? TEXT("SM_Chopstick_T2_R") : TEXT("SM_Chopstick_T1_R")))
+	const TCHAR* RightArmName = IsCatchOnly(TowerVariant) ? TEXT("SM_Chopstick_CatchOnly_R") : (bT2 ? TEXT("SM_Chopstick_T2_R") : TEXT("SM_Chopstick_T1_R"));
+	if (UStaticMesh* RightMesh = LoadKitMesh(RightArmName) ? LoadKitMesh(RightArmName) : LoadKitMesh(TEXT("SM_Chopstick_T2_R")))
 	{
 		ArmRight->SetStaticMesh(RightMesh);
 		ArmRight->SetRelativeLocation(FVector(PivotXCm, +PivotYCm, 0.0));
 		ArmRight->SetRelativeRotation(FRotator(0.f, +ArmOpenAngleDeg, 0.f));
 	}
+	const bool bHasShipQd = !IsCatchOnly(TowerVariant) && !IsConstructionState(TowerVariant);
+	if (bHasShipQd)
 	if (UStaticMesh* QdMesh = LoadKitMesh(bT2 ? TEXT("SM_ShipQD_T2") : TEXT("SM_ShipQD_T1")))
 	{
 		ShipQDArm->SetStaticMesh(QdMesh);
@@ -275,7 +320,9 @@ void ATowerKitActor::Configure(const FString& InTowerVariant, const FString& InM
 
 	if (HasMountKit(MountVariant))
 	{
-		if (UStaticMesh* Olm = LoadKitMesh(bT2 ? TEXT("SM_OLM_PadB") : TEXT("SM_OLM_PadA")))
+		UStaticMesh* Olm = LoadKitMesh(ResolveMountMeshName(MountVariant));
+		if (!Olm) { Olm = LoadKitMesh(bT2 ? TEXT("SM_OLM_PadB") : TEXT("SM_OLM_PadA")); }
+		if (Olm)
 		{
 			MountStructure->SetStaticMesh(Olm);
 			MountStructure->SetRelativeLocation(FVector(PadDistCm, 0.0, 0.0));

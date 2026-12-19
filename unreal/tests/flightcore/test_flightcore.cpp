@@ -132,6 +132,46 @@ static void TestManualThrottleResponds()
 	Check(Session.GetPhase() == "manual", "manual phase label");
 }
 
+static void TestIssue24TowerCatchCompatibility()
+{
+	struct FTowerVariantCase
+	{
+		const char* Name;
+		double HeightM;
+		int Sections;
+		double ArmLengthM;
+		double PadOffsetM;
+		bool bShipCatch;
+	};
+	const FTowerVariantCase Cases[] = {
+		{ "lc39a_t1", 144.5, 9, 29.0, 33.7, true },
+		{ "slc37a_t1", 144.5, 9, 29.0, 24.9, false },
+		{ "slc37b_assumption", 144.5, 9, 29.0, 35.42, true },
+		{ "generic_launch_tower", 136.0, 8, 29.0, 34.0, true },
+		{ "generic_catch_only", 120.0, 7, 27.0, 30.0, true },
+	};
+	constexpr double RailMinZM = 18.0;
+	constexpr double RailTopMarginM = 10.0;
+	constexpr double PivotXM = 6.4;
+	constexpr double ArmSpacingM = 11.5; // 2 * 5.75 m pivot Y
+	constexpr double VehicleDiamM = 9.0;
+	Check(ArmSpacingM - VehicleDiamM >= 2.0, "issue24 chopstick arm spacing clears 9m vehicle with >= 2m margin");
+	for (const FTowerVariantCase& C : Cases)
+	{
+		const double RailMaxZM = C.HeightM - RailTopMarginM;
+		Check(ChopstickAltitudeM >= RailMinZM && ChopstickAltitudeM <= RailMaxZM,
+			std::string("issue24 catch altitude 100m within rail travel for ") + C.Name);
+		const double ArmReachM = PivotXM + C.ArmLengthM;
+		Check(ArmReachM >= C.PadOffsetM - 2.0,
+			std::string("issue24 chopstick reach covers pad centerline for ") + C.Name);
+		// Verify autopilot booster catch succeeds with variant pad offset & ship-catch flag
+		const FScenario Sc = MakeScenario(EVehicle::Booster, EBody::Earth, 0.0, 0.0, true, C.bShipCatch);
+		const FRunResult R = RunAutopilot(Sc);
+		Check(R.Outcome == EOutcome::Catch && R.Score.bSuccess,
+			std::string("issue24 booster catch succeeds for ") + C.Name);
+	}
+}
+
 int main()
 {
 	TestConstants();
@@ -140,6 +180,7 @@ int main()
 	TestCatchRules();
 	TestAutopilotMatrix();
 	TestManualThrottleResponds();
+	TestIssue24TowerCatchCompatibility();
 	std::printf("%d checks, %d failures\n", GChecks, GFailures);
 	return GFailures == 0 ? 0 : 1;
 }

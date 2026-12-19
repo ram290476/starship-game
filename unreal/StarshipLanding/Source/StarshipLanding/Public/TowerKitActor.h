@@ -43,6 +43,8 @@ public:
 	void SetDelugeOverride(bool bActive, float Intensity = 1.f);
 	// Pose carriage, chopsticks, Ship QD arm, and deluge for launch-sequence steps 2-5 and 7 on Pad 1 / Pad 2.
 	void SetPadOperationStage(EPadOperationStage Stage);
+	// Force LOD level (0=auto, 1=LOD0, 2=LOD1, 3=LOD2) across static/moving tower & mount components.
+	void SetForcedLodLevel(int32 ForcedLodModel);
 
 	virtual void Tick(float DeltaSeconds) override;
 

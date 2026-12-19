@@ -24,7 +24,7 @@ MOVING_PARTS = {
     "SM_Chopstick_T1_L",
     "SM_Chopstick_T1_R",
     "SM_Chopstick_T2_L",
-    "SM_Chopstick_T2_R",
+    "SM_Chopstick_T2_R", "SM_Chopstick_CatchOnly_L", "SM_Chopstick_CatchOnly_R",
     "SM_ShipQD_T1",
     "SM_ShipQD_T2",
     "SM_ElevatorCar",
@@ -60,6 +60,9 @@ AT = unreal.AssetToolsHelpers.get_asset_tools()
 
 def log(msg: str) -> None:
     unreal.log("[KitImport] " + msg)
+
+
+LOD_SCREEN_SIZES = (1.0, 0.35, 0.12)  # Issue #24 Scalability High LOD0 / LOD1 / LOD2
 
 
 def import_part(src: Path) -> dict:
