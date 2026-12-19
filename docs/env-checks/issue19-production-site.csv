@@ -1,0 +1,25 @@
+criterion,check,measured,limit,status,notes
+C1,"OSM placement of Starfactory, Mega Bay 1/2, Sanchez site, support buildings (EPSG:32614)","14 features, max stored-vs-OSM vertex error 0.008 m",all OSM IDs found; <= 0.05 m,PASS,OSM IDs read from terrain-cache/starbase_osm.json; relation/17099726 from Overpass extract (absent from cached bbox extract)
+C2,"Extruded footprints & Sanchez perimeter vs OSM outlines (built GLB, EPSG:32614)",max 1.40 m over 11 footprints,<= 3.0 m,PASS,Symmetric boundary distance: model wall vertices -> OSM and OSM boundary samples -> model walls
+C3,Heights follow OSM tags or cited/flagged source; height=100 unit audit,"12/12 heights sourced or flagged; height=100 tags found: 2 (units = metres, value unverified)",all sourced or flagged; unit audit recorded,PASS,site GLB max Z 116.0 m (Gigabay 116 m)
+C4,High Bay and Mid Bay not modelled as standing (demolished per Wikipedia),OSM features named High/Mid Bay: 0; kit builders/parts named High/Mid Bay: 0,0 and 0,PASS,Wikipedia SpaceX_Starbase: Mid Bay demolished Aug 2023; High Bay demolition began Mar 2025 for Gigabay
+C5,Every production_site dimension carries a source or photo-measured/assumption flag,35/35 entries,all,PASS,Facade detail limited to #41 reference-backed doors/pilasters/girts; rocket garden stands are game assumptions (unverified)
+C6,Production site covered by starbase_production tile; P2 elevation & NAIP tolerances,min tile margin 1348 m; mesh-vs-3DEP max dZ 0.020 m; #18 C4 PASS; #18 C6 PASS; #18 C7 PASS,margin > 0; dZ <= 0.5 m; #18 C4/C6/C7 PASS,PASS,"Data/tile alignment in EPSG:32614. NOTE: UE places AProductionSiteProp via spherical LatLonToLocalM, 43.2 m from the UTM tile position (pre-existing frame difference shared with #41/#42/#43)"
+C6b,UE runtime placement of the production site on the EPSG:32614 extension tile,AProductionSiteProp spawn is 43.2 m from the UTM tile position of the Gigabay anchor,<= 3.0 m,FAIL,"GAP: UE SiteData uses spherical LatLonToLocalM; the #42 rollout corridor and #43 camera path share that game frame, so fixing it needs a coordinated frame change"
+C7,"Free government data, OSM (ODbL), freely licensed media only; no media committed",0 forbidden tracked files,0,PASS,"USGS 3DEP, USGS/USDA NAIP Plus, OSM ODbL; SpaceX photos local reference only"
+
+feature,osm,wall_to_osm_max_m,osm_to_wall_max_m,max_deviation_m,status,notes
+starfactory,relation/20322867 (outer way/793507091),0.01,0.01,0.01,PASS,52 wall tris
+megabay1,way/984432804,1.40,0.01,1.40,PASS,26 wall tris
+megabay2,way/1174313744,1.40,0.01,1.40,PASS,28 wall tris
+gigabay,way/1413320503,1.10,0.01,1.10,PASS,257 wall tris
+raptor_nest,way/1265276294,0.01,0.01,0.01,PASS,8 wall tris
+inventory_tent,way/1174316205,0.00,0.01,0.01,PASS,8 wall tris
+ground_fabrication,way/1184373172,0.01,0.01,0.01,PASS,16 wall tris
+sanchez_building_1240886756,way/1240886756,0.01,0.01,0.01,PASS,8 wall tris
+sanchez_warehouse_1201582207,way/1201582207,0.01,0.01,0.01,PASS,8 wall tris
+sanchez_warehouse_1201582208,way/1201582208,0.00,0.01,0.01,PASS,8 wall tris
+sanchez_site_perimeter,"relation/17099726 (outer ways 1244177196, 460948648, 1510419869)",0.31,0.30,0.31,PASS,curb trace of relation outer ring
+rocket_garden_s20,way/1270592420,0.32,nan,0.32,PASS,display footprint incl. stand; informational
+rocket_garden_b12,way/1487066435,0.32,nan,0.32,PASS,display footprint incl. stand; informational
+rocket_garden_hls_nosecone,way/1249367958,0.01,nan,0.01,PASS,display footprint incl. stand; informational
