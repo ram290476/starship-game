@@ -18,6 +18,23 @@
       "resolution_m": 1
     },
     {
+      "id": "starbase_production",
+      "kind": "earth",
+      "name": "Starbase Production Site & Gigabay, Boca Chica, TX (Extension Tile)",
+      "parent_tile": "starbase",
+      "center": {
+        "lat": 25.987,
+        "lon": -97.191
+      },
+      "ref": {
+        "lat": 25.9856836,
+        "lon": -97.1874446,
+        "note": "Starbase Production Site Gigabay centroid (https://www.openstreetmap.org/way/1413320503)"
+      },
+      "size_px": 4033,
+      "resolution_m": 1
+    },
+    {
       "id": "lc39a",
       "kind": "earth",
       "name": "KSC LC-39A, FL",

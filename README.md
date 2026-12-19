@@ -16,6 +16,7 @@ Visual reference comes only from SpaceX's official public images and videos, Spa
 ## Credits
 * Ship model: "SpaceX Starship Block 3" by Clarence365 (Sketchfab), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified (ship part separated from the full stack, transforms baked, recentred). Source: https://sketchfab.com/3d-models/spacex-starship-block-3-6f6c6f88a3eb4b4d822fdca66733fbb2
 * Booster model: "SpaceX Starship Superheavy V3" by Ijsz23 (Sketchfab), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified (transforms baked, recentred, imported with Nanite). Source: https://sketchfab.com/3d-models/spacex-starship-superheavy-v3-12c91924d743465aac22f29ad8ba2e45
+* Terrain & mapping (Starbase and Earth launch sites): elevation from U.S. Geological Survey 3D Elevation Program (3DEP, public domain); aerial imagery from USGS The National Map / USDA Farm Service Agency NAIP (public domain); shoreline from NOAA National Geodetic Survey CUSP (public domain); roads, building footprints, pads, and towers © OpenStreetMap contributors, licensed under [ODbL 1.0](https://www.openstreetmap.org/copyright).
 * These are fan-made models. This project is not affiliated with or endorsed by SpaceX.
 
 ## Status

@@ -152,6 +152,36 @@ class Terrain(unittest.TestCase):
             self.assertLessEqual(m["ref_elev_m"], m["elev_max_m"], f.name)
             self.assertGreater(m["ue_import"]["scale_z_percent"], 0, f.name)
 
+    def test_starbase_dual_4033_tile_extension_and_pad_refined_mesh(self):
+        import terrain_mesh as tm
+        sb = site("starbase")
+        self.assertEqual(sb.get("productionTerrainId"), "starbase_production")
+        self.assertEqual(sb.get("terrainTileStrategy"), "dual_4033px_epsg32614")
+        tiles = {t["id"]: t for t in TERRAIN["tiles"]}
+        self.assertIn("starbase_production", tiles)
+        self.assertEqual(tiles["starbase_production"]["size_px"], 4033)
+        prod_json = REPO / "unreal/StarshipLanding/Content/Data/Terrain/starbase_production.json"
+        self.assertTrue(prod_json.exists())
+        pm = json.loads(prod_json.read_text(encoding="utf-8"))
+        self.assertEqual(pm["crs"], "EPSG:32614")
+        # Verify mesh sampling raised from 257x257 near pads and Mac Scalability High VRAM safe
+        self.assertGreater(tm.DEFAULT_GRID_N, 257)
+        ax = tm.build_sample_axis(4033, tm.DEFAULT_GRID_N, 2199.0, pad_refine=True)
+        self.assertEqual(len(ax), tm.DEFAULT_GRID_N)
+        self.assertEqual(ax[0], 0)
+        self.assertEqual(ax[-1], 4032)
+        self.assertTrue(all(ax[i] < ax[i + 1] for i in range(len(ax) - 1)))
+        near_pad_max = max(ax[i + 1] - ax[i] for i in range(len(ax) - 1) if abs(ax[i] - 2199) <= 400)
+        self.assertLessEqual(near_pad_max, 6)
+        mem = tm.estimate_mesh_memory_mb(tm.DEFAULT_GRID_N, num_tiles=2)
+        self.assertLess(mem["total_vram_mb"], 256.0)
+        # Verify alignment report & OSM ODbL credit exist
+        self.assertTrue((REPO / "docs/env-checks/starbase-terrain-alignment.md").exists())
+        self.assertTrue((REPO / "docs/env-checks/starbase-terrain-alignment.csv").exists())
+        readme = (REPO / "README.md").read_text(encoding="utf-8").lower()
+        self.assertIn("openstreetmap", readme)
+        self.assertIn("odbl", readme)
+
 
 class Media(unittest.TestCase):
     def test_sources_pass_static_checks(self):

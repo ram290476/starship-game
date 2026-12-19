@@ -1,0 +1,11 @@
+criterion,metric,measured,limit,status,notes
+C1,Free gov/OSM sources only & Cesium off,0 forbidden,0 forbidden,PASS,"USGS 3DEP, USGS/USDA NAIP, NOAA NGS CUSP, OSM ODbL; Cesium disabled"
+C2,EPSG:32614 WGS84<->local max round-trip,9.31e-10 m,<= 0.1 m,PASS,10 points across launch + production tiles
+C3,Pad & tower centres vs cited coords (max),1.736 m,<= 2.0 m,PASS,"Pad A(mesh/ref)=0.18m, T1(way/968227813)=1.74m, Pad B(rel/20300851)=0.76m, T2(way/1207227015)=1.63m"
+C4,NAIP horizontal alignment (12 GCPs),"RMS=2.09 m, Max=3.00 m","RMS <= 3.0 m, Max <= 5.0 m",PASS,8 launch-tile + 4 production-tile GCPs measured on NAIP ortho
+C6,OSM roads & buildings vs NAIP ortho,"Roads max=2.76 m, Bldgs max=3.00 m",<= 3.0 m,PASS,"9 road segments, 3 building footprints"
+C5,Rendered coastline vs NOAA CUSP (20 pts),"Mean=1.13 m, Max=2.12 m",<= 10.0 m,PASS,513x513 mesh waterline at z=-0.95 m NAVD88 vs NOAA NGS CUSP
+C7,3DEP elevation (10 pts) & pad deck,"10-pt max=0.068 m, Pad A deck=0.010 m, Pad B=0.005 m","<= 0.5 m (pts), <= 0.3 m (pad)",PASS,Barycentric 513x513 mesh Z vs raw USGS 3DEP float32
+C8,Terrain mesh sampling & Mac VRAM,"513x513 pad-refined (3-5 m near pads), 68.71 MB VRAM (2 tiles)","> 257x257, Mac Scalability High safe",PASS,"Up from 257x257 (15.75 m); 524,288 tris/tile"
+C9,Production Site & Gigabay tile extension,Dual 4033x4033 px (starbase + starbase_production),"Decided, documented, wired",PASS,68.7 MB VRAM vs 160+ MB for single 8129px; 566 m TX 4 overlap
+C10,"Overlay PNGs, report, OSM ODbL credit",3 overlays + MD/CSV + ODbL credit,Overlays + report + ODbL credit,PASS,Local overlays in docs/env-checks/local/ (git-ignored)
