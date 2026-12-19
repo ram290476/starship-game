@@ -45,10 +45,10 @@
 
 | Feature | OSM | Model -> OSM max m | OSM -> model max m | Max deviation m | Status | Notes |
 |---|---|---|---|---|---|---|
-| starfactory | `relation/20322867 (outer way/793507091)` | 0.01 | 0.01 | 0.01 | PASS | 52 wall tris |
+| starfactory | `relation/20322867 (outer way/793507091)` | 0.40 | 0.01 | 0.40 | PASS | 68 wall tris |
 | megabay1 | `way/984432804` | 1.40 | 0.01 | 1.40 | PASS | 26 wall tris |
 | megabay2 | `way/1174313744` | 1.40 | 0.01 | 1.40 | PASS | 28 wall tris |
-| gigabay | `way/1413320503` | 1.10 | 0.01 | 1.10 | PASS | 257 wall tris |
+| gigabay | `way/1413320503` | 0.85 | 0.01 | 0.85 | PASS | 314 wall tris |
 | raptor_nest | `way/1265276294` | 0.01 | 0.01 | 0.01 | PASS | 8 wall tris |
 | inventory_tent | `way/1174316205` | 0.00 | 0.01 | 0.01 | PASS | 8 wall tris |
 | ground_fabrication | `way/1184373172` | 0.01 | 0.01 | 0.01 | PASS | 16 wall tris |
