@@ -10,6 +10,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Engine/LocalPlayer.h"
+#include "Scalability.h"
 
 UInputAction* AStarshipPlayerController::MakeAction(const TCHAR* Name, bool bAxis)
 {
@@ -57,6 +58,7 @@ void AStarshipPlayerController::SetupInputComponent()
 		{ TEXT("IA_EnginesUp"), EKeys::X, EKeys::Add, &AStarshipPlayerController::OnEnginesUp },
 		{ TEXT("IA_EnginesDown"), EKeys::Z, EKeys::Subtract, &AStarshipPlayerController::OnEnginesDown },
 		{ TEXT("IA_HudMode"), EKeys::H, EKeys::F2, &AStarshipPlayerController::OnToggleHudMode },
+		{ TEXT("IA_RenderQuality"), EKeys::G, EKeys::F3, &AStarshipPlayerController::OnToggleRenderQuality },
 	};
 	for (const FButton& B : Buttons)
 	{
@@ -116,9 +118,26 @@ void AStarshipPlayerController::OnNav(int32 DRow, int32 DValue)
 	};
 	switch (MenuRow)
 	{
-	case EMenuRow::Vehicle: MenuSelection.Vehicle = Cycle({ TEXT("booster"), TEXT("ship") }, MenuSelection.Vehicle); break;
-	case EMenuRow::Mission: MenuSelection.Mission = Cycle({ TEXT("descent"), TEXT("full") }, MenuSelection.Mission); break;
-	case EMenuRow::Destination: MenuSelection.Body = Cycle({ TEXT("earth"), TEXT("moon"), TEXT("mars") }, MenuSelection.Body); break;
+	case EMenuRow::Vehicle:
+		MenuSelection.Vehicle = Cycle({ TEXT("booster"), TEXT("ship") }, MenuSelection.Vehicle);
+		if (MenuSelection.GetMissionSpec()) { MenuSelection.Body = MenuSelection.TerminalBody(); }
+		break;
+	case EMenuRow::Mission:
+	{
+		// Terminal descent, full flight, then every mission in Missions.json (Starlink ... crewed Mars landing).
+		TArray<FString> Missions = { TEXT("descent"), TEXT("full") };
+		for (const FMissionInfo& M : Db.Missions) { Missions.Add(M.Id); }
+		MenuSelection.Mission = Cycle(Missions, MenuSelection.Mission);
+		if (MenuSelection.GetMissionSpec()) { MenuSelection.Body = MenuSelection.TerminalBody(); }
+		break;
+	}
+	case EMenuRow::Destination:
+		// A catalogue mission sets its own destination.
+		if (!MenuSelection.GetMissionSpec())
+		{
+			MenuSelection.Body = Cycle({ TEXT("earth"), TEXT("moon"), TEXT("mars") }, MenuSelection.Body);
+		}
+		break;
 	case EMenuRow::Site:
 	{
 		TArray<FString> Ids;
@@ -143,7 +162,16 @@ void AStarshipPlayerController::OnNav(int32 DRow, int32 DValue)
 
 void AStarshipPlayerController::OnConfirm()
 {
-	if (!InMenu() || bShowCredits) { return; }
+	if (!InMenu())
+	{
+		// In a mission, Enter skips the rest of the timeline to the flyable end.
+		if (AStarshipPawn* Vessel = Cast<AStarshipPawn>(GetPawn()))
+		{
+			if (Vessel->IsMissionTimelineActive()) { Vessel->SkipMission(); }
+		}
+		return;
+	}
+	if (bShowCredits) { return; }
 	if (MenuRow != EMenuRow::Fly) { MenuRow = EMenuRow::Fly; return; }
 	if (AStarshipGameMode* Mode = GetStarshipMode()) { Mode->Fly(MenuSelection); }
 }
@@ -194,5 +222,29 @@ void AStarshipPlayerController::OnToggleHudMode()
 	if (AStarshipHUD* StarshipHud = Cast<AStarshipHUD>(GetHUD()))
 	{
 		StarshipHud->ToggleHudMode();
+	}
+}
+
+void AStarshipPlayerController::OnToggleRenderQuality()
+{
+	// Two presets (see unreal/README.md, "Cinematic look"):
+	//  * Cinematic: Epic scalability, high-quality motion blur and depth of field, for recording with Movie Render Queue
+	//    or flying on a strong GPU. Expect roughly half the frame rate of Performance.
+	//  * Performance: High scalability (the project default), for a playable frame rate on the Mac mini.
+	bCinematicQuality = !bCinematicQuality;
+	Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();
+	Levels.SetFromSingleQualityLevel(bCinematicQuality ? 3 : 2);
+	Scalability::SetQualityLevels(Levels);
+	if (bCinematicQuality)
+	{
+		ConsoleCommand(TEXT("r.MotionBlurQuality 4"));
+		ConsoleCommand(TEXT("r.DepthOfFieldQuality 4"));
+		ConsoleCommand(TEXT("r.VolumetricFog.GridPixelSize 8"));
+	}
+	else
+	{
+		ConsoleCommand(TEXT("r.MotionBlurQuality 3"));
+		ConsoleCommand(TEXT("r.DepthOfFieldQuality 2"));
+		ConsoleCommand(TEXT("r.VolumetricFog.GridPixelSize 16"));
 	}
 }

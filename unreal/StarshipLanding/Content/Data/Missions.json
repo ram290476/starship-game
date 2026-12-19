@@ -1,0 +1,297 @@
+{
+  "$comment": "Mission catalogue for the scenario menu and the MissionCore planner (Source/StarshipLanding/Private/FlightCore/MissionCore.cpp mirrors these numbers; tools/tests checks that they agree). status: flown = done on a real flight; planned = announced or contracted; conceptual = studied or invented here. Numbers under 'assumptions' are game assumptions, not published figures. Sources checked Dec 19, 2026.",
+  "schemaVersion": 1,
+  "checkedDate": "2026-12-19",
+  "missions": [
+    {
+      "id": "starlink_v3",
+      "name": "Starlink V3 deployment",
+      "type": "StarlinkDeploy",
+      "variant": "StarlinkPez",
+      "status": "flown",
+      "payloadMassKg": 44200.0,
+      "payloadUnits": 26,
+      "deployIntervalS": 68.0,
+      "orbitAltitudeKm": 275.0,
+      "crew": 0,
+      "destination": "earth",
+      "preferredSites": [
+        "starbase",
+        "lc39a",
+        "slc37",
+        "louisiana",
+        "illinois"
+      ],
+      "payloadAsset": "github-starlink-v3-wjacobs20301",
+      "facts": [
+        "Flight 13 (Jul 24, 2026) deployed the first 20 Starlink V3; Flight 14 (Sep 28, 2026) deployed 26 Starlink V3 (~44,000 kg) into a ~275 km orbit, the first orbital Starship flight."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches"
+      ],
+      "assumptions": [
+        "~1,700 kg per satellite is 44,000 kg / 26",
+        "one satellite every 68 s (26 in about 30 min), the figure the MIT-licensed wjacobs20301/Starship-Simulator uses"
+      ]
+    },
+    {
+      "id": "rideshare",
+      "name": "Rideshare: customer satellites",
+      "type": "RideshareDeploy",
+      "variant": "CargoDoor",
+      "status": "planned",
+      "payloadMassKg": 24000.0,
+      "payloadUnits": 12,
+      "deployIntervalS": 120.0,
+      "orbitAltitudeKm": 550.0,
+      "crew": 0,
+      "destination": "earth",
+      "preferredSites": [
+        "starbase",
+        "lc39a",
+        "slc37",
+        "louisiana"
+      ],
+      "payloadAsset": "",
+      "facts": [
+        "Wikipedia's launch list carries Starship rideshare customers such as Exolaunch's Starfall capsule (2029) and possible 2027 lunar rideshares."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches"
+      ],
+      "assumptions": [
+        "twelve payloads, 24 t in total, released every 120 s into a 550 km orbit"
+      ]
+    },
+    {
+      "id": "station_starlab",
+      "name": "Starlab station (Voyager and Airbus)",
+      "type": "StationDeploy",
+      "variant": "CargoDoor",
+      "status": "planned",
+      "payloadMassKg": 70000.0,
+      "payloadUnits": 1,
+      "deployIntervalS": 0.0,
+      "orbitAltitudeKm": 400.0,
+      "crew": 0,
+      "destination": "earth",
+      "preferredSites": [
+        "lc39a",
+        "slc37"
+      ],
+      "payloadAsset": "",
+      "facts": [
+        "Starlab, a commercial station from Voyager with European partner Airbus, bought a single Starship launch (announced Jan 31, 2024); Wikipedia lists it for 2029."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Starlab_(space_station)",
+        "https://www.cnbc.com/2024/01/31/voyagers-starlab-space-station-buys-spacex-starship-launch.html",
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches"
+      ],
+      "assumptions": [
+        "station mass 70 t and a 400 km orbit"
+      ]
+    },
+    {
+      "id": "station_vast_haven2",
+      "name": "Vast Haven-2 core module",
+      "type": "StationDeploy",
+      "variant": "CargoDoor",
+      "status": "planned",
+      "payloadMassKg": 60000.0,
+      "payloadUnits": 1,
+      "deployIntervalS": 0.0,
+      "orbitAltitudeKm": 425.0,
+      "crew": 0,
+      "destination": "earth",
+      "preferredSites": [
+        "lc39a",
+        "slc37"
+      ],
+      "payloadAsset": "",
+      "facts": [
+        "Wikipedia's Starship launch list carries the Vast Haven-2 core module for 2030 and six Vast artificial-gravity station modules for 2035."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches"
+      ],
+      "assumptions": [
+        "module mass 60 t and a 425 km orbit"
+      ]
+    },
+    {
+      "id": "observatory_l2",
+      "name": "NASA large observatory to Sun-Earth L2",
+      "type": "ObservatoryDeploy",
+      "variant": "CargoDoor",
+      "status": "conceptual",
+      "payloadMassKg": 30000.0,
+      "payloadUnits": 1,
+      "deployIntervalS": 0.0,
+      "orbitAltitudeKm": 300.0,
+      "crew": 0,
+      "destination": "earth",
+      "preferredSites": [
+        "lc39a",
+        "slc37"
+      ],
+      "payloadAsset": "nasa3d-james-webb-space-telescope-a",
+      "facts": [
+        "NASA's Habitable Worlds Observatory is in concept and technology maturation; super-heavy-lift launchers such as Starship are part of the trade space. No NASA telescope is contracted to fly on Starship."
+      ],
+      "sources": [
+        "https://science.nasa.gov/astrophysics/programs/habitable-worlds-observatory/",
+        "https://payloadspace.com/habitable-worlds-observatory-and-the-future-of-space-telescopes-in-the-era-of-heavy-lift-launch/"
+      ],
+      "assumptions": [
+        "30 t observatory; 3.2 km/s L2 injection from a 300 km orbit; the ship is not recovered; the in-game stand-in model is NASA's JWST model"
+      ]
+    },
+    {
+      "id": "tanker_to_depot",
+      "name": "Tanker flight to the depot",
+      "type": "TankerToDepot",
+      "variant": "Tanker",
+      "status": "planned",
+      "payloadMassKg": 0.0,
+      "payloadUnits": 1,
+      "deployIntervalS": 0.0,
+      "orbitAltitudeKm": 300.0,
+      "crew": 0,
+      "destination": "earth",
+      "preferredSites": [
+        "starbase",
+        "lc39a",
+        "slc37",
+        "louisiana"
+      ],
+      "payloadAsset": "",
+      "facts": [
+        "NASA's Propellant Transfer Demonstration: a depot (target) Starship launches first, a tanker follows, docks and transfers propellant by pressure difference, then returns. Wikipedia lists it no earlier than Q1 2027."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Starship_Propellant_Transfer_Demonstration",
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches"
+      ],
+      "assumptions": [
+        "1% transfer loss, 500 kg/s flow after 10 s of settling thrust, 40 t kept for landing"
+      ]
+    },
+    {
+      "id": "hls_refuel",
+      "name": "Depot fills Starship HLS",
+      "type": "DepotToHlsTransfer",
+      "variant": "HlsCrew",
+      "status": "planned",
+      "payloadMassKg": 10000.0,
+      "payloadUnits": 0,
+      "deployIntervalS": 0.0,
+      "orbitAltitudeKm": 300.0,
+      "crew": 0,
+      "destination": "earth",
+      "preferredSites": [
+        "lc39a",
+        "slc37",
+        "starbase"
+      ],
+      "payloadAsset": "",
+      "facts": [
+        "Wikipedia's launch list carries a 2027 depot launch and a series of tanker launches to fill it (an estimated 6 to 22 for the uncrewed lunar demo); the Propellant Transfer Demonstration page cites about ten."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches",
+        "https://en.wikipedia.org/wiki/Starship_Propellant_Transfer_Demonstration"
+      ],
+      "assumptions": [
+        "one tanker every 6 days, 0.1% boil-off per day, HLS dry mass 120 t"
+      ]
+    },
+    {
+      "id": "moon_crew",
+      "name": "Crewed Moon landing (HLS)",
+      "type": "LunarCrewLanding",
+      "variant": "HlsCrew",
+      "status": "planned",
+      "payloadMassKg": 10000.0,
+      "payloadUnits": 0,
+      "deployIntervalS": 0.0,
+      "orbitAltitudeKm": 300.0,
+      "crew": 2,
+      "destination": "moon",
+      "preferredSites": [
+        "lc39a",
+        "slc37"
+      ],
+      "payloadAsset": "",
+      "facts": [
+        "Wikipedia's launch list carries an uncrewed HLS lunar landing (Q4 2027) and the crewed lunar landing on Artemis IV (2028); Artemis III (mid-2027) became a low-Earth-orbit docking test between Orion and a prototype HLS."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches",
+        "https://en.wikipedia.org/wiki/Artemis_program",
+        "https://en.wikipedia.org/wiki/Near-rectilinear_halo_orbit"
+      ],
+      "assumptions": [
+        "NRHO insertion 450 m/s, NRHO to low lunar orbit 730 m/s each way, 250 m/s landing gravity losses, 6.5-day surface stay, 2 crew to the surface"
+      ]
+    },
+    {
+      "id": "moon_cargo",
+      "name": "Cargo Moon landing",
+      "type": "LunarCargoLanding",
+      "variant": "HlsCargo",
+      "status": "planned",
+      "payloadMassKg": 50000.0,
+      "payloadUnits": 1,
+      "deployIntervalS": 0.0,
+      "orbitAltitudeKm": 300.0,
+      "crew": 0,
+      "destination": "moon",
+      "preferredSites": [
+        "lc39a",
+        "slc37",
+        "starbase"
+      ],
+      "payloadAsset": "",
+      "facts": [
+        "Wikipedia's launch list carries lunar cargo such as Astrolab's FLEX rover (possible 2027 rideshare) and the JAXA/NASA Lunar Cruiser (2032)."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches"
+      ],
+      "assumptions": [
+        "50 t of cargo, one way (the ship stays on the Moon), HLS cargo dry mass 115 t"
+      ]
+    },
+    {
+      "id": "mars_crew",
+      "name": "Crewed Mars landing",
+      "type": "MarsCrewLanding",
+      "variant": "MarsCrew",
+      "status": "conceptual",
+      "payloadMassKg": 100000.0,
+      "payloadUnits": 0,
+      "deployIntervalS": 0.0,
+      "orbitAltitudeKm": 300.0,
+      "crew": 12,
+      "destination": "mars",
+      "preferredSites": [
+        "starbase",
+        "lc39a",
+        "slc37",
+        "louisiana"
+      ],
+      "payloadAsset": "",
+      "facts": [
+        "SpaceX's uncrewed Mars demonstration (about five ships) is undated on Wikipedia's launch list; the late-2026 window was not used. A crewed landing has no date."
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_Starship_launches",
+        "https://en.wikipedia.org/wiki/SpaceX_Starship"
+      ],
+      "assumptions": [
+        "12 crew, 100 t payload, Hohmann transfer, heat shield takes the arrival speed, 700 m/s propulsive landing, refuelled directly by tankers in Earth orbit"
+      ]
+    }
+  ]
+}

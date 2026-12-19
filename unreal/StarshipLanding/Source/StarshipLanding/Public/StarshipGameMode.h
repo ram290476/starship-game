@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "SiteData.h"
+#include "FlightCore/MissionCore.h"
 #include "StarshipGameMode.generated.h"
 
 class AStarshipPawn;
@@ -20,10 +21,16 @@ struct FFlightSelection
 	UPROPERTY(BlueprintReadWrite) FString PadId = TEXT("A");
 	UPROPERTY(BlueprintReadWrite) FString Vehicle = TEXT("booster"); // ship | booster
 	UPROPERTY(BlueprintReadWrite) FString Body = TEXT("earth");      // earth | moon | mars
-	UPROPERTY(BlueprintReadWrite) FString Mission = TEXT("descent"); // descent | full (Ship full-flight #27)
+	// descent | full (full flight, #27/#28) | a mission id from Missions.json (starlink_v3, moon_crew, ...)
+	UPROPERTY(BlueprintReadWrite) FString Mission = TEXT("descent");
 
 	FString ToOptions() const;
 	static FFlightSelection FromOptions(const FString& Options);
+	// The catalogue mission this selection names, or nullptr for descent / full flight.
+	const FlightCore::FMissionSpec* GetMissionSpec() const;
+	// Where the flyable end of the selection happens: the mission's destination for a ship that lands there,
+	// Earth for the booster catch and for ships that stay in Earth orbit; Body otherwise.
+	FString TerminalBody() const;
 };
 
 UCLASS(Config = Game)
@@ -42,7 +49,8 @@ public:
 	const FSiteInfo* GetSite() const;
 	const FPadInfo* GetPad() const;
 	FString GetScenarioLabel() const;
-	// Banner text for fictional (Illinois) or hypothetical (LC-39B) scenarios; empty for sourced ones.
+	// Banner text for fictional (Illinois), hypothetical (LC-39B) or planned (Starbase, Louisiana) scenarios;
+	// empty for sourced ones.
 	FString GetDisclaimer() const;
 	AStarshipCinematicCamera* GetCinematicCamera() const { return CinematicCamera; }
 	ARolloutTransportActor* GetRolloutTransport() const { return RolloutTransport; }
@@ -59,6 +67,7 @@ public:
 private:
 	void EnsureEnvironment();
 	void SpawnSiteProps();
+	void PlaceCinematicCamera(class AStarshipPawn* Vessel, const FVector& PadCm, bool bCatch, APlayerController* NewPlayer);
 
 	FFlightSelection Selection;
 	bool bMenu = true;

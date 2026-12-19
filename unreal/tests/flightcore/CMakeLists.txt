@@ -15,3 +15,7 @@ add_executable(flightcore_tests test_flightcore.cpp ${CORE_DIR}/Private/FlightCo
 target_include_directories(flightcore_tests PRIVATE ${CORE_DIR}/Public)
 enable_testing()
 add_test(NAME flightcore COMMAND flightcore_tests)
+# Mission planning, tanker logistics and the mission timeline (MissionCore).
+add_executable(missioncore_tests test_missioncore.cpp ${CORE_DIR}/Private/FlightCore/FlightCore.cpp ${CORE_DIR}/Private/FlightCore/MissionCore.cpp)
+target_include_directories(missioncore_tests PRIVATE ${CORE_DIR}/Public)
+add_test(NAME missioncore COMMAND missioncore_tests)

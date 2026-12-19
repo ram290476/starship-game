@@ -1,5 +1,5 @@
 {
-  "$comment": "Launch and catch sites. One object per site; add a site by adding an object. Positions are WGS84 {lat, lon, source} (OpenStreetMap, ODbL) or schematic {x, z, note} in metres (x east, z south) from the site origin. Ported from src/data/sites/*.ts in PR #2. Terrain for each site comes from tools/terrain (see unreal/README.md). 'fictional' = invented site (Illinois); 'hypothetical' = real place, but no public source says Starship uses it (LC-39B).",
+  "$comment": "Launch and catch sites. One object per site; add a site by adding an object. Positions are WGS84 {lat, lon, source} (OpenStreetMap, ODbL) or schematic {x, z, note} in metres (x east, z south) from the site origin. Ported from src/data/sites/*.ts in PR #2. Terrain for each site comes from tools/terrain (see unreal/README.md). 'fictional' = invented site (Illinois); 'hypothetical' = real place, but no public source says Starship uses it (LC-39B); 'planned' = announced by SpaceX but not built, with a schematic layout (Starbase, Louisiana). opsStatus per pad: active | ready | upgrade | future | planned | hypothetical | fictional. 'gigabays' lists Gigabay buildings; onTile=false means outside the site's terrain tile (listed, not placed).",
   "schemaVersion": 1,
   "sites": [
     {
@@ -38,7 +38,8 @@
           "towerVariant": "starbase_t1_upgrade",
           "mountVariant": "starbase_olm1_upgrade",
           "padStyle": "starbase_pad_a_upgrade",
-          "wear": 0.35
+          "wear": 0.35,
+          "opsStatus": "upgrade"
         },
         {
           "id": "B",
@@ -63,7 +64,8 @@
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
           "padStyle": "starbase_pad_b",
-          "wear": 0.55
+          "wear": 0.55,
+          "opsStatus": "active"
         }
       ],
       "tankFarm": {
@@ -127,7 +129,16 @@
             "source": "https://www.openstreetmap.org/way/1445875982"
           },
           "padStyle": "florida_starship",
-          "wear": 0.2
+          "wear": 0.2,
+          "opsStatus": "ready",
+          "statusUpdate": {
+            "text": "Super Heavy Booster 24 rolled out to the LC-39A Starship pad on Dec 17, 2026 for checkouts and a first propellant load; Flight 16 is planned as the first Florida launch (no firm date)",
+            "sources": [
+              "https://teslanorth.com/2026/12/17/spacex-florida-starship-booster-24-pad-39a/",
+              "https://en.wikipedia.org/wiki/List_of_Starship_launches"
+            ],
+            "checkedDate": "2026-12-19"
+          }
         }
       ],
       "tankFarm": {
@@ -169,7 +180,23 @@
           "source": "https://www.openstreetmap.org/way/1293327549"
         }
       },
-      "statusCheckedDate": "2026-12-18"
+      "statusCheckedDate": "2026-12-18",
+      "gigabays": [
+        {
+          "id": "GB_FL",
+          "name": "Florida Gigabay (Roberts Road, KSC)",
+          "onTile": false,
+          "position": null,
+          "positionNote": "At SpaceX's Roberts Road facility at Kennedy Space Center, outside this 4 km pad tile; coordinates not checked (no OpenStreetMap access from the box that wrote this), so it is listed but not placed",
+          "heightM": 116.0,
+          "heightSource": "380 ft per FAA documentation, https://www.foxweather.com/earth-space/gigabay-space-starship-cape-canaveral-spacex",
+          "workCells": 24,
+          "workCellsSource": "https://starship-spacex.fandom.com/wiki/Gigabay_(Robert%27s_Road)",
+          "status": "Built; Booster 24 was stood upright inside it before its Dec 17, 2026 rollout to LC-39A",
+          "statusSource": "https://teslanorth.com/2026/12/17/spacex-florida-starship-booster-24-pad-39a/",
+          "checkedDate": "2026-12-19"
+        }
+      ]
     },
     {
       "id": "lc39b",
@@ -199,7 +226,8 @@
           "statusSource": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B",
           "mountVariant": "lc39b_sls_nasa",
           "padStyle": "lc39b_sls",
-          "wear": 0.65
+          "wear": 0.65,
+          "opsStatus": "hypothetical"
         }
       ],
       "tankFarm": null,
@@ -286,7 +314,9 @@
           "towerVariant": "slc37a_t1",
           "mountVariant": "slc37a_construction",
           "padStyle": "slc37_construction",
-          "wear": 0.12
+          "wear": 0.12,
+          "opsStatus": "future",
+          "futurePad": true
         },
         {
           "id": "B",
@@ -311,7 +341,9 @@
           "towerVariant": "slc37b_assumption",
           "mountVariant": "slc37b_assumption",
           "padStyle": "slc37_construction",
-          "wear": 0.05
+          "wear": 0.05,
+          "opsStatus": "future",
+          "futurePad": true
         }
       ],
       "tankFarm": {
@@ -324,7 +356,369 @@
         "https://www.spacex.com/sites"
       ],
       "hypothetical": false,
-      "statusCheckedDate": "2026-12-18"
+      "statusCheckedDate": "2026-12-18",
+      "futurePadNote": "SLC-37A and SLC-37B are future Starship pads (under construction); more pads can be added as objects in this site's pads list once sources place them"
+    },
+    {
+      "id": "louisiana",
+      "name": "Starbase, Louisiana (PLANNED)",
+      "fictional": false,
+      "planned": true,
+      "fictionalNote": "PLANNED SITE: Starbase, Louisiana was announced on Aug 25, 2026 (Vermilion Parish, near Pecan Island): 10 pads in five two-tower complexes, each pad with its own propellant farm; construction expected from 2027, first launch targeted for 2029. Nothing is built yet, so this pad layout and the Gigabay are schematic game assumptions.",
+      "level": "L_StarbaseLouisiana",
+      "terrainId": "louisiana",
+      "origin": {
+        "lat": 29.6467,
+        "lon": -92.4531,
+        "source": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana"
+      },
+      "pads": [
+        {
+          "id": "C1A",
+          "name": "Complex 1 pad A (planned)",
+          "complex": "C1",
+          "position": {
+            "x": -1780.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": -1780.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": -1780.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C1B",
+          "name": "Complex 1 pad B (planned)",
+          "complex": "C1",
+          "position": {
+            "x": -1420.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": -1420.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": -1420.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C2A",
+          "name": "Complex 2 pad A (planned)",
+          "complex": "C2",
+          "position": {
+            "x": -980.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": -980.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": -980.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C2B",
+          "name": "Complex 2 pad B (planned)",
+          "complex": "C2",
+          "position": {
+            "x": -620.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": -620.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": -620.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C3A",
+          "name": "Complex 3 pad A (planned)",
+          "complex": "C3",
+          "position": {
+            "x": -180.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": -180.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": -180.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C3B",
+          "name": "Complex 3 pad B (planned)",
+          "complex": "C3",
+          "position": {
+            "x": 180.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": 180.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": 180.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C4A",
+          "name": "Complex 4 pad A (planned)",
+          "complex": "C4",
+          "position": {
+            "x": 620.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": 620.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": 620.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C4B",
+          "name": "Complex 4 pad B (planned)",
+          "complex": "C4",
+          "position": {
+            "x": 980.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": 980.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": 980.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C5A",
+          "name": "Complex 5 pad A (planned)",
+          "complex": "C5",
+          "position": {
+            "x": 1420.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": 1420.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": 1420.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        },
+        {
+          "id": "C5B",
+          "name": "Complex 5 pad B (planned)",
+          "complex": "C5",
+          "position": {
+            "x": 1780.0,
+            "z": 0.0,
+            "note": "Schematic layout assumption: five complexes 800 m apart along the coast, two towers 360 m apart per complex (Starbase Pad A to Pad B spacing); no published pad positions"
+          },
+          "tower": {
+            "position": {
+              "x": 1780.0,
+              "z": -36.0,
+              "note": "Schematic: tower 36 m north of the pad centre, Starbase Tower 2 kit"
+            },
+            "heightM": 144.5,
+            "heightSource": "assumption: reuses the Starbase Tower 2 / Pad 2 kit height (starbase_t2_asbuilt)"
+          },
+          "tankFarm": {
+            "x": 1780.0,
+            "z": -260.0,
+            "note": "Schematic: one propellant farm per pad ('Each pad has its own propellant farm', space.com, Aug 2026)"
+          },
+          "shipCatchSource": "",
+          "status": "Planned (announced Aug 25, 2026; construction from 2027, first launch targeted 2029)",
+          "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "fictional",
+          "wear": 0.0,
+          "opsStatus": "planned"
+        }
+      ],
+      "tankFarm": null,
+      "gigabays": [
+        {
+          "id": "GB_LA",
+          "name": "Gigabay (planned, assumption)",
+          "onTile": true,
+          "position": {
+            "x": 0.0,
+            "z": -1300.0,
+            "note": "Schematic: inland of the pads. No Gigabay is named in the Louisiana announcements checked; added on Ram's request, sized like the Florida Gigabay (116 m)"
+          },
+          "heightM": 116.0,
+          "heightSource": "assumption: Florida Gigabay height, 380 ft per FAA documentation (https://www.foxweather.com/earth-space/gigabay-space-starship-cape-canaveral-spacex)",
+          "status": "Not announced; game assumption",
+          "statusSource": "",
+          "checkedDate": "2026-12-19"
+        }
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana",
+        "https://www.space.com/space-exploration/private-spaceflight/spacex-announces-enormous-usd100-billion-starbase-louisiana-starship-launch-site"
+      ],
+      "hypothetical": false,
+      "statusCheckedDate": "2026-12-19",
+      "sourceNotes": "Wikipedia's infobox lists '12 planned' pads and Musk said 'over a dozen launch towers' ultimately; the announcement (space.com) describes 10 pads in five complexes. The game follows the announced 10."
     },
     {
       "id": "illinois",
@@ -374,7 +768,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.1
+          "wear": 0.1,
+          "opsStatus": "fictional"
         },
         {
           "id": "P1B",
@@ -410,7 +805,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.2
+          "wear": 0.2,
+          "opsStatus": "fictional"
         },
         {
           "id": "P2A",
@@ -446,7 +842,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.3
+          "wear": 0.3,
+          "opsStatus": "fictional"
         },
         {
           "id": "P2B",
@@ -482,7 +879,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.4
+          "wear": 0.4,
+          "opsStatus": "fictional"
         },
         {
           "id": "P3A",
@@ -518,7 +916,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.5
+          "wear": 0.5,
+          "opsStatus": "fictional"
         },
         {
           "id": "P3B",
@@ -554,7 +953,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.58
+          "wear": 0.58,
+          "opsStatus": "fictional"
         },
         {
           "id": "P4A",
@@ -590,7 +990,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.66
+          "wear": 0.66,
+          "opsStatus": "fictional"
         },
         {
           "id": "P4B",
@@ -626,7 +1027,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.74
+          "wear": 0.74,
+          "opsStatus": "fictional"
         },
         {
           "id": "P5A",
@@ -662,7 +1064,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.8
+          "wear": 0.8,
+          "opsStatus": "fictional"
         },
         {
           "id": "P5B",
@@ -698,7 +1101,8 @@
           "mountVariant": "starbase_olm2_asbuilt",
           "provenance": "fictional_concept_inspired_by_louisiana_renders",
           "padStyle": "fictional",
-          "wear": 0.88
+          "wear": 0.88,
+          "opsStatus": "fictional"
         }
       ],
       "tankFarm": {

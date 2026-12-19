@@ -93,8 +93,8 @@ class SiteData(unittest.TestCase):
             for p in s["pads"]:
                 x, z = to_local(s["origin"], p["position"])
                 key = f"{s['id']}/{p['id']}"
-                if s["id"] == "illinois":
-                    continue  # ten identical schematic pads; the matrix samples one
+                if s["id"] in ("illinois", "louisiana"):
+                    continue  # ten schematic pads each; the matrices sample one (see test_louisiana_pad_in_mission_matrix)
                 self.assertIn(key, cases, f"{key} missing from test_flightcore.cpp")
                 cx, cz, tower, catch = cases[key]
                 self.assertAlmostEqual(cx, x, delta=1.0, msg=key)
@@ -222,10 +222,25 @@ class Media(unittest.TestCase):
 
     def test_has_cc_by_models(self):
         models = [it for it in MEDIA["items"] if it["kind"] == "model"]
-        self.assertGreaterEqual(len(models), 2)
-        for m in models:
+        sketchfab = [m for m in models if m["fetch"] == "sketchfab"]
+        self.assertGreaterEqual(len(sketchfab), 2)
+        for m in sketchfab:
             self.assertEqual(fetch_media.license_family(m["license"]), "CC BY")
             self.assertRegex(m["sketchfab_uid"], r"^[0-9a-f]{32}$")
+
+    def test_github_models_pinned_and_open(self):
+        """Models fetched from GitHub (NASA 3D Resources, MIT Starlink V3) are pinned to a commit and openly licensed."""
+        gh = [m for m in MEDIA["items"] if m["kind"] == "model" and m["fetch"] == "download"]
+        self.assertGreaterEqual(len(gh), 4)
+        for m in gh:
+            self.assertRegex(m["download_url"], r"^https://raw\.githubusercontent\.com/[^/]+/[^/]+/[0-9a-f]{40}/", m["id"])
+            self.assertIn(fetch_media.license_family(m["license"]), MEDIA["allowed_licenses"], m["id"])
+            self.assertFalse(m["noncommercial"], m["id"])
+        self.assertEqual(fetch_media.license_family("MIT"), "MIT")
+        self.assertIsNone(fetch_media.license_family("permitted for personal use only"))
+        ids = {m["id"] for m in gh}
+        self.assertIn("github-starlink-v3-wjacobs20301", ids)
+        self.assertIn("nasa3d-james-webb-space-telescope-a", ids)
 
 
 
@@ -1209,3 +1224,134 @@ class TestIssue25TelemetryOverlay(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+MISSIONS = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Missions.json").read_text(encoding="utf-8"))
+MISSION_CPP = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Private/FlightCore/MissionCore.cpp").read_text(encoding="utf-8")
+MISSION_TEST = (REPO / "unreal/tests/flightcore/test_missioncore.cpp").read_text(encoding="utf-8")
+
+
+class TestMissionCatalogue(unittest.TestCase):
+    """Missions.json (display and sources) and MissionCore.cpp (numbers) describe the same missions."""
+
+    CPP_ROW = re.compile(
+        r'\{ "([a-z0-9_]+)", "([^"]+)", EMissionType::(\w+), EShipVariant::(\w+), EMissionStatus::(\w+),\s*'
+        r'([\d.]+), (\d+), ([\d.]+), ([\d.]+), (\d+), EBody::(\w+),')
+
+    def cpp_rows(self):
+        return {m.group(1): m.groups() for m in self.CPP_ROW.finditer(MISSION_CPP)}
+
+    def test_json_and_cpp_agree(self):
+        rows = self.cpp_rows()
+        ids = [m["id"] for m in MISSIONS["missions"]]
+        self.assertEqual(ids, list(rows.keys()))
+        for m in MISSIONS["missions"]:
+            _, name, mtype, variant, status, mass, units, interval, alt, crew, body = rows[m["id"]]
+            self.assertEqual(m["name"], name, m["id"])
+            self.assertEqual(m["type"], mtype, m["id"])
+            self.assertEqual(m["variant"], variant, m["id"])
+            self.assertEqual(m["status"], status.lower(), m["id"])
+            self.assertAlmostEqual(m["payloadMassKg"], float(mass), msg=m["id"])
+            self.assertEqual(m["payloadUnits"], int(units), m["id"])
+            self.assertAlmostEqual(m["deployIntervalS"], float(interval), msg=m["id"])
+            self.assertAlmostEqual(m["orbitAltitudeKm"], float(alt), msg=m["id"])
+            self.assertEqual(m["crew"], int(crew), m["id"])
+            self.assertEqual(m["destination"], body.lower(), m["id"])
+
+    def test_every_mission_sourced_and_honest(self):
+        site_ids = {s["id"] for s in SITES["sites"]}
+        media_ids = {it["id"] for it in MEDIA["items"]}
+        for m in MISSIONS["missions"]:
+            self.assertIn(m["status"], ("flown", "planned", "conceptual"), m["id"])
+            self.assertTrue(m["sources"] and all(u.startswith("https://") for u in m["sources"]), m["id"])
+            self.assertTrue(m["facts"], m["id"])
+            self.assertTrue(m["assumptions"], m["id"])  # every mission carries game assumptions; say which
+            self.assertTrue(set(m["preferredSites"]) <= site_ids, m["id"])
+            if m["payloadAsset"]:
+                self.assertIn(m["payloadAsset"], media_ids, m["id"])
+
+    def test_required_mission_types_present(self):
+        types = {m["type"] for m in MISSIONS["missions"]}
+        for t in ("StarlinkDeploy", "RideshareDeploy", "StationDeploy", "ObservatoryDeploy", "TankerToDepot",
+                  "DepotToHlsTransfer", "LunarCrewLanding", "LunarCargoLanding", "MarsCrewLanding"):
+            self.assertIn(t, types)
+        flown = [m["id"] for m in MISSIONS["missions"] if m["status"] == "flown"]
+        self.assertEqual(flown, ["starlink_v3"])  # only Starlink V3 deployment has actually flown on Starship
+        self.assertIn("Flight 14", " ".join(next(m for m in MISSIONS["missions"] if m["id"] == "starlink_v3")["facts"]))
+
+    def test_cmake_builds_mission_tests(self):
+        cm = (REPO / "unreal/tests/flightcore/CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn("MissionCore.cpp", cm)
+        self.assertIn("add_test(NAME missioncore", cm)
+
+
+class TestLouisianaAndGigabays(unittest.TestCase):
+    """Starbase, Louisiana (planned) with 10 pads and a Gigabay; Florida Gigabay; SLC-37 future pads."""
+
+    def test_louisiana_planned_ten_pads_five_complexes(self):
+        la = site("louisiana")
+        self.assertTrue(la["planned"])
+        self.assertFalse(la["fictional"])
+        self.assertFalse(la["hypothetical"])
+        self.assertIn("PLANNED", la["name"])
+        self.assertTrue(la["fictionalNote"].startswith("PLANNED SITE:"))
+        self.assertIn("schematic", la["fictionalNote"])
+        self.assertIn("wikipedia.org/wiki/SpaceX_Starbase,_Louisiana", la["origin"]["source"])
+        self.assertEqual([p["id"] for p in la["pads"]], [f"C{i}{s}" for i in range(1, 6) for s in "AB"])
+        for p in la["pads"]:
+            self.assertEqual(p["opsStatus"], "planned")
+            self.assertEqual(p["shipCatchSource"], "")
+            self.assertIn("assumption", p["position"]["note"].lower())
+            self.assertIn("tankFarm", p)  # each pad has its own propellant farm
+        xs = sorted(p["position"]["x"] for p in la["pads"])
+        self.assertLessEqual(max(abs(x) for x in xs) + 100, 4033 / 2)  # every pad, with its apron, fits the 4 km tile
+
+    def test_louisiana_gigabay_marked_assumption(self):
+        la = site("louisiana")
+        self.assertEqual(len(la["gigabays"]), 1)
+        gb = la["gigabays"][0]
+        self.assertTrue(gb["onTile"])
+        self.assertIn("assumption", gb["status"].lower())
+        self.assertAlmostEqual(gb["heightM"], 116.0)
+
+    def test_florida_gigabay_listed_off_tile(self):
+        gb = site("lc39a")["gigabays"][0]
+        self.assertFalse(gb["onTile"])
+        self.assertIsNone(gb["position"])
+        self.assertTrue(gb["statusSource"].startswith("https://"))
+        self.assertEqual(gb["workCells"], 24)
+
+    def test_slc37_future_pads_and_ops_status(self):
+        for p in site("slc37")["pads"]:
+            self.assertTrue(p["futurePad"])
+            self.assertEqual(p["opsStatus"], "future")
+        allowed = {"active", "ready", "upgrade", "future", "planned", "hypothetical", "fictional"}
+        for s in SITES["sites"]:
+            for p in s["pads"]:
+                self.assertIn(p["opsStatus"], allowed, f"{s['id']}/{p['id']}")
+        self.assertEqual(site("starbase")["pads"][1]["opsStatus"], "active")
+
+    def test_louisiana_terrain_tile_and_level(self):
+        tiles = {t["id"]: t for t in TERRAIN["tiles"]}
+        t = tiles["louisiana"]
+        self.assertEqual(t["size_px"], 4033)
+        self.assertEqual((t["ref"]["lat"], t["ref"]["lon"]), (site("louisiana")["origin"]["lat"], site("louisiana")["origin"]["lon"]))
+        self.assertIn('("louisiana", "L_StarbaseLouisiana", "earth", True)',
+                      (REPO / "tools/unreal/build_levels.py").read_text(encoding="utf-8"))
+        self.assertEqual(site("louisiana")["level"], "L_StarbaseLouisiana")
+
+    def test_louisiana_pad_in_mission_matrix(self):
+        la = site("louisiana")
+        pad = next(p for p in la["pads"] if p["id"] == "C3A")
+        m = re.search(r'\{ "louisiana/C3A", ([-\d.]+), ([-\d.]+), (true|false), (true|false) \}', MISSION_TEST)
+        self.assertIsNotNone(m)
+        self.assertAlmostEqual(float(m.group(1)), pad["position"]["x"], delta=1.0)
+        self.assertAlmostEqual(float(m.group(2)), pad["position"]["z"], delta=1.0)
+        self.assertEqual(m.group(3) == "true", pad["tower"] is not None)
+        self.assertEqual(m.group(4) == "true", bool(pad["shipCatchSource"]))
+
+    def test_illinois_kept_and_still_fictional(self):
+        # Louisiana is added beside the fictional Illinois array, not in place of it.
+        self.assertTrue(site("illinois")["fictional"])
+        ids = [s["id"] for s in SITES["sites"]]
+        self.assertLess(ids.index("louisiana"), ids.index("illinois"))

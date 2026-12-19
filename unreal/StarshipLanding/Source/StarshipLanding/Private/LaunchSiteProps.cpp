@@ -233,3 +233,53 @@ void AProductionSiteProp::SetRolloutStage(int32 StageIndex)
 {
 	RolloutStage = FMath::Clamp(StageIndex, 0, 2);
 }
+
+AGigabayProp::AGigabayProp()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
+	// Prefer the modular EnvKit Gigabay (tools/kit/build_kit.py "SM_Gigabay") when imported into /Game/EnvKit/.
+	if (UStaticMesh* GigabayKit = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/EnvKit/SM_Gigabay.SM_Gigabay")))
+	{
+		KitMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GigabayKit"));
+		KitMesh->SetupAttachment(Root);
+		KitMesh->SetStaticMesh(GigabayKit);
+		return;
+	}
+	Shell = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Shell"));
+	Shell->SetupAttachment(Root);
+	if (Cube.Succeeded()) { Shell->SetStaticMesh(Cube.Object); }
+	if (UMaterialInterface* Steel = LaunchSitePropsPrivate::TryMat(TEXT("/Game/Materials/M_TowerSteel.M_TowerSteel")))
+	{
+		Shell->SetMaterial(0, Steel);
+	}
+	for (int32 I = 0; I < 2; ++I)
+	{
+		UStaticMeshComponent* D = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("EndDoor_%d"), I));
+		D->SetupAttachment(Root);
+		if (Cube.Succeeded()) { D->SetStaticMesh(Cube.Object); }
+		if (UMaterialInterface* Dark = LaunchSitePropsPrivate::TryMat(TEXT("/Game/Materials/M_DarkMetal.M_DarkMetal")))
+		{
+			D->SetMaterial(0, Dark);
+		}
+		Doors.Add(D);
+	}
+}
+
+void AGigabayProp::Configure(float HeightM)
+{
+	if (KitMesh) { return; }
+	// Footprint from the Starbase Gigabay fallback box (134 m x 114.6 m, OSM way/1413320503); height from Sites.json.
+	const double H = FMath::Max(40.0, static_cast<double>(HeightM));
+	Shell->SetRelativeScale3D(FVector(134.0, 114.6, H));
+	Shell->SetRelativeLocation(FVector(0.0, 0.0, H * 50.0));
+	// Two tall end doors, sized to pass a stacked vehicle (game assumption: 20 m wide, 90% of the height).
+	for (int32 I = 0; I < Doors.Num(); ++I)
+	{
+		const double Side = I == 0 ? -1.0 : 1.0;
+		Doors[I]->SetRelativeScale3D(FVector(0.6, 20.0, H * 0.9));
+		Doors[I]->SetRelativeLocation(FVector(Side * 6730.0, 0.0, H * 45.0));
+	}
+}

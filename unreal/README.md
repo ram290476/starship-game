@@ -16,14 +16,75 @@ engine yet. See "What is verified" at the end before you rely on it.
 | KSC LC-39A, FL (`lc39a`) | SpaceX Starship pad; tower ready for pre-flight testing (Nov 16, 2026, per Sites.json source) | 2017 px at 1 m | sourced |
 | KSC LC-39B, FL (`lc39b`) | **NASA's SLS pad** (operator NASA; last launch Artemis II, Apr 1 2026, per [Wikipedia](https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B)). No public source found says SpaceX uses or plans 39B for Starship | 2017 px at 1 m, centred on 28.62722 N, 80.62083 W (Wikipedia infobox) | **HYPOTHETICAL** (banner in menu and HUD; pad landing only, no tower) |
 | Cape Canaveral SLC-37, FL (`slc37`) | Future SpaceX Starship pads 37A/37B (under construction / renovation) | 2017 px at 1 m | sourced |
+| Starbase, Louisiana (`louisiana`) | **Planned** SpaceX site in Vermilion Parish, announced Aug 25, 2026 (construction from 2027, first launch targeted 2029). Ten pads `C1A/C1B`..`C5A/C5B` in five two-tower complexes, a propellant farm per pad, and a Gigabay; layout and Gigabay are schematic game assumptions (nothing is built). Booster catches only | `louisiana` 4033 px at 1 m (not built yet: run `build_terrain.py --tiles louisiana`; flat fallback until then) | **PLANNED** (banner in menu and HUD) |
 | Illinois (`illinois`) | Fictional 10-pad array (five pairs `P1A/P1B`..`P5A/P5B`, each pair with its own tank farm and Starbase Tower 2 / Pad 2 kit towers) on real central Illinois farmland, Piatt/Champaign County (~40.05°N, -88.45°W) | `illinois` 4033 px at 1 m, EPSG:32616 (flat fallback until the tile is built) | **Fictional — inspired by SpaceX's Louisiana concept** |
 | Moon | LOLA south-pole Site 01 (connecting ridge) | 2017 px at 5 m (10 km) | — |
 | Mars | Jezero crater | 4033 px at 1 m | — |
 
 The "three locations" Ram named are read as the three real Earth launch and catch sites in the web game:
-Starbase, LC-39A and SLC-37. LC-39B was added on Ram's request (Dec 15, 12:43 PM PT). Starbase Louisiana
-(announced Aug 25, 2026) is not added; it could replace fictional Illinois later by adding one object to
-`Sites.json` and one tile to `terrain_sites.json`.
+Starbase, LC-39A and SLC-37. LC-39B was added on Ram's request (Dec 15, 12:43 PM PT). Starbase, Louisiana was
+added on Ram's request (Dec 19) as its own **planned** site beside the fictional Illinois array, which stays.
+
+More in `Sites.json` (checked Dec 19, 2026):
+* `opsStatus` on every pad: `active` (Starbase Pad B), `upgrade` (Pad A), `ready` (LC-39A: Booster 24 rolled out
+  for checkouts on Dec 17, 2026; Flight 16 is planned as the first Florida launch), `future` (SLC-37A/B, under
+  construction, flagged `futurePad` and shown as FUTURE PAD), `planned` (Louisiana), `hypothetical`, `fictional`.
+  Add a future pad by adding an object to a site's `pads`.
+* `gigabays`: the Florida Gigabay (Roberts Road, KSC; 116 m / 380 ft per FAA documentation, 24 work cells) is
+  listed with LC-39A but not placed, because it is outside the pad's 4 km tile and its coordinates were not
+  checked. The Louisiana Gigabay is placed (schematic, sized like Florida's). Starbase, Texas keeps its Gigabay
+  inside the production site.
+
+## Missions
+
+`Content/Data/Missions.json` lists ten missions; `Source/StarshipLanding/{Public,Private}/FlightCore/MissionCore.*`
+(plain C++17, no Unreal headers) plans and plays them. Pick one on the menu's **Mission** row.
+
+| Mission (`id`) | Status | Ship | What happens | You fly |
+|---|---|---|---|---|
+| Starlink V3 (`starlink_v3`) | flown (Flights 13 and 14) | PEZ dispenser | 26 Starlink V3 (~44 t) to 275 km, one every 68 s | ship return (catch at Pad B) or booster catch |
+| Rideshare (`rideshare`) | planned | cargo door | 12 customer payloads to 550 km | ship return or booster catch |
+| Starlab (`station_starlab`) | planned (2029) | cargo door | single-launch station (Voyager with Airbus) to 400 km | ship return or booster catch |
+| Vast Haven-2 (`station_vast_haven2`) | planned (2030) | cargo door | core module to 425 km | ship return or booster catch |
+| NASA observatory (`observatory_l2`) | conceptual | cargo door | refuelled, then a 3.2 km/s Sun-Earth L2 injection; ship not recovered | booster catch |
+| Tanker (`tanker_to_depot`) | planned (Q1 2027 demo) | tanker | docks with the depot and transfers its spare propellant | ship return or booster catch |
+| HLS refuel (`hls_refuel`) | planned (2027) | HLS | 12 tankers fill the depot, the depot fills HLS | booster catch |
+| Crewed Moon (`moon_crew`) | planned (Artemis IV, 2028) | HLS | refuel, TLI, NRHO, descent, landing, ascent to NRHO | the lunar landing |
+| Cargo Moon (`moon_cargo`) | planned | HLS cargo | refuel, 50 t one way to the surface | the lunar landing |
+| Crewed Mars (`mars_crew`) | conceptual | Mars crew | 5 tankers top up the ship, TMI, 259-day Hohmann cruise, entry, landing | the Mars landing at Jezero |
+
+The planner works out each burn with vis-viva, Hohmann and patched-conic transfers (NASA fact-sheet GM and
+radii) and the rocket equation, and runs the tanker campaign as a simulation (one tanker every 6 days, 1%
+transfer loss, 0.1% boil-off per day: game assumptions). The crewed Moon mission comes out at 12 tankers, inside
+the 6 to 22 that Wikipedia's launch list carries for the uncrewed lunar demo. With the ascent model (hot staging at
+1.5 km/s, 600 m/s losses, 365 s blended Isp), a reusable ship lifts about 125 t to 275 km, in line with SpaceX's
+"100+ t". Every number that isn't published is marked `game assumption` in `MissionCore.cpp` and listed under
+`assumptions` in `Missions.json`.
+
+In game, the mission timeline plays first (about 3 s per phase, **Enter** skips it), with the mission clock,
+delta-v, propellant per burn and the tanker ledger on screen. Then the flyable end starts. Missions whose ship ends
+on the Moon or Mars load `L_Moon` or `L_Mars`; ships that stay in Earth orbit (depot, HLS, observatory) and the
+**booster** vehicle choice fly the booster catch at the chosen pad. URL option: `?Mission=moon_crew`.
+
+## Cinematic look
+
+What the code sets (all cheap, all on by default):
+* **Shot presets** for the tracking camera (`C`): ground telephoto 360 m out for pad landings; tower level (60 m up)
+  for catches so the chopsticks share the frame; a low surface camera (2 m up, at most 200 mm) on the Moon and Mars.
+  Super 35 filmback, f/4 (f/5.6 on the surface), and an eased zoom that lags the subject like an operator's.
+* **Atmosphere:** volumetric fog everywhere with air; a denser humid haze at the Gulf-coast sites (Starbase and
+  Louisiana); Moon without sky atmosphere.
+* **Post-process:** histogram auto-exposure, bloom, vignette as before, plus light lens flare (0.35), film grain
+  (0.08), slight chromatic aberration (0.15), and per-body colour (desaturated Moon, warm Mars).
+* **Render preset (`G` or `F3`):** *Performance* = High scalability, motion blur quality 3, depth of field quality 2,
+  volumetric fog grid 16 px (the default, for a playable frame rate on the Mac mini). *Cinematic* = Epic scalability,
+  motion blur and depth of field quality 4, volumetric fog grid 8 px. Expect roughly half the frame rate in
+  Cinematic: use it for Movie Render Queue captures or on a strong GPU. These costs are estimates; they have not been
+  measured on the Mac mini yet.
+
+Not done in code, because it needs the Unreal Editor: new materials, a Niagara plume asset, imported payload
+meshes (Starlink V3, observatories) and level dressing for Louisiana. The payload models are in the media manifest
+(`fetch_media.py --only model`) ready for import.
 
 ## Windows setup (step by step)
 
@@ -116,13 +177,16 @@ Layout on the external drive (`/Volumes/backuphome`):
 | Q / E | roll (RCS) |
 | Z / X | fewer/more engines (1 up to 3 for the ship, 13 for the booster) |
 | C | chase camera / cinematic ground camera |
+| G / F3 | render preset: Performance (High) or Cinematic (Epic) |
+| Enter | in a mission: skip the timeline to the part you fly |
 | R | restart the same scenario |
 | M | back to the setup menu |
 | Tab | credits and licences |
 
 You can also launch straight into a scenario with URL options, for example from the editor console
 (`` ` `` key): `open /Engine/Maps/Entry?Site=starbase?Pad=B?Vehicle=ship?Dest=earth`.
-Values: `Site` = any id in Sites.json, `Pad` = a pad id, `Vehicle` = ship | booster, `Dest` = earth | moon | mars.
+Values: `Site` = any id in Sites.json, `Pad` = a pad id, `Vehicle` = ship | booster, `Dest` = earth | moon | mars,
+`Mission` = descent | full | any id in Missions.json (a mission sets its own destination).
 
 ## Physics (ported from the web build, PR #2)
 
@@ -277,6 +341,11 @@ so the plume balloons in vacuum like a real one. Emit along local −Z. Until it
 cmake -S unreal/tests/flightcore -B build && cmake --build build --config Release && ctest --test-dir build -C Release
 python -m unittest discover -s tools/tests -v
 ```
+`ctest` runs two programs: `flightcore_tests` (below) and `missioncore_tests` (129 checks: orbital mechanics against
+known values such as a ~3.1 km/s TLI and a ~259-day Earth-Mars Hohmann transfer, payload to orbit, tanker campaigns
+within the published 6 to 22 range, propellant transfer mass balance, every catalogue mission feasible with one
+flyable end, the mission timeline, and the hand-over scenarios flown to a landing or catch on autopilot, including a
+Louisiana pad).
 The C++ harness checks constants, free fall, drag, mass flow, throttle floor, gimbal, scoring, catch rules, manual
 throttle, and runs the autopilot for every pad × vehicle × destination (7 pads × 2 × 3 = 42 runs, LC-39B
 included). The Python tests check Sites.json (only Starbase Pad B catches ships, Illinois fictional, LC-39B
@@ -290,6 +359,12 @@ Verified on the box: FlightCore builds with -Wall -Wextra -Wshadow -Wconversion 
 42/42 autopilot runs land or catch. Python tests pass. All six terrain tiles downloaded and built, sizes and
 elevation ranges checked, hillshades inspected (LC-39B shows the pad and flame trench at the centre).
 Sketchfab licences and UIDs checked via API.
+
+**Dec 19 additions (missions, Louisiana, Gigabays, cinematic look):** MissionCore builds with GCC and clang
+(-Wall -Wextra -Wshadow -Wconversion -Wshorten-64-to-32 -Wimplicit-float-conversion -Werror); 129 mission checks
+and the 42-run FlightCore matrix pass; 75 Python tests pass. The Unreal-side changes (menu, HUD mission panel, pawn
+timeline, Gigabay prop, camera presets, render preset) were written against the UE 5.9 API but not compiled here.
+They also fix two names in `SpawnSiteProps` that could not compile (`P` and `ProductionSite`).
 
 **Not verified (no Unreal Editor here):** the Unreal module has never been compiled. Code was written against
 the UE 5.x APIs as documented; the spots most likely to need a small fix on 5.9 are Enhanced Input built in code

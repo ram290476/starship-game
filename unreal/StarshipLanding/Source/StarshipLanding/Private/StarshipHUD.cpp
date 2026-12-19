@@ -64,6 +64,12 @@ void AStarshipHUD::DrawHUD()
 	const AStarshipPawn* Vessel = PlayerOwner ? Cast<AStarshipPawn>(PlayerOwner->GetPawn()) : nullptr;
 	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;
 	if (!Session) { SetUmgVisible(false); return; }
+	if (Vessel->IsMissionTimelineActive())
+	{
+		SetUmgVisible(false);
+		DrawMissionPanel(Vessel);
+		return;
+	}
 
 	if (bUseUmgOverlay)
 	{
@@ -109,29 +115,51 @@ void AStarshipHUD::DrawMenu()
 	};
 	Row(EMenuRow::Vehicle, TEXT("Vehicle"), Sel.Vehicle == TEXT("ship") ? TEXT("Starship (ship, Block 3)") : TEXT("Super Heavy (booster, Block 3)"), true);
 	const bool bShipSel = Sel.Vehicle == TEXT("ship");
-	const FString MissionLabel = Sel.Mission == TEXT("full")
+	const FMissionInfo* MissionInfo = Db.FindMission(Sel.Mission);
+	const FlightCore::FMissionSpec* MissionSpec = Sel.GetMissionSpec();
+	FString MissionLabel = Sel.Mission == TEXT("full")
 		? (bShipSel
 			? TEXT("Full Flight (pad launch -> 60 deg belly-flop -> flip -> landing)")
 			: TEXT("Full Flight (33-eng liftoff -> hot-stage -> boostback -> 13->5->3 catch)"))
 		: TEXT("Terminal Descent");
+	if (MissionSpec)
+	{
+		MissionLabel = FString::Printf(TEXT("%s  [%s]  (you fly: %s)"), UTF8_TO_TCHAR(MissionSpec->Name),
+			*FString(UTF8_TO_TCHAR(FlightCore::MissionStatusName(MissionSpec->Status))).ToUpper(),
+			Sel.TerminalBody() == TEXT("earth") ? (bShipSel && FlightCore::GetShipVariant(MissionSpec->Variant).bReturnsToEarth ? TEXT("ship return") : TEXT("booster catch"))
+			                                     : (Sel.TerminalBody() == TEXT("moon") ? TEXT("Moon landing") : TEXT("Mars landing")));
+	}
 	Row(EMenuRow::Mission, TEXT("Mission"), MissionLabel, true);
-	Row(EMenuRow::Destination, TEXT("Destination"), Dest ? Dest->Name : Sel.Body, true);
+	Row(EMenuRow::Destination, TEXT("Destination"), Dest ? Dest->Name : Sel.Body, MissionSpec == nullptr);
 	FString SiteLabel = Site ? Site->Name : TEXT("?");
 	if (Site && Site->bFictional) { SiteLabel += TEXT("  [FICTIONAL]"); }
 	if (Site && Site->bHypothetical) { SiteLabel += TEXT("  [HYPOTHETICAL]"); }
-	Row(EMenuRow::Site, TEXT("Launch site"), SiteLabel, bEarth);
+	if (Site && Site->bPlanned) { SiteLabel += TEXT("  [PLANNED]"); }
+	if (Site)
+	{
+		for (const FGigabayInfo& Bay : Site->Gigabays) { SiteLabel += TEXT("  + ") + Bay.Name; }
+	}
+	// A mission launches from the chosen site even when its flyable end is on the Moon or Mars.
+	Row(EMenuRow::Site, TEXT("Launch site"), SiteLabel, bEarth || MissionSpec != nullptr);
 	FString PadLabel = Pad ? Pad->Name : TEXT("-");
 	if (Pad && Pad->bHasTower) { PadLabel += Pad->bShipCatch ? TEXT("  (tower: catches booster and ship)") : TEXT("  (tower: catches booster)"); }
 	else if (Pad) { PadLabel += TEXT("  (no tower: pad landing)"); }
-	Row(EMenuRow::Pad, TEXT("Pad"), PadLabel, bEarth);
+	if (Pad && Pad->bFuturePad) { PadLabel += TEXT("  [FUTURE PAD]"); }
+	Row(EMenuRow::Pad, TEXT("Pad"), PadLabel, bEarth || MissionSpec != nullptr);
 	Row(EMenuRow::Fly, TEXT(""), TEXT("FLY  (Enter)"), true);
 	Y += 10.f;
 	if (bEarth && Pad) { Line(TEXT("Status: ") + Pad->Status, X, Y, FLinearColor(0.8f, 0.8f, 0.8f), 0.85f); }
-	if (bEarth && Site && (Site->bFictional || Site->bHypothetical)) { Line(Site->Note.Left(150), X, Y, Warn, 0.85f); }
+	if (bEarth && Site && (Site->bFictional || Site->bHypothetical || Site->bPlanned)) { Line(Site->Note.Left(150), X, Y, Warn, 0.85f); }
+	if (MissionInfo && !MissionInfo->Fact.IsEmpty()) { Line(MissionInfo->Fact.Left(150), X, Y, FLinearColor(0.8f, 0.8f, 0.8f), 0.85f); }
+	if (MissionInfo && Site && MissionInfo->PreferredSites.Num() > 0 && !MissionInfo->PreferredSites.Contains(Site->Id))
+	{
+		Line(TEXT("Note: this mission is not usually flown from this site."), X, Y, Warn, 0.85f);
+	}
 	if (!bEarth && Dest) { Line(Dest->Note.Left(150), X, Y, FLinearColor(0.8f, 0.8f, 0.8f), 0.85f); }
 	Y += 10.f;
 	Line(TEXT("Up/Down choose a row, Left/Right change it, Enter flies, Tab shows credits."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
-	Line(TEXT("In flight: Space autopilot, W/S throttle, arrows pitch/yaw, Q/E roll, Z/X engines, H UMG/Canvas HUD, C camera, R restart, M menu."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
+	Line(TEXT("In flight: Space autopilot, W/S throttle, arrows pitch/yaw, Q/E roll, Z/X engines, H UMG/Canvas HUD, C camera, G render preset, R restart, M menu."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
+	Line(TEXT("Missions play their timeline first (Enter skips), then you fly the landing or catch."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
 }
 
 void AStarshipHUD::DrawCredits()
@@ -223,4 +251,53 @@ void AStarshipHUD::DrawOutcomeBanner()
 		for (const std::string& R : Score.Reasons) { Line(FString(UTF8_TO_TCHAR(R.c_str())), RX, RY, FLinearColor::White, 0.9f); }
 		Line(TEXT("R restart   M menu   C camera   H HUD mode"), RX, RY, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
 	}
+}
+
+void AStarshipHUD::DrawMissionPanel(const AStarshipPawn* Vessel)
+{
+	using namespace StarshipHUDPrivate;
+	const FlightCore::FMissionSession* M = Vessel ? Vessel->GetMissionSession() : nullptr;
+	const AStarshipGameMode* Mode = GetWorld()->GetAuthGameMode<AStarshipGameMode>();
+	if (!M || !Mode) { return; }
+	const FlightCore::FMissionPlan& Plan = M->GetPlan();
+	const float W = FMath::Min(Canvas->ClipX - 80.f, 1040.f);
+	DrawRect(FLinearColor(0.02f, 0.04f, 0.07f, 0.82f), 40.f, 40.f, W, Canvas->ClipY - 80.f);
+	float Y = 56.f;
+	const float X = 64.f;
+	Line(Mode->GetScenarioLabel(), X, Y, Accent, 1.25f);
+	if (Plan.Spec)
+	{
+		Line(FString::Printf(TEXT("%s  |  status: %s  |  %s"), UTF8_TO_TCHAR(FlightCore::MissionTypeName(Plan.Spec->Type)),
+			UTF8_TO_TCHAR(FlightCore::MissionStatusName(Plan.Spec->Status)), UTF8_TO_TCHAR(FlightCore::ShipVariantName(Plan.Spec->Variant))),
+			X, Y, FLinearColor(0.8f, 0.8f, 0.8f), 0.85f);
+		Line(FString(UTF8_TO_TCHAR(Plan.Spec->Note)).Left(140), X, Y, FLinearColor(0.75f, 0.75f, 0.75f), 0.8f);
+	}
+	const FString Disclaimer = Mode->GetDisclaimer();
+	if (!Disclaimer.IsEmpty()) { Line(Disclaimer.Left(140), X, Y, Warn, 0.8f); }
+	Y += 6.f;
+	Line(FString(UTF8_TO_TCHAR(M->StatusLine().c_str())), X, Y, M->IsAborted() ? Bad : Good, 1.05f);
+	// Progress bar for the current phase.
+	DrawRect(FLinearColor(0.2f, 0.25f, 0.3f, 0.9f), X, Y + 2.f, W - 60.f, 6.f);
+	DrawRect(Accent, X, Y + 2.f, (W - 60.f) * static_cast<float>(M->GetPhaseProgress()), 6.f);
+	Y += 16.f;
+	for (int32 I = 0; I < static_cast<int32>(Plan.Phases.size()) && Y < Canvas->ClipY - 140.f; ++I)
+	{
+		const FlightCore::FPhasePlan& P = Plan.Phases[static_cast<size_t>(I)];
+		const bool bNow = I == M->GetPhaseIndex();
+		const bool bDone = I < M->GetPhaseIndex();
+		FString Row = FString::Printf(TEXT("%s %-12s %s"), bDone ? TEXT("v") : (bNow ? TEXT(">") : TEXT(" ")),
+			UTF8_TO_TCHAR(FlightCore::FormatMissionClock(P.DurationS).c_str()), UTF8_TO_TCHAR(P.Label.c_str()));
+		if (P.DeltaV > 0.0) { Row += FString::Printf(TEXT("   dv %.0f m/s, %.0f t"), P.DeltaV, P.PropellantKg / 1000.0); }
+		Line(Row, X, Y, bNow ? Accent : (bDone ? FLinearColor(0.55f, 0.6f, 0.65f) : FLinearColor::White), 0.85f);
+	}
+	Y += 6.f;
+	const FlightCore::FPropellantLedger& L = Plan.Propellant;
+	if (L.TankerFlights > 0)
+	{
+		Line(FString::Printf(TEXT("Tankers %d x %.0f t delivered  |  boil-off %.0f t  |  transfer losses %.0f t  |  ship after refill %.0f t"),
+			L.TankerFlights, L.PerTankerDeliveredKg / 1000.0, L.BoilOffKg / 1000.0, L.TransferLossKg / 1000.0, L.ShipAfterTransferKg / 1000.0),
+			X, Y, FLinearColor(0.8f, 0.85f, 0.9f), 0.8f);
+	}
+	if (M->GetUnitsDone() > 0) { Line(FString::Printf(TEXT("Done so far: %d"), M->GetUnitsDone()), X, Y, Good, 0.85f); }
+	Line(M->IsAborted() ? TEXT("This mission cannot fly as planned.  M menu") : TEXT("Enter skips to the part you fly.  M menu"), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.8f);
 }

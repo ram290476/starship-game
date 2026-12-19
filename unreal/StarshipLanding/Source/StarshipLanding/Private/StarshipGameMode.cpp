@@ -44,8 +44,27 @@ namespace StarshipGameModePrivate
 FString FFlightSelection::ToOptions() const
 {
 	FString Opt = FString::Printf(TEXT("?Site=%s?Pad=%s?Vehicle=%s?Dest=%s"), *SiteId, *PadId, *Vehicle, *Body);
-	if (Mission == TEXT("full")) { Opt += TEXT("?Mission=full"); }
+	if (Mission != TEXT("descent") && !Mission.IsEmpty()) { Opt += TEXT("?Mission=") + Mission; }
 	return Opt;
+}
+
+const FlightCore::FMissionSpec* FFlightSelection::GetMissionSpec() const
+{
+	if (Mission == TEXT("descent") || Mission == TEXT("full")) { return nullptr; }
+	return FlightCore::FindMission(std::string(TCHAR_TO_UTF8(*Mission)));
+}
+
+FString FFlightSelection::TerminalBody() const
+{
+	const FlightCore::FMissionSpec* Spec = GetMissionSpec();
+	if (!Spec) { return Body; }
+	if (Vehicle != TEXT("ship")) { return TEXT("earth"); }
+	switch (Spec->Destination)
+	{
+	case FlightCore::EBody::Moon: return TEXT("moon");
+	case FlightCore::EBody::Mars: return TEXT("mars");
+	default: return TEXT("earth");
+	}
 }
 
 FFlightSelection FFlightSelection::FromOptions(const FString& Options)
@@ -61,6 +80,8 @@ FFlightSelection FFlightSelection::FromOptions(const FString& Options)
 	if (!Vehicle.IsEmpty()) { Out.Vehicle = Vehicle.ToLower(); }
 	if (!Dest.IsEmpty()) { Out.Body = Dest.ToLower(); }
 	if (!Mission.IsEmpty()) { Out.Mission = Mission.ToLower(); }
+	// A catalogue mission decides where its flyable end happens.
+	if (Out.GetMissionSpec()) { Out.Body = Out.TerminalBody(); }
 	return Out;
 }
 
@@ -101,6 +122,11 @@ const FPadInfo* AStarshipGameMode::GetPad() const
 FString AStarshipGameMode::GetScenarioLabel() const
 {
 	const FString Veh = Selection.Vehicle == TEXT("ship") ? TEXT("Starship (ship)") : TEXT("Super Heavy");
+	if (const FlightCore::FMissionSpec* Spec = Selection.GetMissionSpec())
+	{
+		const FSiteInfo* LaunchSite = GetSite();
+		return FString::Printf(TEXT("%s from %s: %s"), UTF8_TO_TCHAR(Spec->Name), LaunchSite ? *LaunchSite->Name : TEXT("?"), *Veh);
+	}
 	if (Selection.Body != TEXT("earth"))
 	{
 		const FDestinationInfo* D = FSiteDatabase::Get().FindDestination(Selection.Body);
@@ -113,11 +139,13 @@ FString AStarshipGameMode::GetScenarioLabel() const
 
 FString AStarshipGameMode::GetDisclaimer() const
 {
-	if (Selection.Body != TEXT("earth")) { return FString(); }
+	// Missions keep their launch site's banner even when the flyable end is on the Moon or Mars.
+	if (Selection.Body != TEXT("earth") && !Selection.GetMissionSpec()) { return FString(); }
 	const FSiteInfo* Site = GetSite();
 	if (!Site) { return FString(); }
 	if (Site->bFictional) { return TEXT("FICTIONAL SITE: ") + Site->Note; }
 	if (Site->bHypothetical) { return TEXT("HYPOTHETICAL SCENARIO: ") + Site->Note; }
+	if (Site->bPlanned) { return Site->Note; } // the note itself starts "PLANNED SITE: "
 	return FString();
 }
 
@@ -140,29 +168,68 @@ void AStarshipGameMode::HandleStartingNewPlayer_Implementation(APlayerController
 	const FlightCore::EBody DestBody = ParseBody(Selection.Body);
 	const bool bHasTower = Pad && Pad->bHasTower;
 	const bool bShipCatch = Pad && Pad->bShipCatch;
-	const FlightCore::FScenario Scenario = bFullFlight
-		? (Vehicle == FlightCore::EVehicle::Ship
-			? FlightCore::MakeShipFullFlightScenario(DestBody, PadX, PadZ, bHasTower, bShipCatch)
-			: FlightCore::MakeBoosterFullFlightScenario(DestBody, PadX, PadZ, bHasTower))
-		: FlightCore::MakeScenario(Vehicle, DestBody, PadX, PadZ, bHasTower, bShipCatch);
+	const FlightCore::FMissionSpec* MissionSpec = Selection.GetMissionSpec();
+	const FlightCore::FScenario Scenario = MissionSpec
+		? FlightCore::MakeTerminalScenario(*MissionSpec, Vehicle, PadX, PadZ, bHasTower, bShipCatch)
+		: (bFullFlight
+			? (Vehicle == FlightCore::EVehicle::Ship
+				? FlightCore::MakeShipFullFlightScenario(DestBody, PadX, PadZ, bHasTower, bShipCatch)
+				: FlightCore::MakeBoosterFullFlightScenario(DestBody, PadX, PadZ, bHasTower))
+			: FlightCore::MakeScenario(Vehicle, DestBody, PadX, PadZ, bHasTower, bShipCatch));
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AStarshipPawn* Vessel = GetWorld()->SpawnActor<AStarshipPawn>(AStarshipPawn::StaticClass(), FTransform::Identity, Params);
-	Vessel->StartFlight(Scenario);
+	if (MissionSpec)
+	{
+		// The mission timeline plays first (time-warped, Enter skips), then the flyable end starts.
+		Vessel->StartMission(FlightCore::BuildMissionPlan(*MissionSpec), Scenario);
+	}
+	else
+	{
+		Vessel->StartFlight(Scenario);
+	}
 	NewPlayer->Possess(Vessel);
 
-	// Ground telephoto tracking camera 360 m from the target pad, 4 m up (reads like launch broadcast footage).
-	const FVector PadCm(PadX * 100.0, PadZ * 100.0, 0.0);
+	const FVector PadCm(Scenario.TargetX * 100.0, Scenario.TargetZ * 100.0, 0.0);
+	PlaceCinematicCamera(Vessel, PadCm, Scenario.bCatch, NewPlayer);
+	UE_LOG(LogStarship, Log, TEXT("Flight: %s"), *GetScenarioLabel());
+}
+
+void AStarshipGameMode::PlaceCinematicCamera(AStarshipPawn* Vessel, const FVector& PadCm, bool bCatch, APlayerController* NewPlayer)
+{
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// Shot presets (game assumptions, chosen to read like real footage):
+	//  * Earth catch: tower-level telephoto 360 m out, 60 m up, so the chopsticks and the vehicle share the frame;
+	//  * Earth pad landing: the launch-broadcast ground telephoto 360 m out, 4 m up;
+	//  * Moon and Mars: a low surface camera 250 m out, 2 m up, wider and with more of the ground in frame,
+	//    like a lander's or rover's view (no tower, no water, long hard shadows on the Moon).
+	FVector Offset(-24000.0, 26500.0, 400.0);
+	float Fill = 0.35f;
+	EStarshipShot Shot = EStarshipShot::GroundTelephoto;
+	if (Selection.Body == TEXT("moon") || Selection.Body == TEXT("mars"))
+	{
+		Offset = FVector(-17000.0, 18000.0, 200.0);
+		Fill = 0.28f;
+		Shot = EStarshipShot::LowSurface;
+	}
+	else if (bCatch)
+	{
+		Offset = FVector(-24000.0, 26500.0, 6000.0);
+		Fill = 0.42f;
+		Shot = EStarshipShot::TowerLevel;
+	}
 	CinematicCamera = GetWorld()->SpawnActor<AStarshipCinematicCamera>(AStarshipCinematicCamera::StaticClass(),
-		FTransform(PadCm + FVector(-24000.0, 26500.0, 400.0)), Params);
+		FTransform(PadCm + Offset), Params);
+	CinematicCamera->FrameFill = Fill;
+	CinematicCamera->SetShot(Shot);
 	CinematicCamera->SetTarget(Vessel);
 	if (bStartCinematic)
 	{
 		NewPlayer->SetViewTarget(CinematicCamera);
 		if (AStarshipPlayerController* SPC = Cast<AStarshipPlayerController>(NewPlayer)) { SPC->bCinematic = true; }
 	}
-	UE_LOG(LogStarship, Log, TEXT("Flight: %s"), *GetScenarioLabel());
 }
 
 void AStarshipGameMode::EnsureEnvironment()
@@ -203,7 +270,11 @@ void AStarshipGameMode::EnsureEnvironment()
 				World->SpawnActor<AVolumetricCloud>(AVolumetricCloud::StaticClass(), FTransform::Identity, P);
 			}
 			AExponentialHeightFog* Fog = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FTransform::Identity, P);
-			Fog->GetComponent()->SetFogDensity(Body == TEXT("mars") ? 0.008f : 0.002f);
+			// Gulf-coast sites (Starbase, Louisiana) get a humid marine haze; game assumption values.
+			const bool bGulf = !bMenu && Body == TEXT("earth") && (Selection.SiteId == TEXT("starbase") || Selection.SiteId == TEXT("louisiana"));
+			Fog->GetComponent()->SetFogDensity(Body == TEXT("mars") ? 0.008f : (bGulf ? 0.0035f : 0.002f));
+			Fog->GetComponent()->SetVolumetricFog(true);
+			Fog->GetComponent()->SetVolumetricFogScatteringDistribution(Body == TEXT("mars") ? 0.6f : 0.75f);
 		}
 		ASkyLight* SkyLight = World->SpawnActor<ASkyLight>(ASkyLight::StaticClass(), FTransform::Identity, P);
 		SkyLight->GetLightComponent()->SetMobility(EComponentMobility::Movable);
@@ -223,6 +294,17 @@ void AStarshipGameMode::EnsureEnvironment()
 		PP->Settings.BloomIntensity = 0.45f;
 		PP->Settings.bOverride_VignetteIntensity = true;
 		PP->Settings.VignetteIntensity = 0.25f;
+		// Filmic touches, kept light so they cost almost nothing (see unreal/README.md, "Cinematic look"):
+		// a little lens flare from the plume and sun, faint grain, and per-body colour.
+		PP->Settings.bOverride_LensFlareIntensity = true;
+		PP->Settings.LensFlareIntensity = 0.35f;
+		PP->Settings.bOverride_FilmGrainIntensity = true;
+		PP->Settings.FilmGrainIntensity = 0.08f;
+		PP->Settings.bOverride_SceneFringeIntensity = true;
+		PP->Settings.SceneFringeIntensity = 0.15f;
+		PP->Settings.bOverride_ColorSaturation = true;
+		PP->Settings.ColorSaturation = Body == TEXT("moon") ? FVector4(0.85f, 0.85f, 0.85f, 1.f)
+			: (Body == TEXT("mars") ? FVector4(1.05f, 0.98f, 0.92f, 1.f) : FVector4(1.f, 1.f, 1.f, 1.f));
 	}
 	if (!bHasGround)
 	{
@@ -274,6 +356,25 @@ void AStarshipGameMode::SpawnSiteProps()
 			if (Tower) { Tower->Configure(Pad.TowerHeightM, PadCm); }
 		}
 	}
+	for (const FPadInfo& Pad : Site->Pads)
+	{
+		// Per-pad propellant farms (Starbase, Louisiana).
+		if (Pad.bHasTankFarm)
+		{
+			const FVector FarmCm(Pad.TankFarmLocalM.X * 100.0, Pad.TankFarmLocalM.Y * 100.0, 0.0);
+			GetWorld()->SpawnActor<ATankFarmProp>(ATankFarmProp::StaticClass(), FTransform(FarmCm));
+		}
+	}
+	for (const FGigabayInfo& Bay : Site->Gigabays)
+	{
+		// Gigabays outside the terrain tile (Florida, Roberts Road) are listed in the menu, not placed.
+		if (!Bay.bOnTile) { continue; }
+		const FVector BayCm(Bay.LocalM.X * 100.0, Bay.LocalM.Y * 100.0, 0.0);
+		if (AGigabayProp* BayActor = GetWorld()->SpawnActor<AGigabayProp>(AGigabayProp::StaticClass(), FTransform(BayCm)))
+		{
+			BayActor->Configure(Bay.HeightM);
+		}
+	}
 	if (Site->bHasTankFarm)
 	{
 		const FVector TankCm(Site->TankFarmLocalM.X * 100.0, Site->TankFarmLocalM.Y * 100.0, 0.0);
@@ -292,17 +393,22 @@ void AStarshipGameMode::SpawnSiteProps()
 				bUsePadB ? PadBTowerKit : PadATowerKit,
 				bUsePadB ? ERolloutTargetPad::PadB : ERolloutTargetPad::PadA);
 		}
+		FActorSpawnParameters DirectorParams;
+		DirectorParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		AerialLaunchDirector = GetWorld()->SpawnActor<AAerialLaunchDirector>(
-			AAerialLaunchDirector::StaticClass(), FTransform::Identity, P);
+			AAerialLaunchDirector::StaticClass(), FTransform::Identity, DirectorParams);
 		if (AerialLaunchDirector)
 		{
-			AerialLaunchDirector->Configure(ProductionSite, RolloutTransport, PadBTowerKit ? PadBTowerKit : PadATowerKit);
+			AerialLaunchDirector->Configure(ProdSite, RolloutTransport, PadBTowerKit ? PadBTowerKit : PadATowerKit);
 		}
 	}
 }
 
-void AStarshipGameMode::Fly(const FFlightSelection& InSelection)
+void AStarshipGameMode::Fly(const FFlightSelection& InSelectionRaw)
 {
+	FFlightSelection InSelection = InSelectionRaw;
+	// A catalogue mission flies its flyable end where the mission ends (Moon, Mars or the launch site).
+	if (InSelection.GetMissionSpec()) { InSelection.Body = InSelection.TerminalBody(); }
 	const FSiteDatabase& Db = FSiteDatabase::Get();
 	FString Level;
 	if (InSelection.Body == TEXT("earth"))
