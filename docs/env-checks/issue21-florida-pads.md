@@ -8,7 +8,7 @@
 
 | ID | Criterion | Measured | Target | Result |
 |---|---|---|---|---|
-| AC1 | LC-39A Tower 1 (OSM 144.5 m, Tower 2 variant) | 144.5 m lattice + crown=157.43 m (14932 tris) | 144.5 m T2 kit | **PASS** |
+| AC1 | LC-39A Tower 1 (OSM 144.5 m, Tower 2 variant) | 144.5 m lattice + crown=157.43 m (14268 tris) | 144.5 m T2 kit | **PASS** |
 | AC2 | LC-39A flame trench, Falcon pad/FSS, tanks & LZ from OSM | Trench way/1445875982, Falcon way/568771622 + FSS 100m, 7 horizontal tanks + 3 spheres, LZ way/1293327549 | OSM + explicit assumption note | **PASS** |
 | AC3 | SLC-37A tower & trench from OSM; 37B assumption; dated labels | 37A tower way/1533416748 (144.5m, construction) + trench way/1533416750; 37B=assumption; 2026-12-18 | OSM 37A + 37B assumption | **PASS** |
 | AC4 | LC-39B NASA SLS pad, no Starship tower, HYPOTHETICAL banner | tower=null, hypothetical=true, 3x183m lightning towers, 88m SSWS, flame diverter | SLS pad + HYPOTHETICAL | **PASS** |
@@ -20,8 +20,8 @@
 
 | Kit Part | Triangles | Bounds Min (m) | Bounds Max (m) | Provenance |
 |---|---:|---|---|---|
-| `SM_Tower_LC39A` | 14932 | [-8.97, -7.65, -0.06] | [35.7, 7.65, 157.43] | Starbase Tower 2 kit @ 144.5 m (OSM `way/1445875980`) |
-| `SM_Tower_SLC37A` | 14468 | [-9.0, -7.65, -0.06] | [35.7, 7.65, 160.5] | Starbase Tower 2 kit @ 144.5 m, construction state (OSM `way/1533416748`, Dec 18, 2026) |
+| `SM_Tower_LC39A` | 14268 | [-8.45, -7.55, -0.09] | [35.7, 7.55, 157.43] | Starbase Tower 2 kit @ 144.5 m (OSM `way/1445875980`) |
+| `SM_Tower_SLC37A` | 13792 | [-10.23, -7.55, -0.09] | [35.7, 7.55, 158.88] | Starbase Tower 2 kit @ 144.5 m, construction state (OSM `way/1533416748`, Dec 18, 2026) |
 | `SM_Pad_LC39A_Starship` | 8576 | [-734.61, -493.36, -0.75] | [58.39, 302.76, 100.0] | Pad B OLM + OSM flame trench (`way/1445875982`), tank farm (`way/1496277651..1535462060`), Falcon pad/FSS (`way/568771622`, `way/569088673`), Landing Zone (`way/1293327549`) |
 | `SM_Pad_SLC37_Starship` | 108 | [-10.56, -43.11, -0.7] | [60.34, 40.99, 9.0] | OSM flame trench (`way/1533416750`) + retaining wall (`way/1533416749`), construction state Dec 18, 2026 |
 | `SM_Pad_LC39B_SLS` | 392 | [-150.87, -158.15, 0.0] | [126.18, 120.72, 183.0] | NASA SLS pad: hardstand (`way/1074042259`), flame diverter (`way/1218638444`), 3x 183 m lightning towers (`node/3281217398..3281217400`), 88 m SSWS (`node/8651215902`); NO Starship tower |

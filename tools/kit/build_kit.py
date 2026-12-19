@@ -2135,13 +2135,13 @@ def _build_florida_tower_from_t2(dims: dict, variant_key: str, construction: boo
 
 
 def build_tower_lc39a(dims: dict) -> MeshBuilder:
-    """SM_Tower_LC39A: KSC LC-39A Integration Tower 1 (OSM way/1445875980, 144.5 m, Tower 2 variant)."""
-    return _build_florida_tower_from_t2(dims, "lc39a_t1", construction=False)
+    """KSC LC-39A Starship Integration Tower 1 (144.5 m OSM, parameterised Starbase Tower 2 kit)."""
+    return build_parameterised_tower(dims, "lc39a_t1", lod=0)
 
 
 def build_tower_slc37a(dims: dict) -> MeshBuilder:
-    """SM_Tower_SLC37A: CCSFS SLC-37A Launch Tower (OSM way/1533416748, 144.5 m, construction state Dec 2026)."""
-    return _build_florida_tower_from_t2(dims, "slc37a_t1", construction=True)
+    """Cape Canaveral SLC-37A Starship Launch Tower (144.5 m OSM, construction state Dec 18, 2026)."""
+    return build_parameterised_tower(dims, "slc37a_t1", lod=0)
 
 
 def build_pad_lc39a_starship(dims: dict) -> MeshBuilder:
@@ -2655,6 +2655,489 @@ def build_pad_style(dims: dict, style_key: str, wear: float | None = None) -> Me
     return mb
 
 
+
+# ---------------------------------------------------------------------------
+# Issue #24: Parameterised Tower & OLM Kit (height, section_count, arm_length,
+# qd_layout), per-mount flame trench & water deluge, and LOD0 / LOD1 / LOD2.
+# ---------------------------------------------------------------------------
+
+def build_truss_section_param(dims: dict, section_height_m: float, lod: int = 0) -> MeshBuilder:
+    """Parameterised tower lattice section at exact section_height_m with LOD0/LOD1/LOD2."""
+    sh = dims["shared"]
+    sec_h = float(section_height_m)
+    w = val(sh["tower_width_m"])
+    hs = w * 0.5
+    col = val(sh["column_width_m"])
+    bd = val(sh["brace_diameter_m"])
+
+    mb = MeshBuilder()
+    corners = [
+        (-hs + col * 0.5, -hs + col * 0.5),
+        (hs - col * 0.5, -hs + col * 0.5),
+        (hs - col * 0.5, hs - col * 0.5),
+        (-hs + col * 0.5, hs - col * 0.5),
+    ]
+    face_pairs = [(0, 1), (1, 2), (2, 3), (3, 0)]
+
+    # 4 corner columns (all LODs)
+    for cx, cy in corners:
+        mb.add_box((cx, cy, sec_h * 0.5), (col, col, sec_h), "MI_KitSteel_Dark")
+        if lod == 0:
+            mb.add_box((cx, cy, 0.25), (col + 0.25, col + 0.25, 0.5), "MI_KitSteel_Painted")
+            mb.add_box((cx, cy, sec_h - 0.25), (col + 0.25, col + 0.25, 0.5), "MI_KitSteel_Painted")
+
+    if lod == 2:
+        # Silhouette massing: top & bottom tie beams + thin interior deck slab
+        for z in (0.4, sec_h - 0.4):
+            for i, j in face_pairs:
+                mb.add_beam(
+                    (corners[i][0], corners[i][1], z),
+                    (corners[j][0], corners[j][1], z),
+                    bd * 1.15, bd * 1.15, "MI_KitSteel_Dark",
+                )
+        return mb
+
+    # Horizontal ties (LOD0: 3 levels, LOD1: 2 levels)
+    z_levels = [0.4, sec_h * 0.5, sec_h - 0.4] if lod == 0 else [0.4, sec_h - 0.4]
+    for z in z_levels:
+        for i, j in face_pairs:
+            mb.add_beam(
+                (corners[i][0], corners[i][1], z),
+                (corners[j][0], corners[j][1], z),
+                bd * 1.15, bd * 1.15, "MI_KitSteel_Dark",
+            )
+
+    # X-bracing: double-bay at LOD0, single-bay at LOD1
+    sub_bays = ((0.4, sec_h * 0.5), (sec_h * 0.5, sec_h - 0.4)) if lod == 0 else ((0.4, sec_h - 0.4),)
+    for z0, z1 in sub_bays:
+        for i, j in face_pairs:
+            a0, b0 = (corners[i][0], corners[i][1], z0), (corners[j][0], corners[j][1], z0)
+            a1, b1 = (corners[i][0], corners[i][1], z1), (corners[j][0], corners[j][1], z1)
+            mb.add_beam(a0, b1, bd, bd, "MI_KitSteel_Dark")
+            mb.add_beam(b0, a1, bd, bd, "MI_KitSteel_Dark")
+
+    # Steel grating decks
+    deck_w = w - col * 1.5
+    deck_zs = (0.18, sec_h * 0.5) if lod == 0 else (0.18,)
+    for deck_z in deck_zs:
+        mb.add_box((0.0, 0.0, deck_z), (deck_w, deck_w, 0.20), "MI_KitSteel_Painted")
+        if lod == 0:
+            hr = deck_w * 0.48
+            for rz in (deck_z + 0.55, deck_z + 1.10):
+                mb.add_beam((-hr, -hr, rz), (hr, -hr, rz), 0.08, 0.08, "MI_KitSteel_Painted")
+                mb.add_beam((-hr, +hr, rz), (hr, +hr, rz), 0.08, 0.08, "MI_KitSteel_Painted")
+                mb.add_beam((-hr, -hr, rz), (-hr, +hr, rz), 0.08, 0.08, "MI_KitSteel_Painted")
+                mb.add_beam((+hr, -hr, rz), (+hr, +hr, rz), 0.08, 0.08, "MI_KitSteel_Painted")
+            for sx in (-hr, 0.0, hr):
+                for sy in (-hr, hr):
+                    mb.add_box((sx, sy, deck_z + 0.55), (0.08, 0.08, 1.1), "MI_KitSteel_Painted")
+
+    if lod == 0:
+        # Cryogenic & water deluge standpipes + clamp collars
+        pipe_specs = [
+            (-hs + col + 0.45, -hs + col + 1.2, 0.34, "MI_KitSteel_Painted"),
+            (-hs + col + 0.45, -hs + col + 2.2, 0.34, "MI_KitSteel_Painted"),
+            (-hs + col + 0.45, +hs - col - 1.2, 0.28, "MI_KitSteel_Dark"),
+            (-hs + col + 0.45, +hs - col - 2.1, 0.22, "MI_KitSteel_Painted"),
+        ]
+        for px, py, rad, pmat in pipe_specs:
+            mb.add_tube((px, py, 0.0), (px, py, sec_h), rad, pmat, segments=8)
+            for cz in (sec_h * 0.25, sec_h * 0.50, sec_h * 0.75):
+                mb.add_box((px, py, cz), (rad * 2.5, rad * 2.5, 0.28), "MI_KitSteel_Dark")
+
+        # Cable trays, junction boxes, and floodlights
+        for sy in (-1.0, 1.0):
+            ty = sy * (hs - col - 0.45)
+            mb.add_box((-hs + col + 0.25, ty, sec_h * 0.5), (0.42, 0.62, sec_h), "MI_KitSteel_Painted")
+            mb.add_box((-hs + col + 0.55, ty, sec_h * 0.5 + 1.4), (0.55, 0.85, 1.1), "MI_KitHeatStain")
+            mb.add_box((hs + 0.35, sy * (hs - 1.2), sec_h - 0.8), (0.7, 0.9, 0.45), "MI_KitSteel_Dark")
+            mb.add_box((hs + 0.72, sy * (hs - 1.2), sec_h - 0.8), (0.12, 0.75, 0.32), "MI_KitEmissive_White")
+
+    return mb
+
+
+def build_tower_crown_param(dims: dict, lod: int = 0) -> MeshBuilder:
+    """Crown deck, pulley sheaves, aviation lights, and lightning mast with LOD0/LOD1/LOD2."""
+    if lod == 0:
+        return build_tower_crown(dims)
+    sh = dims["shared"]
+    w = val(sh["tower_width_m"])
+    mast_h = val(sh["lightning_mast_height_m"])
+    mb = MeshBuilder()
+    mb.add_box((0.0, 0.0, 0.55), (w + 1.2, w + 1.2, 1.1), "MI_KitSteel_Painted")
+    mb.add_box((0.0, 0.0, 2.2), (w * 0.65, w * 0.55, 2.4), "MI_KitSteel_Dark")
+    if lod == 1:
+        mb.add_tube((0.0, 0.0, 3.0), (0.0, 0.0, mast_h + 0.5), 0.30, "MI_KitSteel_Painted", segments=6)
+        mb.add_box((0.0, 0.0, mast_h + 0.5), (0.6, 0.6, 0.6), "MI_KitEmissive_Red")
+    else:
+        mb.add_box((0.0, 0.0, 3.0 + (mast_h - 2.5) * 0.5), (0.55, 0.55, mast_h - 2.5), "MI_KitSteel_Painted")
+    return mb
+
+
+def build_carriage_rails_param(dims: dict, tower_height_m: float, lod: int = 0) -> MeshBuilder:
+    """Vertical carriage guide rails sized to parameterised tower height."""
+    sh = dims["shared"]
+    hs = val(sh["tower_width_m"]) * 0.5
+    col = val(sh["column_width_m"])
+    z_min = 18.0
+    z_max = max(z_min + 20.0, float(tower_height_m) - 2.5)
+    mb = MeshBuilder()
+    for sy in (-1.0, 1.0):
+        y = sy * (hs - col * 0.25)
+        mb.add_box((hs + 0.45, y, 0.5 * (z_min + z_max)), (0.85, 0.65, z_max - z_min), "MI_KitSteel_Painted")
+        if lod == 0:
+            n_brackets = max(6, int((z_max - z_min) / 6.0))
+            for i in range(n_brackets + 1):
+                bz = z_min + (z_max - z_min) * i / n_brackets
+                mb.add_box((hs + 0.15, y, bz), (0.55, 0.95, 0.35), "MI_KitSteel_Dark")
+    return mb
+
+
+def build_elevator_shaft_param(dims: dict, tower_height_m: float, lod: int = 0) -> MeshBuilder:
+    """Internal elevator shaft sized to parameterised tower height."""
+    h = max(30.0, float(tower_height_m) - 4.0)
+    mb = MeshBuilder()
+    if lod == 2:
+        mb.add_box((-1.8, 0.0, h * 0.5), (2.4, 2.4, h), "MI_KitSteel_Painted")
+        return mb
+    for cx in (-3.0, -0.6):
+        for cy in (-1.2, 1.2):
+            mb.add_box((cx, cy, h * 0.5), (0.28, 0.28, h), "MI_KitSteel_Painted")
+    if lod == 0:
+        n_rings = max(8, int(h / 8.0))
+        for i in range(n_rings + 1):
+            rz = h * i / n_rings
+            mb.add_box((-1.8, 0.0, rz), (2.4, 2.4, 0.18), "MI_KitSteel_Dark")
+    return mb
+
+
+def build_chopstick_param(
+    dims: dict, arm_length_m: float, side: str, ship_catch: bool = True, lod: int = 0
+) -> MeshBuilder:
+    """Parameterised Mechazilla chopstick catch arm at exact arm_length_m with LOD0/LOD1/LOD2.
+
+    Origin is at the carriage hinge (0, 0, 0), extending along +X, preserving catch-arm pivot
+    and 9 m vehicle clearance for ATowerKitActor animation.
+    """
+    sh = dims["shared"]
+    length = float(arm_length_m)
+    d_root = val(sh["chopstick_root_depth_m"])
+    d_tip = val(sh["chopstick_tip_depth_m"])
+    w = val(sh["chopstick_width_m"])
+    inner_sign = 1.0 if side == "L" else -1.0
+
+    mb = MeshBuilder()
+    if lod == 2:
+        # Silhouette tapered arm prism + inner catch-rail bar
+        mb.add_box((length * 0.5, 0.0, -0.5 * (d_root + d_tip) * 0.5), (length, w, 0.5 * (d_root + d_tip)), "MI_KitSteel_Dark")
+        mb.add_box((length * 0.52, inner_sign * (w * 0.52), 0.35), (length * 0.82, 0.42, 0.30), "MI_KitSteel_Painted")
+        return mb
+
+    n_bays = max(6, int(round(length / 3.2))) if lod == 0 else max(4, int(round(length / 6.0)))
+    xs = [length * i / n_bays for i in range(n_bays + 1)]
+
+    def z_bot(x: float) -> float:
+        t = x / length
+        return -(d_root * (1.0 - t) + d_tip * t)
+
+    mb.add_beam((0.0, -w * 0.45, 0.0), (length, -w * 0.45, 0.0), 0.48, 0.52, "MI_KitSteel_Dark")
+    mb.add_beam((0.0, +w * 0.45, 0.0), (length, +w * 0.45, 0.0), 0.48, 0.52, "MI_KitSteel_Dark")
+    mb.add_beam((0.0, 0.0, z_bot(0.0)), (length, 0.0, z_bot(length)), 0.58, 0.58, "MI_KitSteel_Dark")
+    mb.add_tube((0.0, 0.0, z_bot(0.0) - 0.3), (0.0, 0.0, 0.8), 0.95, "MI_KitSteel_Painted", 12 if lod == 0 else 6)
+
+    for i in range(n_bays):
+        x0, x1 = xs[i], xs[i + 1]
+        zb0, zb1 = z_bot(x0), z_bot(x1)
+        for sy in (-1.0, 1.0):
+            y = sy * w * 0.45
+            mb.add_beam((x0, y, 0.0), (x0, 0.0, zb0), 0.32, 0.32, "MI_KitSteel_Dark")
+            if i % 2 == 0:
+                mb.add_beam((x0, y, 0.0), (x1, 0.0, zb1), 0.30, 0.30, "MI_KitSteel_Dark")
+            else:
+                mb.add_beam((x0, 0.0, zb0), (x1, y, 0.0), 0.30, 0.30, "MI_KitSteel_Dark")
+        if lod == 0:
+            mb.add_beam((x1, -w * 0.45, 0.0), (x1, +w * 0.45, 0.0), 0.30, 0.30, "MI_KitSteel_Dark")
+
+    mb.add_box((length, 0.0, 0.5 * z_bot(length)), (0.6, w, abs(z_bot(length)) + 0.5), "MI_KitSteel_Painted")
+    rail_y = inner_sign * (w * 0.52)
+    lip_h = 0.28 if ship_catch else 0.48
+    mb.add_box((length * 0.52, rail_y, 0.35), (length * 0.82, 0.42, lip_h), "MI_KitSteel_Painted")
+    # Lower diagonal support knee-brace truss from lower carriage hinge up to mid-arm bottom chord
+    kb_x = length * 0.46
+    kb_z_bot = -11.5
+    kb_z_top = z_bot(kb_x)
+    mb.add_beam((0.0, 0.0, kb_z_bot), (kb_x, 0.0, kb_z_top), 0.55, 0.55, "MI_KitSteel_Dark")
+    mb.add_beam((0.0, 0.0, kb_z_bot), (0.0, 0.0, z_bot(0.0)), 0.55, 0.55, "MI_KitSteel_Dark")
+    if lod == 0:
+        mb.add_beam((0.0, 0.0, kb_z_bot * 0.5), (kb_x * 0.55, 0.0, z_bot(kb_x * 0.55)), 0.34, 0.34, "MI_KitSteel_Dark")
+        mb.add_beam((kb_x * 0.5, 0.0, 0.5 * (kb_z_bot + kb_z_top)), (kb_x * 0.5, 0.0, z_bot(kb_x * 0.5)), 0.30, 0.30, "MI_KitSteel_Dark")
+        mb.add_box((length * 0.50, inner_sign * (w * 0.25), 0.20), (length * 0.75, 0.35, 0.35), "MI_KitHeatStain")
+        mb.add_tube((1.2, -inner_sign * (w * 0.65), -1.4), (7.5, -inner_sign * (w * 0.55), -1.4), 0.28, "MI_KitSteel_Painted", 10)
+    return mb
+
+
+def build_ship_qd_param(dims: dict, qd_layout: str, lod: int = 0) -> MeshBuilder | None:
+    """Parameterised Ship QD arm according to qd_layout ('ship_qd_plus_split_bqd', 'ship_qd_only', 'construction_none', 'catch_only_none')."""
+    if qd_layout in ("construction_none", "catch_only_none", "none", None):
+        return None
+    if lod == 0:
+        vkey = "starbase_t2_asbuilt" if qd_layout == "ship_qd_plus_split_bqd" else "starbase_t1_upgrade"
+        return build_ship_qd(dims, vkey)
+    length = val(dims["shared"]["ship_qd_length_m"])
+    w = 2.0 if qd_layout == "ship_qd_plus_split_bqd" else 2.4
+    h = 2.2 if qd_layout == "ship_qd_plus_split_bqd" else 2.6
+    mb = MeshBuilder()
+    if lod == 2:
+        mb.add_box((length * 0.5, 0.0, 0.0), (length, w * 0.85, h * 0.85), "MI_KitSteel_Painted")
+        return mb
+    for sy in (-0.5, 0.5):
+        for sz in (-0.5, 0.5):
+            mb.add_beam((0.0, sy * w, sz * h), (length, sy * w * 0.7, sz * h * 0.7), 0.26, 0.26, "MI_KitSteel_Painted")
+    mb.add_box((length, 0.0, 0.0), (1.8, w * 0.9, h * 0.9), "MI_KitSteel_Dark")
+    return mb
+
+
+def build_parameterised_tower(
+    dims: dict,
+    variant_key: str,
+    *,
+    height_m: float | None = None,
+    section_count: int | None = None,
+    arm_length_m: float | None = None,
+    qd_layout: str | None = None,
+    qd_z_m: float | None = None,
+    lod: int = 0,
+    carriage_z_m: float | None = None,
+    arm_open_deg: float = 0.0,
+) -> MeshBuilder:
+    """Assemble any Starship launch or catch-only tower parameterised by height, section count, arm length, and QD layout."""
+    v = dims["variants"][variant_key]
+    h = float(height_m if height_m is not None else val(v["tower_height_m"]))
+    n_sec = int(section_count if section_count is not None else val(v.get("section_count", dims["shared"]["truss_section_count"])))
+    arm_len = float(arm_length_m if arm_length_m is not None else val(v["chopstick_length_m"]))
+    qdl = str(qd_layout if qd_layout is not None else v.get("qd_layout", "ship_qd_plus_split_bqd"))
+    ship_catch = bool(v.get("ship_catch_capable", True))
+    if qd_z_m is None:
+        qd_z_entry = v.get("qd_z_m")
+        qd_z = float(val(qd_z_entry)) if isinstance(qd_z_entry, dict) else (h * 0.63)
+    else:
+        qd_z = float(qd_z_m)
+
+    sec_h = h / n_sec
+    mb = MeshBuilder()
+
+    # 1. Stacked parameterised lattice sections
+    truss = build_truss_section_param(dims, sec_h, lod=lod)
+    for i in range(n_sec):
+        _merge_mesh(mb, truss, 0.0, 0.0, i * sec_h)
+
+    # 2. Crown + lightning mast
+    _merge_mesh(mb, build_tower_crown_param(dims, lod=lod), 0.0, 0.0, h)
+
+    # 3. Carriage rails & elevator shaft sized to parameterised height
+    _merge_mesh(mb, build_carriage_rails_param(dims, h, lod=lod), 0.0, 0.0, 0.0)
+    _merge_mesh(mb, build_elevator_shaft_param(dims, h, lod=lod), 0.0, 0.0, 0.0)
+    if lod == 0:
+        _merge_mesh(mb, build_elevator_car(dims), 0.0, 0.0, min(24.0, h * 0.25))
+
+    # 4. Carriage & parameterised chopsticks (supports open-angle pose for catch-animation verification)
+    rail_top = h - 10.0
+    default_carr = min(float(val(dims["shared"]["carriage_rest_altitude_m"])), rail_top)
+    carr_z = float(carriage_z_m if carriage_z_m is not None else default_carr)
+    if lod == 2:
+        mb.add_box((6.2, 0.0, carr_z), (6.5, 14.5, 10.5), "MI_KitSteel_Painted")
+    else:
+        _merge_mesh(mb, build_carriage(dims), 0.0, 0.0, carr_z)
+
+    arm_l = build_chopstick_param(dims, arm_len, "L", ship_catch=ship_catch, lod=lod)
+    arm_r = build_chopstick_param(dims, arm_len, "R", ship_catch=ship_catch, lod=lod)
+    if abs(arm_open_deg) > 1e-4:
+        _merge_mesh_yaw(mb, arm_l, 6.4, -5.75, carr_z, -arm_open_deg)
+        _merge_mesh_yaw(mb, arm_r, 6.4, +5.75, carr_z, +arm_open_deg)
+    else:
+        _merge_mesh(mb, arm_l, 6.4, -5.75, carr_z)
+        _merge_mesh(mb, arm_r, 6.4, +5.75, carr_z)
+
+    # 5. QD layout
+    qd_mesh = build_ship_qd_param(dims, qdl, lod=lod)
+    if qd_mesh is not None:
+        _merge_mesh(mb, qd_mesh, 6.0, 0.0, min(qd_z, h - 12.0))
+    elif qdl == "construction_none":
+        # Construction-state tower crane boom atop crown (dated Dec 18, 2026)
+        mb.add_beam((0.0, 0.0, h + 1.5), (18.0, 6.0, h + 14.0), 0.9, 0.9, "MI_KitSteel_Painted")
+        mb.add_beam((0.0, 0.0, h + 1.5), (-10.0, -3.0, h + 6.0), 0.7, 0.7, "MI_KitSteel_Dark")
+
+    return mb
+
+
+def build_parameterised_olm(dims: dict, variant_key: str, *, lod: int = 0) -> MeshBuilder:
+    """Build per-mount OLM / catch apron with explicit flame trench & water deluge details and LOD0/LOD1/LOD2."""
+    k24 = dims["tower_olm_kit24"]["variants"][variant_key]
+    deluge_type = k24["deluge_type"]
+    trench_len = float(val(k24["flame_trench_length_m"]))
+    trench_w = float(val(k24["flame_trench_width_m"]))
+    n_nozzles = int(val(k24["deluge_nozzle_count"]))
+    mb = MeshBuilder()
+
+    if deluge_type == "perimeter_washdown_ring":
+        # Generic catch-only recovery pad: concrete catch apron, blast curb, 12-nozzle washdown deluge ring, drain grating
+        apron_w = 38.0
+        mb.add_box((0.0, 0.0, 0.4), (apron_w, apron_w, 0.8), "MI_KitConcrete")
+        # Perimeter blast deflector curb
+        for sx in (-1.0, 1.0):
+            mb.add_box((sx * (apron_w * 0.5 - 0.6), 0.0, 1.3), (1.2, apron_w, 1.0), "MI_KitConcrete")
+        for sy in (-1.0, 1.0):
+            mb.add_box((0.0, sy * (apron_w * 0.5 - 0.6), 1.3), (apron_w, 1.2, 1.0), "MI_KitConcrete")
+        # Central drain sump grating
+        mb.add_box((0.0, 0.0, 0.84), (10.0, 10.0, 0.12), "MI_KitSteel_Dark")
+        if lod <= 1:
+            # Washdown deluge ring manifold around r=14.5 m
+            ring_r = 14.5
+            n_seg = 12 if lod == 0 else 8
+            for i in range(n_seg):
+                a0 = 2.0 * math.pi * i / n_seg
+                a1 = 2.0 * math.pi * (i + 1) / n_seg
+                p0 = (ring_r * math.cos(a0), ring_r * math.sin(a0), 1.15)
+                p1 = (ring_r * math.cos(a1), ring_r * math.sin(a1), 1.15)
+                mb.add_tube(p0, p1, 0.24, "MI_KitDeluge_Manifold", segments=6)
+            # Supply header pipe
+            mb.add_tube((-apron_w * 0.5, 0.0, 1.15), (-ring_r, 0.0, 1.15), 0.34, "MI_KitDeluge_Manifold", segments=6)
+        if lod == 0:
+            # 12 radial washdown deluge nozzles + central slatted grate bars
+            ring_r = 14.5
+            for i in range(max(1, n_nozzles)):
+                ang = 2.0 * math.pi * i / max(1, n_nozzles)
+                nx, ny = ring_r * math.cos(ang), ring_r * math.sin(ang)
+                ix, iy = (ring_r - 1.2) * math.cos(ang), (ring_r - 1.2) * math.sin(ang)
+                mb.add_tube((nx, ny, 1.25), (ix, iy, 1.55), 0.14, "MI_KitSteel_Painted", segments=6)
+            for gx in (-4.0, -2.0, 0.0, 2.0, 4.0):
+                mb.add_box((gx, 0.0, 0.92), (0.18, 9.6, 0.08), "MI_KitHeatStain")
+        return mb
+
+    if deluge_type == "excavated_trench_stubs":
+        # SLC-37A construction state (Dec 18, 2026): excavated concrete flame trench, retaining walls,
+        # 6 staged OLM pier stubs, recessed deluge header stubs, and central drain sump.
+        hl = trench_len * 0.5
+        hw = trench_w * 0.5
+        wall_h = 8.5
+        # Trench floor slab & retaining walls
+        mb.add_box((0.0, 0.0, 0.35), (trench_len, trench_w + 8.0, 0.7), "MI_KitConcrete")
+        for sy in (-1.0, 1.0):
+            mb.add_box((0.0, sy * (hw + 2.0), wall_h * 0.5), (trench_len, 4.0, wall_h), "MI_KitConcrete")
+        # 6 staged foundation pier stubs for future OLM ring (merged massing block at LOD2)
+        if lod == 2:
+            mb.add_box((0.0, 0.0, 3.2), (18.0, 18.0, 6.4), "MI_KitConcrete")
+            return mb
+        for i in range(6):
+            ang = 2.0 * math.pi * i / 6.0 + math.pi / 6.0
+            px, py = 10.5 * math.cos(ang), 10.5 * math.sin(ang)
+            mb.add_box((px, py, 3.2), (3.4, 3.4, 6.4), "MI_KitConcrete")
+        if lod <= 1:
+            # Recessed deluge water supply header stubs & drain sump
+            mb.add_box((0.0, 0.0, 0.75), (8.0, 8.0, 0.25), "MI_KitSteel_Dark")
+            for sy in (-1.0, 1.0):
+                mb.add_tube((-hl * 0.85, sy * (hw - 2.0), 1.4), (-12.0, sy * (hw - 2.0), 1.4), 0.48, "MI_KitDeluge_Manifold", segments=6)
+        if lod == 0:
+            # Retaining wall buttress ribs & rebar/formwork caps on pier stubs
+            for bx in (-hl * 0.75, -hl * 0.45, -hl * 0.15, hl * 0.15, hl * 0.45, hl * 0.75):
+                for sy in (-1.0, 1.0):
+                    mb.add_box((bx, sy * (hw + 4.4), wall_h * 0.45), (1.4, 1.6, wall_h * 0.9), "MI_KitConcrete")
+            for i in range(6):
+                ang = 2.0 * math.pi * i / 6.0 + math.pi / 6.0
+                px, py = 10.5 * math.cos(ang), 10.5 * math.sin(ang)
+                mb.add_box((px, py, 6.6), (2.6, 2.6, 0.5), "MI_KitSteel_Painted")
+        return mb
+
+    # Full Starship Pad B-class OLM (lc39a_t1, generic_launch_tower, slc37b_assumption):
+    # Concrete flame trench + split water-cooled flame deflector + 6 legs + water-cooled deck collar
+    # + 20 hold-down clamps + split LOX/LCH4 Booster QDs + deluge ring manifold + 16 radial deluge nozzles.
+    hl = trench_len * 0.5
+    hw = trench_w * 0.5
+    deck_z = 18.0
+    wall_h = 10.0
+
+    # 1. Concrete flame trench floor & side retaining walls
+    mb.add_box((0.0, 0.0, 0.4), (trench_len, trench_w + 8.0, 0.8), "MI_KitConcrete")
+    for sy in (-1.0, 1.0):
+        mb.add_box((0.0, sy * (hw + 2.0), wall_h * 0.5), (trench_len, 4.0, wall_h), "MI_KitConcrete")
+
+    # 2. Split water-cooled stainless-clad flame deflector (two curved buckets + ridge cap)
+    mb.add_box((0.0, 0.0, 6.2), (3.2, trench_w * 0.82, 11.2), "MI_KitHeatStain")
+    n_def_steps = 5 if lod == 0 else (3 if lod == 1 else 1)
+    for sx in (-1.0, 1.0):
+        for s in range(n_def_steps):
+            t = (s + 0.5) / n_def_steps
+            dx = sx * (2.0 + t * (hl * 0.55))
+            dz = max(1.2, 11.0 * (1.0 - t) ** 1.45)
+            seg_len = (hl * 0.55) / n_def_steps + 0.8
+            mb.add_box((dx, 0.0, dz * 0.5), (seg_len, trench_w * 0.78, dz), "MI_KitHeatStain")
+
+    # 3. OLM ring deck & 6 support legs
+    if lod == 2:
+        mb.add_box((0.0, 0.0, deck_z), (22.0, 22.0, 3.2), "MI_KitSteel_Dark")
+        for i in range(6):
+            ang = 2.0 * math.pi * i / 6.0 + math.pi / 6.0
+            mb.add_box((9.5 * math.cos(ang), 9.5 * math.sin(ang), deck_z * 0.5), (2.8, 2.8, deck_z), "MI_KitConcrete")
+        # Split BQD massing opposite tower (+X)
+        mb.add_box((12.5, 0.0, deck_z + 3.0), (4.0, 8.0, 5.5), "MI_KitSteel_Painted")
+        return mb
+
+    ring_r = 9.2
+    n_ring = 16 if lod == 0 else 8
+    for i in range(n_ring):
+        a0 = 2.0 * math.pi * i / n_ring
+        a1 = 2.0 * math.pi * (i + 1) / n_ring
+        mx = ring_r * math.cos(0.5 * (a0 + a1))
+        my = ring_r * math.sin(0.5 * (a0 + a1))
+        chord = 2.0 * ring_r * math.sin(math.pi / n_ring) + 0.5
+        yaw = math.degrees(0.5 * (a0 + a1))
+        mb.add_box((mx, my, deck_z), (4.6, chord, 3.0), "MI_KitSteel_Dark", yaw_deg=yaw)
+        # Water-cooled steel deck collar on inner rim (full at LOD0)
+        if lod == 0:
+            ix = (ring_r - 2.5) * math.cos(0.5 * (a0 + a1))
+            iy = (ring_r - 2.5) * math.sin(0.5 * (a0 + a1))
+            mb.add_box((ix, iy, deck_z + 1.35), (1.8, chord * 0.78, 0.65), "MI_KitDeluge_Manifold", yaw_deg=yaw)
+
+    for i in range(6):
+        ang = 2.0 * math.pi * i / 6.0 + math.pi / 6.0
+        px, py = 10.2 * math.cos(ang), 10.2 * math.sin(ang)
+        mb.add_tube((px, py, 0.6), (px * 0.92, py * 0.92, deck_z - 1.2), 1.55, "MI_KitConcrete", segments=10 if lod == 0 else 6)
+
+    # 4. Hold-down clamps (20 at LOD0, 10 at LOD1)
+    n_clamps = 20 if lod == 0 else 6
+    for i in range(n_clamps):
+        ang = 2.0 * math.pi * i / n_clamps
+        cx, cy = 6.2 * math.cos(ang), 6.2 * math.sin(ang)
+        mb.add_box((cx, cy, deck_z + 2.2), (1.2, 0.75, 1.6), "MI_KitSteel_Painted", yaw_deg=math.degrees(ang))
+
+    # 5. Split LOX & LCH4 Booster QD enclosures on mount opposite tower (+X)
+    for sy, mat_bqd in ((-3.2, "MI_KitCryo_LOX"), (3.2, "MI_KitCryo_CH4")):
+        mb.add_box((12.4, sy, deck_z + 3.2), (3.8, 3.0, 5.8), "MI_KitSteel_Painted")
+        mb.add_box((10.3, sy, deck_z + 3.8), (1.8, 1.4, 2.2), mat_bqd)
+
+    # 6. Deluge ring manifold, twin water supply headers, and 16 directional deluge nozzles
+    man_r = 7.4
+    n_mseg = 16 if lod == 0 else 8
+    for i in range(n_mseg):
+        a0 = 2.0 * math.pi * i / n_mseg
+        a1 = 2.0 * math.pi * (i + 1) / n_mseg
+        mb.add_tube(
+            (man_r * math.cos(a0), man_r * math.sin(a0), deck_z - 1.9),
+            (man_r * math.cos(a1), man_r * math.sin(a1), deck_z - 1.9),
+            0.32, "MI_KitDeluge_Manifold", segments=6,
+        )
+    for sy in (-1.0, 1.0):
+        mb.add_tube((-hl * 0.85, sy * (hw - 2.2), 2.0), (-man_r, sy * 3.5, deck_z - 1.9), 0.45, "MI_KitDeluge_Manifold", segments=6)
+
+    if lod == 0:
+        for i in range(max(1, n_nozzles)):
+            ang = 2.0 * math.pi * i / max(1, n_nozzles)
+            nx, ny = man_r * math.cos(ang), man_r * math.sin(ang)
+            ix, iy = (man_r - 1.6) * math.cos(ang), (man_r - 1.6) * math.sin(ang)
+            mb.add_tube((nx, ny, deck_z - 1.8), (ix, iy, deck_z - 2.6), 0.16, "MI_KitSteel_Painted", segments=6)
+
+    return mb
+
 BUILDERS = {
     "SM_AxisProbe": build_axis_probe,
     "SM_TrussSection": build_truss_section,
@@ -2699,6 +3182,39 @@ BUILDERS = {
     "SM_PadStyle_SLC37_Construction": lambda d: build_pad_style(d, "slc37_construction"),
     "SM_PadStyle_LC39B_SLS": lambda d: build_pad_style(d, "lc39b_sls"),
     "SM_PadStyle_Fictional": lambda d: build_pad_style(d, "fictional"),
+    # Issue #24: parameterised Florida & generic tower/OLM parts + LOD0/LOD1/LOD2 + catch-only chopsticks
+    "SM_Chopstick_CatchOnly_L": lambda d: build_chopstick_param(d, val(d["variants"]["generic_catch_only"]["chopstick_length_m"]), "L", ship_catch=True, lod=0),
+    "SM_Chopstick_CatchOnly_R": lambda d: build_chopstick_param(d, val(d["variants"]["generic_catch_only"]["chopstick_length_m"]), "R", ship_catch=True, lod=0),
+    "SM_Tower_LC39A_LOD0": lambda d: build_parameterised_tower(d, "lc39a_t1", lod=0),
+    "SM_Tower_LC39A_LOD1": lambda d: build_parameterised_tower(d, "lc39a_t1", lod=1),
+    "SM_Tower_LC39A_LOD2": lambda d: build_parameterised_tower(d, "lc39a_t1", lod=2),
+    "SM_Tower_SLC37A_LOD0": lambda d: build_parameterised_tower(d, "slc37a_t1", lod=0),
+    "SM_Tower_SLC37A_LOD1": lambda d: build_parameterised_tower(d, "slc37a_t1", lod=1),
+    "SM_Tower_SLC37A_LOD2": lambda d: build_parameterised_tower(d, "slc37a_t1", lod=2),
+    "SM_Tower_Generic": lambda d: build_parameterised_tower(d, "generic_launch_tower", lod=0),
+    "SM_Tower_Generic_LOD0": lambda d: build_parameterised_tower(d, "generic_launch_tower", lod=0),
+    "SM_Tower_Generic_LOD1": lambda d: build_parameterised_tower(d, "generic_launch_tower", lod=1),
+    "SM_Tower_Generic_LOD2": lambda d: build_parameterised_tower(d, "generic_launch_tower", lod=2),
+    "SM_Tower_CatchOnly": lambda d: build_parameterised_tower(d, "generic_catch_only", lod=0),
+    "SM_Tower_CatchOnly_LOD0": lambda d: build_parameterised_tower(d, "generic_catch_only", lod=0),
+    "SM_Tower_CatchOnly_LOD1": lambda d: build_parameterised_tower(d, "generic_catch_only", lod=1),
+    "SM_Tower_CatchOnly_LOD2": lambda d: build_parameterised_tower(d, "generic_catch_only", lod=2),
+    "SM_OLM_LC39A": lambda d: build_parameterised_olm(d, "lc39a_t1", lod=0),
+    "SM_OLM_LC39A_LOD0": lambda d: build_parameterised_olm(d, "lc39a_t1", lod=0),
+    "SM_OLM_LC39A_LOD1": lambda d: build_parameterised_olm(d, "lc39a_t1", lod=1),
+    "SM_OLM_LC39A_LOD2": lambda d: build_parameterised_olm(d, "lc39a_t1", lod=2),
+    "SM_OLM_SLC37A": lambda d: build_parameterised_olm(d, "slc37a_t1", lod=0),
+    "SM_OLM_SLC37A_LOD0": lambda d: build_parameterised_olm(d, "slc37a_t1", lod=0),
+    "SM_OLM_SLC37A_LOD1": lambda d: build_parameterised_olm(d, "slc37a_t1", lod=1),
+    "SM_OLM_SLC37A_LOD2": lambda d: build_parameterised_olm(d, "slc37a_t1", lod=2),
+    "SM_OLM_Generic": lambda d: build_parameterised_olm(d, "generic_launch_tower", lod=0),
+    "SM_OLM_Generic_LOD0": lambda d: build_parameterised_olm(d, "generic_launch_tower", lod=0),
+    "SM_OLM_Generic_LOD1": lambda d: build_parameterised_olm(d, "generic_launch_tower", lod=1),
+    "SM_OLM_Generic_LOD2": lambda d: build_parameterised_olm(d, "generic_launch_tower", lod=2),
+    "SM_Pad_CatchOnly": lambda d: build_parameterised_olm(d, "generic_catch_only", lod=0),
+    "SM_Pad_CatchOnly_LOD0": lambda d: build_parameterised_olm(d, "generic_catch_only", lod=0),
+    "SM_Pad_CatchOnly_LOD1": lambda d: build_parameterised_olm(d, "generic_catch_only", lod=1),
+    "SM_Pad_CatchOnly_LOD2": lambda d: build_parameterised_olm(d, "generic_catch_only", lod=2),
 }
 
 

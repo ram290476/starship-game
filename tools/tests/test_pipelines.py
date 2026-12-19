@@ -1030,5 +1030,65 @@ class TestIssue23PadSurfaceFidelity(unittest.TestCase):
         self.assertIn("Wear", h_txt)
 
 
+
+
+class TestIssue24TowerOlmFidelity(unittest.TestCase):
+    """Issue #24: parameterised Florida & generic tower/OLM kit, flame trench/deluge, LOD0-LOD2 & catch clearance."""
+
+    def test_parameterised_tower_variants_and_custom_override(self):
+        dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+        self.assertIn("tower_olm_kit24", dims)
+        sys.path.insert(0, str(REPO / "tools/kit"))
+        import build_kit as bk
+        for vk in ("lc39a_t1", "slc37a_t1", "slc37b_assumption", "generic_launch_tower", "generic_catch_only"):
+            mb = bk.build_parameterised_tower(dims, vk, lod=0)
+            _, mx = mb.bounds()
+            h = float(dims["variants"][vk]["tower_height_m"]["value"])
+            arm_l = float(dims["variants"][vk]["chopstick_length_m"]["value"])
+            self.assertGreaterEqual(mx[2], h + 12.0, vk)
+            self.assertAlmostEqual(mx[0], 6.4 + arm_l + 0.3, delta=0.5, msg=vk)
+        mb_c = bk.build_parameterised_tower(
+            dims, "generic_launch_tower",
+            height_m=128.0, section_count=8, arm_length_m=31.0, qd_layout="ship_qd_only", lod=0,
+        )
+        _, cmx = mb_c.bounds()
+        self.assertAlmostEqual(cmx[2], 128.0 + 12.925, delta=0.5)
+        self.assertAlmostEqual(cmx[0], 6.4 + 31.0 + 0.3, delta=0.5)
+
+    def test_lod_ratios_and_per_mount_trench_deluge(self):
+        dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+        sys.path.insert(0, str(REPO / "tools/kit"))
+        import build_kit as bk
+        for base in (
+            "SM_Tower_LC39A", "SM_Tower_SLC37A", "SM_Tower_Generic", "SM_Tower_CatchOnly",
+            "SM_OLM_LC39A", "SM_OLM_SLC37A", "SM_OLM_Generic", "SM_Pad_CatchOnly",
+        ):
+            t0 = bk.BUILDERS[f"{base}_LOD0"](dims).triangle_count()
+            t1 = bk.BUILDERS[f"{base}_LOD1"](dims).triangle_count()
+            t2 = bk.BUILDERS[f"{base}_LOD2"](dims).triangle_count()
+            self.assertGreater(t0, t1, base)
+            self.assertGreater(t1, t2, base)
+            self.assertLessEqual(t1 / t0, 0.45, base)
+            self.assertLessEqual(t2 / t0, 0.15, base)
+        for vk in ("lc39a_t1", "slc37a_t1", "generic_launch_tower", "generic_catch_only"):
+            mb = bk.build_parameterised_olm(dims, vk, lod=0)
+            mats = {pr.material for pr in mb.primitives()}
+            self.assertIn("MI_KitConcrete", mats, vk)
+            self.assertIn("MI_KitDeluge_Manifold", mats, vk)
+
+    def test_catch_clearance_and_verification_report(self):
+        dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+        cl = dims["tower_olm_kit24"]["catch_animation_clearance"]
+        self.assertGreaterEqual(2.0 * float(cl["arm_pivot_y_m"]["value"]) - float(cl["vehicle_diameter_m"]["value"]), 2.0)
+        for vk in ("lc39a_t1", "slc37a_t1", "slc37b_assumption", "generic_launch_tower", "generic_catch_only"):
+            h = float(dims["variants"][vk]["tower_height_m"]["value"])
+            self.assertLessEqual(float(cl["catch_altitude_m"]["value"]), h - float(cl["rail_top_margin_m"]["value"]), vk)
+        report_md = REPO / "docs/env-checks/issue24-tower-olm-fidelity.md"
+        self.assertTrue(report_md.exists(), "issue24 verification report missing")
+        cpp = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Private/TowerKitActor.cpp").read_text(encoding="utf-8")
+        self.assertIn("SetForcedLodLevel", cpp)
+        self.assertIn("SM_Chopstick_CatchOnly_L", cpp)
+
+
 if __name__ == "__main__":
     unittest.main()
