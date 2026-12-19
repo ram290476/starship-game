@@ -1,0 +1,62 @@
+{
+  "id": "illinois",
+  "name": "Illinois fictional pads site, Piatt/Champaign County, IL (Fictional \u2014 inspired by SpaceX's Louisiana concept)",
+  "size_px": 4033,
+  "elev_min_m": 205.494,
+  "elev_max_m": 226.108,
+  "mapped_range_m": [
+    205.494,
+    226.108
+  ],
+  "ref_elev_m": 214.86,
+  "nodata_filled_fraction": 0.0,
+  "ue_import": {
+    "scale_x_cm": 100.0,
+    "scale_y_cm": 100.0,
+    "scale_z_percent": 4.026347,
+    "location_z_cm": 94.08,
+    "footprint_m": 4032.0
+  },
+  "crs": "EPSG:32616",
+  "bbox_utm": [
+    374299.96,
+    4432297.41,
+    378332.96,
+    4436330.41
+  ],
+  "pixel_m": 1.0,
+  "ref": {
+    "lat": 40.05,
+    "lon": -88.45,
+    "note": "Chosen fictional site centre, central Illinois ~40.05N -88.45W (issue #22 decision, Dec 17, 2026, https://github.com/ram290476/starship-game/issues/22); no real pad exists"
+  },
+  "ref_pixel": [
+    2016,
+    2016
+  ],
+  "shoreline_conditioned_rows": 0,
+  "sources": {
+    "elevation": {
+      "name": "USGS 3D Elevation Program (3DEP) Bare Earth DEM, dynamic ImageServer (best available: 1 m lidar where flown, else 1/3 arc-second)",
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+      "license": "Public domain (US Government work). USGS asks for credit.",
+      "credit": "U.S. Geological Survey, 3D Elevation Program",
+      "commercial_ok": true
+    },
+    "imagery": {
+      "name": "USGS The National Map NAIP Plus orthoimagery (NAIP + high-resolution orthoimagery)",
+      "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer",
+      "license": "Public domain (US Government; NAIP is USDA FSA imagery). Check HRO tiles in the service metadata.",
+      "credit": "USGS The National Map; USDA Farm Service Agency NAIP",
+      "commercial_ok": true
+    },
+    "vectors": {
+      "name": "OpenStreetMap roads, building footprints, pads, and towers",
+      "url": "https://www.openstreetmap.org/copyright",
+      "license": "Open Database License (ODbL 1.0). Attribution required.",
+      "credit": "\u00a9 OpenStreetMap contributors (ODbL)",
+      "commercial_ok": true
+    }
+  },
+  "generated": "2026-12-18T17:46:27-0800"
+}

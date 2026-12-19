@@ -1,5 +1,5 @@
 """Headless Unreal Engine 5.9 editor script: builds PBR materials, Niagara plume asset,
-and all 6 per-site levels (L_Starbase, L_LC39A, L_LC39B, L_SLC37, L_Moon, L_Mars) from
+and all per-site levels (L_Starbase, L_LC39A, L_LC39B, L_SLC37, L_Illinois_Fictional, L_Moon, L_Mars) from
 the free government terrain tiles in unreal/TerrainData/.
 
 Run headless on Mac or Windows (never commits large generated .uasset/.umap files):
@@ -26,6 +26,9 @@ TILES = [
     ("lc39a", "L_LC39A", "earth", True),
     ("lc39b", "L_LC39B", "earth", True),
     ("slc37", "L_SLC37", "earth", True),
+    # Issue #22: fictional Illinois site on real inland 3DEP/NAIP terrain (no ocean). If the tile is not
+    # built, build_site_level skips it and StarshipGameMode spawns its flat fallback ground.
+    ("illinois", "L_Illinois_Fictional", "earth", False),
     ("moon_site01", "L_Moon", "moon", False),
     ("mars_jezero", "L_Mars", "mars", False),
 ]

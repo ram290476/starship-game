@@ -4970,5 +4970,308 @@
         "verified": true
       }
     }
+  },
+  "illinois_pads22": {
+    "$comment": "Issue #22 Illinois fictional 10-pad array: five pad pairs, each pair sharing a dedicated propellant tank farm. All coordinates are schematic metres (x east, z south) from the illinois site origin 40.05N -88.45W. Nothing here is a real-world claim.",
+    "provenance": "fictional_concept_inspired_by_louisiana_renders",
+    "label": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+    "reference": "Inspired by SpaceX's published Starbase, Louisiana 10-pad concept renders (local reference only, never shipped). No official SpaceX render of an Illinois pad exists. Not affiliated with or endorsed by SpaceX.",
+    "crs": "EPSG:32616",
+    "origin": {
+      "lat": 40.05,
+      "lon": -88.45
+    },
+    "pairCount": 5,
+    "padCount": 10,
+    "pairSpacingM": 270.0,
+    "padSpacingInPairM": 260.0,
+    "towerOffsetFromPadM": [
+      0.0,
+      -36.0
+    ],
+    "towerKit": "starbase_t2_asbuilt",
+    "mountKit": "starbase_olm2_asbuilt",
+    "towerHeightM": 144.5,
+    "padApronSizeM": [
+      76.0,
+      76.0
+    ],
+    "dimensionsProvenance": "fictional_concept_inspired_by_louisiana_renders",
+    "pairs": [
+      {
+        "id": "pair1",
+        "pads": [
+          "P1A",
+          "P1B"
+        ],
+        "tankFarm": {
+          "id": "TF1",
+          "x": 664,
+          "z": -276,
+          "wgs84": {
+            "lat": 40.052583,
+            "lon": -88.4422703
+          },
+          "sizeM": [
+            96.0,
+            64.0
+          ],
+          "verticalTanks": 4,
+          "horizontalTanks": 2,
+          "note": "Fictional dedicated propellant tank farm shared by P1A and P1B",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+        }
+      },
+      {
+        "id": "pair2",
+        "pads": [
+          "P2A",
+          "P2B"
+        ],
+        "tankFarm": {
+          "id": "TF2",
+          "x": 934,
+          "z": -276,
+          "wgs84": {
+            "lat": 40.0526224,
+            "lon": -88.4391058
+          },
+          "sizeM": [
+            96.0,
+            64.0
+          ],
+          "verticalTanks": 4,
+          "horizontalTanks": 2,
+          "note": "Fictional dedicated propellant tank farm shared by P2A and P2B",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+        }
+      },
+      {
+        "id": "pair3",
+        "pads": [
+          "P3A",
+          "P3B"
+        ],
+        "tankFarm": {
+          "id": "TF3",
+          "x": 1204,
+          "z": -276,
+          "wgs84": {
+            "lat": 40.0526617,
+            "lon": -88.4359413
+          },
+          "sizeM": [
+            96.0,
+            64.0
+          ],
+          "verticalTanks": 4,
+          "horizontalTanks": 2,
+          "note": "Fictional dedicated propellant tank farm shared by P3A and P3B",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+        }
+      },
+      {
+        "id": "pair4",
+        "pads": [
+          "P4A",
+          "P4B"
+        ],
+        "tankFarm": {
+          "id": "TF4",
+          "x": 1474,
+          "z": -276,
+          "wgs84": {
+            "lat": 40.0527009,
+            "lon": -88.4327768
+          },
+          "sizeM": [
+            96.0,
+            64.0
+          ],
+          "verticalTanks": 4,
+          "horizontalTanks": 2,
+          "note": "Fictional dedicated propellant tank farm shared by P4A and P4B",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+        }
+      },
+      {
+        "id": "pair5",
+        "pads": [
+          "P5A",
+          "P5B"
+        ],
+        "tankFarm": {
+          "id": "TF5",
+          "x": 1744,
+          "z": -276,
+          "wgs84": {
+            "lat": 40.05274,
+            "lon": -88.4296123
+          },
+          "sizeM": [
+            96.0,
+            64.0
+          ],
+          "verticalTanks": 4,
+          "horizontalTanks": 2,
+          "note": "Fictional dedicated propellant tank farm shared by P5A and P5B",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+        }
+      }
+    ],
+    "roads": {
+      "mainCauseway": {
+        "from": [
+          544.0,
+          -146.0
+        ],
+        "to": [
+          1864.0,
+          -146.0
+        ],
+        "widthM": 14.0,
+        "note": "Fictional east-west service causeway north of the pad rows, linking all five pairs"
+      },
+      "westAccess": {
+        "from": [
+          544.0,
+          -146.0
+        ],
+        "to": [
+          446.0,
+          -146.0
+        ],
+        "widthM": 12.0,
+        "note": "Fictional access road west to County Road 100 East (OSM way/1181709447)"
+      },
+      "pairSpurs": {
+        "widthM": 10.0,
+        "note": "Fictional north-south service road per pair from its tank farm through pads A and B"
+      },
+      "provenance": "fictional_concept_inspired_by_louisiana_renders"
+    },
+    "triangleBudget": 1500000,
+    "pads": [
+      {
+        "id": "P1A",
+        "pair": "pair1",
+        "position": {
+          "x": 664,
+          "z": -16
+        },
+        "tower": {
+          "x": 664,
+          "z": -52.0
+        }
+      },
+      {
+        "id": "P1B",
+        "pair": "pair1",
+        "position": {
+          "x": 664,
+          "z": 244
+        },
+        "tower": {
+          "x": 664,
+          "z": 208.0
+        }
+      },
+      {
+        "id": "P2A",
+        "pair": "pair2",
+        "position": {
+          "x": 934,
+          "z": -16
+        },
+        "tower": {
+          "x": 934,
+          "z": -52.0
+        }
+      },
+      {
+        "id": "P2B",
+        "pair": "pair2",
+        "position": {
+          "x": 934,
+          "z": 244
+        },
+        "tower": {
+          "x": 934,
+          "z": 208.0
+        }
+      },
+      {
+        "id": "P3A",
+        "pair": "pair3",
+        "position": {
+          "x": 1204,
+          "z": -16
+        },
+        "tower": {
+          "x": 1204,
+          "z": -52.0
+        }
+      },
+      {
+        "id": "P3B",
+        "pair": "pair3",
+        "position": {
+          "x": 1204,
+          "z": 244
+        },
+        "tower": {
+          "x": 1204,
+          "z": 208.0
+        }
+      },
+      {
+        "id": "P4A",
+        "pair": "pair4",
+        "position": {
+          "x": 1474,
+          "z": -16
+        },
+        "tower": {
+          "x": 1474,
+          "z": -52.0
+        }
+      },
+      {
+        "id": "P4B",
+        "pair": "pair4",
+        "position": {
+          "x": 1474,
+          "z": 244
+        },
+        "tower": {
+          "x": 1474,
+          "z": 208.0
+        }
+      },
+      {
+        "id": "P5A",
+        "pair": "pair5",
+        "position": {
+          "x": 1744,
+          "z": -16
+        },
+        "tower": {
+          "x": 1744,
+          "z": -52.0
+        }
+      },
+      {
+        "id": "P5B",
+        "pair": "pair5",
+        "position": {
+          "x": 1744,
+          "z": 244
+        },
+        "tower": {
+          "x": 1744,
+          "z": 208.0
+        }
+      }
+    ]
   }
 }

@@ -697,13 +697,21 @@ def main() -> int:
             "pass": r["all_pass"],
         })
 
+    # Keep rows written by later site checks (issue #22 illinois) so re-running this report does not drop them.
+    extra_rows = []
+    if all_sites_csv.exists():
+        with all_sites_csv.open(newline="", encoding="utf-8") as f:
+            known = {row["site"] for row in all_rows}
+            extra_rows = [row for row in csv.DictReader(f) if row["site"] not in known]
+    all_rows = all_rows + extra_rows
+
     with all_sites_csv.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=csv_fields)
+        w = csv.DictWriter(f, fieldnames=csv_fields, lineterminator="\r\n")
         w.writeheader()
         w.writerows(all_rows)
 
     as_md = [
-        "# All-Sites Terrain Alignment Report (Starbase & Florida Pads)",
+        "# All-Sites Terrain Alignment Report (Starbase, Florida & Illinois Pads)",
         "",
         "- **Generated:** 2026-12-18",
         f"- **Tolerances (P2):** UTM round-trip {BT}<= 0.1 m{BT}, pad/tower ref {BT}<= 2.0 m{BT}, NAIP GCPs {BT}<= 3.0 m{BT} RMS / {BT}<= 5.0 m{BT} max, OSM roads/buildings {BT}<= 3.0 m{BT}, NOAA CUSP coastline {BT}<= 10.0 m{BT}, 3DEP elevation {BT}<= 0.5 m{BT}, pad deck {BT}<= 0.3 m{BT}.",
@@ -716,12 +724,15 @@ def main() -> int:
             f"| {BT}{row['site']}{BT} | {BT}{row['crs']}{BT} | {row['size_px']}x{row['size_px']} | {row['utm_roundtrip_m']} | {row['pad_ref_err_m']} | "
             f"{row['naip_gcp_rms_m']} / {row['naip_gcp_max_m']} ({row['naip_gcp_count']}) | "
             f"{row['osm_road_mean_m']} / {row['osm_bldg_mean_m']} | "
-            f"{row['noaa_cusp_mean_m']} / {row['noaa_cusp_max_m']} | "
+            f"{'n/a (inland)' if str(row['noaa_cusp_mean_m']) == 'n/a' else str(row['noaa_cusp_mean_m']) + ' / ' + str(row['noaa_cusp_max_m'])} | "
             f"{row['elev_mean_err_m']} / {row['pad_deck_err_m']} | {row['mesh_mem_mb']} | "
-            f"**{'PASS' if row['pass'] else 'FAIL'}** |"
+            f"**{'PASS' if str(row['pass']) == 'True' else 'FAIL'}** |"
         )
     as_md.append("")
     as_md.append(f"Note: Starbase also includes the paired {BT}starbase_production{BT} 4033x4033 extension tile (verified in {BT}docs/env-checks/starbase-terrain-alignment.md{BT}).")
+    if any(row["site"] == "illinois" for row in extra_rows):
+        as_md[-1] += (f" {BT}illinois{BT} is the fictional site (Fictional \u2014 inspired by SpaceX's Louisiana concept) on real inland central Illinois terrain; "
+                      "OSM rural roads / section lines are used for the road check.")
     (REPO / "docs/env-checks/all-sites-terrain-alignment.md").write_text("\n".join(as_md) + "\n", encoding="utf-8")
 
     for cid, title, meas, tgt, ok in criteria:
