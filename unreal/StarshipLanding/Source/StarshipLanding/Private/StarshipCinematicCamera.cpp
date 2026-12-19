@@ -22,9 +22,11 @@ void AStarshipCinematicCamera::SetShot(EStarshipShot InShot)
 {
 	Shot = InShot;
 	UCineCameraComponent* Cine = GetCineCameraComponent();
-	// Super 35 filmback for every preset; the low surface shot stops down for deeper focus on the ground.
+	// Super 35 width cropped to 16:9 (24.89 x 14.00 mm, as cinema cameras record 16:9) for every preset, so the
+	// filmback matches 16:9 renders: with a 4:3 back (18.67 mm high) a camera that constrains its aspect ratio
+	// pillarboxes 16:9 frames, and one that does not shows the vehicle a third larger than FrameFill asks. The low surface shot stops down for deeper focus on the ground.
 	Cine->Filmback.SensorWidth = 24.89f;
-	Cine->Filmback.SensorHeight = 18.67f;
+	Cine->Filmback.SensorHeight = 14.00f;
 	Cine->CurrentAperture = Shot == EStarshipShot::LowSurface ? 5.6f : 4.0f;
 }
 

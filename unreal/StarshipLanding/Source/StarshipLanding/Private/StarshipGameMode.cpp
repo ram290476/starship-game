@@ -22,7 +22,9 @@
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
+#include "Misc/Parse.h"
 
 namespace StarshipGameModePrivate
 {
@@ -92,11 +94,35 @@ AStarshipGameMode::AStarshipGameMode()
 	HUDClass = AStarshipHUD::StaticClass();
 }
 
-void AStarshipGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+void AStarshipGameMode::InitGame(const FString& MapName, const FString& InOptions, FString& ErrorMessage)
 {
-	Super::InitGame(MapName, Options, ErrorMessage);
+	Super::InitGame(MapName, InOptions, ErrorMessage);
+	// Render runs also pass the options on the command line (-StarshipOptions="?Site=...?Pad=..."), which survives
+	// any map reload that Movie Render Queue makes before it renders. The level URL comes first, so it wins.
+	FString Options = InOptions;
+	FString CommandLineOptions;
+	if (FParse::Value(FCommandLine::Get(), TEXT("StarshipOptions="), CommandLineOptions, false))
+	{
+		Options += CommandLineOptions;
+	}
 	bMenu = !UGameplayStatics::HasOption(Options, TEXT("Site"));
 	bStartCinematic = UGameplayStatics::ParseOption(Options, TEXT("Cam")).Equals(TEXT("cine"), ESearchCase::IgnoreCase);
+	// Render options: each Movie Render Queue shot starts the scenario at a set time with a set camera.
+	bSkipTimeline = UGameplayStatics::HasOption(Options, TEXT("SkipTimeline"))
+		&& UGameplayStatics::ParseOption(Options, TEXT("SkipTimeline")) != TEXT("0");
+	StartAtS = FMath::Max(0.0, FCString::Atod(*UGameplayStatics::ParseOption(Options, TEXT("StartAt"))));
+	ShotOverride = UGameplayStatics::ParseOption(Options, TEXT("Shot")).ToLower();
+	TArray<FString> OffsetParts;
+	UGameplayStatics::ParseOption(Options, TEXT("CamOffset")).ParseIntoArray(OffsetParts, TEXT(","), true);
+	bHasCamOffset = OffsetParts.Num() == 3;
+	if (bHasCamOffset)
+	{
+		CamOffsetM = FVector(FCString::Atod(*OffsetParts[0]), FCString::Atod(*OffsetParts[1]), FCString::Atod(*OffsetParts[2]));
+	}
+	FillOverride = FMath::Clamp(FCString::Atof(*UGameplayStatics::ParseOption(Options, TEXT("Fill"))), 0.f, 1.f);
+	bStartCinematicQuality = UGameplayStatics::ParseOption(Options, TEXT("Quality")).Equals(TEXT("cine"), ESearchCase::IgnoreCase);
+	bSyncToSequence = UGameplayStatics::ParseOption(Options, TEXT("Sync")).Equals(TEXT("seq"), ESearchCase::IgnoreCase);
+	bHideHud = UGameplayStatics::HasOption(Options, TEXT("Hud")) && UGameplayStatics::ParseOption(Options, TEXT("Hud")) == TEXT("0");
 	Selection = FFlightSelection::FromOptions(Options);
 	const FSiteDatabase& Db = FSiteDatabase::Get();
 	const FSiteInfo* Site = Db.FindSite(Selection.SiteId);
@@ -189,6 +215,11 @@ void AStarshipGameMode::HandleStartingNewPlayer_Implementation(APlayerController
 	{
 		Vessel->StartFlight(Scenario);
 	}
+	// Render shots skip the mission timeline and can start part-way through the flight (the simulation is
+	// stepped ahead at its fixed 120 Hz on autopilot, so the shot shows exactly what the full flight would).
+	if (bSkipTimeline && MissionSpec) { Vessel->SkipMission(); }
+	if (StartAtS > 0.0) { Vessel->FastForward(StartAtS); }
+	if (bSyncToSequence) { Vessel->SyncToRenderSequence(); }
 	NewPlayer->Possess(Vessel);
 
 	const FVector PadCm(Scenario.TargetX * 100.0, Scenario.TargetZ * 100.0, 0.0);
@@ -220,6 +251,12 @@ void AStarshipGameMode::PlaceCinematicCamera(AStarshipPawn* Vessel, const FVecto
 		Fill = 0.42f;
 		Shot = EStarshipShot::TowerLevel;
 	}
+	// Render shots can move the camera, change the preset or the framing (Content/Data/RenderScenarios.json).
+	if (bHasCamOffset) { Offset = CamOffsetM * 100.0; }
+	if (FillOverride > 0.f) { Fill = FillOverride; }
+	if (ShotOverride == TEXT("ground")) { Shot = EStarshipShot::GroundTelephoto; }
+	else if (ShotOverride == TEXT("tower")) { Shot = EStarshipShot::TowerLevel; }
+	else if (ShotOverride == TEXT("surface")) { Shot = EStarshipShot::LowSurface; }
 	CinematicCamera = GetWorld()->SpawnActor<AStarshipCinematicCamera>(AStarshipCinematicCamera::StaticClass(),
 		FTransform(PadCm + Offset), Params);
 	CinematicCamera->FrameFill = Fill;

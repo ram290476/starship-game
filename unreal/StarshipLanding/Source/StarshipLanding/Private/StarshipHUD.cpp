@@ -60,6 +60,7 @@ void AStarshipHUD::DrawHUD()
 	const AStarshipGameMode* Mode = GetWorld()->GetAuthGameMode<AStarshipGameMode>();
 	if (PC && PC->bShowCredits) { SetUmgVisible(false); DrawCredits(); return; }
 	if (!Mode || Mode->IsMenu()) { SetUmgVisible(false); DrawMenu(); return; }
+	if (Mode->IsHudHidden()) { SetUmgVisible(false); return; }
 
 	const AStarshipPawn* Vessel = PlayerOwner ? Cast<AStarshipPawn>(PlayerOwner->GetPawn()) : nullptr;
 	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;

@@ -10,6 +10,7 @@
 #include "FlightCore/MissionCore.h"
 #include "StarshipPawn.generated.h"
 
+class ALevelSequenceActor;
 class UCameraComponent;
 class UMaterialInstanceDynamic;
 class UNiagaraComponent;
@@ -31,6 +32,13 @@ public:
 	// TerminalScenario, the flyable end of the mission. The vehicle stays hidden until then.
 	void StartMission(const FlightCore::FMissionPlan& Plan, const FlightCore::FScenario& TerminalScenario);
 	void SkipMission();
+	// Steps the flight ahead by Seconds of simulation time at once (fixed 120 Hz, current autopilot setting),
+	// so a render shot can start mid-flight. Does nothing while the mission timeline is still playing.
+	void FastForward(double Seconds);
+	// Render shots (?Sync=seq): from now on the flight follows the clock of the render Level Sequence
+	// (LS_Render_*) that Movie Render Queue plays, starting from the current flight time. Until that sequence
+	// exists the flight holds still, so loading, shader compiling and warm-up frames never move it.
+	void SyncToRenderSequence();
 	bool IsMissionTimelineActive() const { return MissionSession && !MissionSession->IsAtTerminal(); }
 	const FlightCore::FMissionSession* GetMissionSession() const { return MissionSession.Get(); }
 	void RestartFlight();
@@ -86,6 +94,9 @@ private:
 	FlightCore::FScenario Scenario;
 	FlightCore::FControl Manual;
 	double Accumulator = 0.0;
+	bool bSyncToSequence = false;
+	double SequenceStartS = 0.0;
+	TWeakObjectPtr<ALevelSequenceActor> SyncSequence;
 	bool bAutopilot = true;
 	bool bHasCustomMesh = false;
 	float ThrottleRate = 0.f;

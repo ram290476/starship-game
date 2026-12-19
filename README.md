@@ -10,6 +10,7 @@ A playable 3D game that simulates SpaceX Starship launches, missions, landings a
 - **Physics:** realistic gravity for each body, thrust, mass and fuel, atmospheric drag on Earth and Mars, attitude control, and landing tolerances.
 - **Rendering:** realistic 3D renders.
 - **Scenarios:** a setup screen where the player picks or randomizes the vehicle, mission, site, pad and destination, with an auto-run (autopilot) mode.
+- **Renders:** the six most common scenarios (liftoff, booster catch, ship catch, a tanker flight's booster catch at LC-39A, crewed Moon and Mars landings) are set up as Movie Render Queue shots in [`RenderScenarios.json`](unreal/StarshipLanding/Content/Data/RenderScenarios.json); `zsh tools/mac/render_scenarios.sh` renders them all on the Mac mini. Previz contact sheets: [`docs/render-previews/`](docs/render-previews/).
 - **Cinematic look:** shot presets for the tracking camera (broadcast telephoto, tower level for catches, low surface view on the Moon and Mars), coastal haze at the Gulf sites, light filmic post-processing, and a Cinematic / Performance render preset on `G`.
 
 ## Assets

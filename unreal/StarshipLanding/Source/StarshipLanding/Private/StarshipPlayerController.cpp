@@ -76,7 +76,12 @@ void AStarshipPlayerController::BeginPlay()
 	{
 		Sub->AddMappingContext(Context, 0);
 	}
-	if (const AStarshipGameMode* Mode = GetStarshipMode()) { MenuSelection = Mode->GetSelection(); }
+	if (const AStarshipGameMode* Mode = GetStarshipMode())
+	{
+		MenuSelection = Mode->GetSelection();
+		// ?Quality=cine (render shots): start in the Cinematic preset.
+		if (Mode->WantsCinematicQuality() && !bCinematicQuality) { OnToggleRenderQuality(); }
+	}
 	SetInputMode(FInputModeGameOnly());
 }
 

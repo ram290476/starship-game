@@ -141,6 +141,18 @@ Start straight into a scenario with URL options, for example
 Headless captures seen in the local build logs run the editor in `-game -windowed -ResX=1280 -ResY=720 -FPS=30 -DUMPMOVIE`
 mode; frames are then encoded with ffmpeg.
 
+## Rendering the common scenarios
+
+```zsh
+brew install ffmpeg                                          # once
+zsh tools/mac/render_scenarios.sh                            # preview: 1280x720, all six scenarios
+zsh tools/mac/render_scenarios.sh final                      # 1920x1080, H.264 + ProRes 422 HQ
+zsh tools/mac/render_scenarios.sh preview moon_crew_landing  # one scenario
+python3 tools/unreal/render_scenarios.py plan                # print every Unreal command without running it
+```
+
+Films land in `/Volumes/backuphome/starship/refs/video/renders/<preset>/`. See [Render Scenarios](Render-Scenarios).
+
 ## Verification scripts
 
 ```zsh
