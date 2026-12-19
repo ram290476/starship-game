@@ -334,6 +334,153 @@ static void TestIssue25TelemetryAndEngineBitmask()
 	}
 }
 
+static double RgbToHueDeg(double R, double G, double B)
+{
+	const double CMax = std::max(R, std::max(G, B));
+	const double CMin = std::min(R, std::min(G, B));
+	const double D = CMax - CMin;
+	if (D < 1e-6) { return 0.0; }
+	double H = 0.0;
+	if (CMax == R) { H = 60.0 * std::fmod((G - B) / D + 6.0, 6.0); }
+	else if (CMax == G) { H = 60.0 * ((B - R) / D + 2.0); }
+	else { H = 60.0 * ((R - G) / D + 4.0); }
+	return H;
+}
+
+static void TestIssue26PerEngineRaptorPlumes()
+{
+	// 1. Engine counts and nozzle layout: Booster 33, Ship 6 (3 SL + 3 RVac).
+	const uint64_t BoosterAll33 = ComputeEngineBitmask(EVehicle::Booster, 33, 1.0);
+	const uint64_t ShipAll6 = ComputeEngineBitmask(EVehicle::Ship, 6, 1.0);
+	const FPlumeFrame B_SL = BuildPlumeFrame(EVehicle::Booster, EBody::Earth, BoosterAll33, 1.0, 0.0);
+	const FPlumeFrame B_Alt = BuildPlumeFrame(EVehicle::Booster, EBody::Earth, BoosterAll33, 1.0, 35000.0);
+	const FPlumeFrame B_Vac = BuildPlumeFrame(EVehicle::Booster, EBody::Earth, BoosterAll33, 1.0, 100000.0);
+	const FPlumeFrame S_SL = BuildPlumeFrame(EVehicle::Ship, EBody::Earth, ShipAll6, 1.0, 0.0);
+	const FPlumeFrame S_Alt = BuildPlumeFrame(EVehicle::Ship, EBody::Earth, ShipAll6, 1.0, 35000.0);
+	const FPlumeFrame S_Vac = BuildPlumeFrame(EVehicle::Ship, EBody::Earth, ShipAll6, 1.0, 100000.0);
+
+	Check(B_SL.TotalEngines == 33 && static_cast<int>(B_SL.Engines.size()) == 33 && B_SL.ActivePlumes == 33,
+		"issue26 booster has 33 per-engine plumes on nozzle sockets");
+	Check(S_SL.TotalEngines == 6 && static_cast<int>(S_SL.Engines.size()) == 6 &&
+		S_SL.ActivePlumes == 6 && S_SL.SeaLevelActive == 3 && S_SL.VacuumActive == 3,
+		"issue26 ship has 6 per-engine plumes (3 SL center + 3 RVac outer)");
+
+	// Unique nozzle socket positions matching GetEngineLayout.
+	bool bUniqueBoosterSockets = true;
+	for (size_t I = 0; I < B_SL.Engines.size(); ++I)
+	{
+		for (size_t J = I + 1; J < B_SL.Engines.size(); ++J)
+		{
+			const double Dx = B_SL.Engines[I].SocketX - B_SL.Engines[J].SocketX;
+			const double Dz = B_SL.Engines[I].SocketZ - B_SL.Engines[J].SocketZ;
+			if (Dx * Dx + Dz * Dz < 0.01) { bUniqueBoosterSockets = false; }
+		}
+	}
+	Check(bUniqueBoosterSockets, "issue26 booster 33 nozzle sockets are distinct");
+
+	// 2. Blue-violet methalox colour across sea level, altitude, and near vacuum.
+	const double HueSL = RgbToHueDeg(B_SL.Engines[0].OuterColor.R, B_SL.Engines[0].OuterColor.G, B_SL.Engines[0].OuterColor.B);
+	const double HueAlt = RgbToHueDeg(B_Alt.Engines[0].OuterColor.R, B_Alt.Engines[0].OuterColor.G, B_Alt.Engines[0].OuterColor.B);
+	const double HueVac = RgbToHueDeg(S_Vac.Engines[0].OuterColor.R, S_Vac.Engines[0].OuterColor.G, S_Vac.Engines[0].OuterColor.B);
+	const double HueRVac = RgbToHueDeg(S_Vac.Engines[3].OuterColor.R, S_Vac.Engines[3].OuterColor.G, S_Vac.Engines[3].OuterColor.B);
+	Check(HueSL >= 210.0 && HueSL <= 290.0 && B_SL.Engines[0].OuterColor.B > B_SL.Engines[0].OuterColor.G,
+		"issue26 sea-level methalox outer plume is blue-violet");
+	Check(HueAlt >= 200.0 && HueAlt <= 275.0 && HueVac >= 200.0 && HueVac <= 265.0 && HueRVac >= 200.0 && HueRVac <= 265.0,
+		"issue26 altitude and near-vacuum methalox plumes stay blue-violet");
+
+	// 3. Shock diamonds visible at sea level, fade monotonically with altitude, absent in near vacuum.
+	Check(B_SL.Engines[0].ShockDiamondCount >= 3 && B_SL.Engines[0].ShockDiamondContrast >= 0.70,
+		"issue26 sea-level shock diamonds clearly visible");
+	const FPlumeFrame B_Mid = BuildPlumeFrame(EVehicle::Booster, EBody::Earth, BoosterAll33, 1.0, 15000.0);
+	Check(B_SL.Engines[0].ShockDiamondContrast > B_Mid.Engines[0].ShockDiamondContrast &&
+		B_Mid.Engines[0].ShockDiamondContrast > B_Vac.Engines[0].ShockDiamondContrast &&
+		B_Vac.Engines[0].ShockDiamondCount == 0 && B_Vac.Engines[0].ShockDiamondContrast == 0.0,
+		"issue26 shock diamonds fade with altitude and vanish in near vacuum");
+
+	// 4. Plume expands monotonically with altitude (ambient pressure drop).
+	Check(B_SL.Engines[0].PlumeDiameterM < B_Mid.Engines[0].PlumeDiameterM &&
+		B_Mid.Engines[0].PlumeDiameterM < B_Alt.Engines[0].PlumeDiameterM &&
+		B_Alt.Engines[0].PlumeDiameterM < B_Vac.Engines[0].PlumeDiameterM,
+		"issue26 SL plume diameter expands monotonically with altitude");
+	Check(S_SL.Engines[3].PlumeDiameterM < S_Alt.Engines[3].PlumeDiameterM &&
+		S_Alt.Engines[3].PlumeDiameterM < S_Vac.Engines[3].PlumeDiameterM,
+		"issue26 RVac plume diameter expands monotonically with altitude");
+
+	// 5. RVac plumes larger and more expanded than SL plumes at every altitude.
+	for (const FPlumeFrame* F : { &S_SL, &S_Alt, &S_Vac })
+	{
+		const FEnginePlumeState& Sl = F->Engines[0];
+		const FEnginePlumeState& Rvac = F->Engines[3];
+		Check(!Sl.bVacuumNozzle && Rvac.bVacuumNozzle &&
+			Rvac.NozzleExitDiameterM > Sl.NozzleExitDiameterM &&
+			Rvac.PlumeDiameterM > Sl.PlumeDiameterM &&
+			Rvac.ExpansionRatio > Sl.ExpansionRatio &&
+			Rvac.PlumeLengthM > Sl.PlumeLengthM,
+			"issue26 RVac plume larger and more expanded than SL plume");
+	}
+
+	// 6. Plume L/D within 20% of SpaceX sea-level reference (15.61) and length scales monotonically with throttle.
+	constexpr double RefSeaLevelLD = 15.61;
+	const double SingleLD = B_SL.Engines[0].LengthToDiameter;
+	const double ClusterLD = B_SL.ClusterLengthToDiameter;
+	Check(std::fabs(SingleLD - RefSeaLevelLD) / RefSeaLevelLD <= 0.20,
+		"issue26 single-nozzle sea-level L/D within 20% of SpaceX reference");
+	Check(std::fabs(ClusterLD - RefSeaLevelLD) / RefSeaLevelLD <= 0.20,
+		"issue26 33-engine cluster sea-level L/D within 20% of SpaceX reference");
+
+	const double Throttles[4] = { 0.4, 0.6, 0.8, 1.0 };
+	double PrevLen = 0.0;
+	for (double Th : Throttles)
+	{
+		const FPlumeFrame F = BuildPlumeFrame(EVehicle::Booster, EBody::Earth, BoosterAll33, Th, 0.0);
+		Check(F.Engines[0].PlumeLengthM > PrevLen, "issue26 plume length scales monotonically with throttle");
+		PrevLen = F.Engines[0].PlumeLengthM;
+	}
+
+	// 7. Lit plumes == lit telemetry icons EVERY frame across full Booster and Ship autopilot runs.
+	const FScenario Runs[2] = {
+		MakeScenario(EVehicle::Booster, EBody::Earth, 0, 0, true, false),
+		MakeScenario(EVehicle::Ship, EBody::Earth, 0, 0, false, false),
+	};
+	const char* Names[2] = { "Booster Earth catch", "Ship Earth pad" };
+	for (int R = 0; R < 2; ++R)
+	{
+		FFlightSession Session(Runs[R]);
+		FControl None;
+		int Mismatches = 0;
+		int Frames = 0;
+		bool SawFiring = false;
+		while (Session.GetTime() < 180.0)
+		{
+			const EOutcome Out = Session.Step(true, None);
+			const FTelemetrySnapshot Snap = BuildTelemetrySnapshot(Session, true);
+			const FPlumeFrame Plumes = BuildPlumeFrameFromSession(Session);
+			++Frames;
+			if (Snap.FiringEngines > 0) { SawFiring = true; }
+			if (Plumes.ActivePlumes != Snap.FiringEngines || Plumes.EngineBitmask != Snap.EngineBitmask)
+			{
+				++Mismatches;
+			}
+			const std::vector<FEngineSlot>& Layout = GetEngineLayout(Snap.VehicleId);
+			if (Plumes.Engines.size() != Layout.size())
+			{
+				++Mismatches;
+			}
+			else
+			{
+				for (size_t I = 0; I < Layout.size(); ++I)
+				{
+					const bool bIconLit = EngineBrightness(Snap.EngineBitmask, Layout[I].Index, Snap.Throttle) > 0.0;
+					if (Plumes.Engines[I].bActive != bIconLit) { ++Mismatches; }
+				}
+			}
+			if (Out != EOutcome::Flying) { break; }
+		}
+		Check(Frames > 100 && SawFiring, std::string("issue26 full run exercised firing for ") + Names[R]);
+		Check(Mismatches == 0, std::string("issue26 lit plumes == lit telemetry icons every frame for ") + Names[R]);
+	}
+}
+
 int main()
 {
 	TestConstants();
@@ -344,6 +491,7 @@ int main()
 	TestManualThrottleResponds();
 	TestIssue24TowerCatchCompatibility();
 	TestIssue25TelemetryAndEngineBitmask();
+	TestIssue26PerEngineRaptorPlumes();
 	std::printf("%d checks, %d failures\n", GChecks, GFailures);
 	return GFailures == 0 ? 0 : 1;
 }

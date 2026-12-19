@@ -724,4 +724,145 @@ namespace FlightCore
 
 		return Snap;
 	}
+
+	// ----------------------------------------- Per-Engine Raptor Plumes (#26)
+	double AmbientPressureRatio(const FBodyConstants& Body, double AltitudeM)
+	{
+		if (!Body.bAtmosphere || GBodies[0].Rho0 <= 0.0) { return 0.0; }
+		const double Alt = std::max(0.0, AltitudeM);
+		return Clamp(AtmosphericDensity(Body, Alt) / GBodies[0].Rho0, 0.0, 1.0);
+	}
+
+	static FPlumeColor LerpColor(const FPlumeColor& A, const FPlumeColor& B, double T)
+	{
+		const double U = Clamp(T, 0.0, 1.0);
+		return { A.R + (B.R - A.R) * U, A.G + (B.G - A.G) * U, A.B + (B.B - A.B) * U };
+	}
+
+	FPlumeFrame BuildPlumeFrame(EVehicle Vehicle, EBody BodyId, uint64_t EngineBitmask, double Throttle, double AltitudeM)
+	{
+		const FVehicleConstants& V = GetVehicle(Vehicle);
+		const FBodyConstants& Body = GetBody(BodyId);
+		const std::vector<FEngineSlot>& Layout = GetEngineLayout(Vehicle);
+		const double ClampedThrottle = Clamp(Throttle, 0.0, 1.0);
+		const double PressRatio = AmbientPressureRatio(Body, AltitudeM);
+		const double VacFactor = 1.0 - std::pow(PressRatio, 0.35);
+		const double VehicleRadiusM = V.Diameter * 0.5;
+
+		// Grounded in SpaceX Flight 13/14 sea-level, altitude (a0 1840s) and near-vacuum (a0 1865s) reference frames:
+		//   Sea-level methalox outer plume: blue-violet ~258 deg (RGB 0.62, 0.55, 0.78)
+		//   Near-vacuum methalox SL outer:  blue-violet ~226 deg (RGB 0.42, 0.51, 0.82)
+		//   Near-vacuum RVac outer:         wider cooler blue-violet ~218 deg (RGB 0.40, 0.49, 0.64)
+		const FPlumeColor SlOuterSL = { 0.62, 0.55, 0.78 };
+		const FPlumeColor SlOuterVac = { 0.42, 0.51, 0.82 };
+		const FPlumeColor RvacOuterSL = { 0.54, 0.52, 0.74 };
+		const FPlumeColor RvacOuterVac = { 0.40, 0.49, 0.64 };
+		const FPlumeColor CoreSL = { 0.94, 0.88, 1.00 };
+		const FPlumeColor CoreVac = { 0.76, 0.82, 1.00 };
+
+		// Nozzle exit diameters: Raptor sea-level ~1.3 m, Raptor Vacuum (RVac) ~2.3 m.
+		constexpr double SlNozzleDiamM = 1.30;
+		constexpr double RvacNozzleDiamM = 2.30;
+
+		FPlumeFrame Frame;
+		Frame.VehicleId = Vehicle;
+		Frame.EngineBitmask = ClampedThrottle > 0.0 ? EngineBitmask : 0ULL;
+		Frame.Throttle = ClampedThrottle;
+		Frame.AltitudeM = AltitudeM;
+		Frame.AmbientPressureRatio = PressRatio;
+		Frame.TotalEngines = static_cast<int>(Layout.size());
+		Frame.Engines.reserve(Layout.size());
+
+		double MaxActiveLenM = 0.0;
+		double MaxActiveRadialExtentM = 0.0;
+		double MaxSinglePlumeDiamM = 0.0;
+
+		for (const FEngineSlot& Slot : Layout)
+		{
+			FEnginePlumeState P;
+			P.EngineIndex = Slot.Index;
+			P.Ring = Slot.Ring;
+			P.bVacuumNozzle = (Slot.Ring == EEngineRing::VacuumOuter);
+			P.SocketX = Slot.XNorm * VehicleRadiusM;
+			P.SocketZ = Slot.YNorm * VehicleRadiusM;
+			P.NozzleExitDiameterM = P.bVacuumNozzle ? RvacNozzleDiamM : SlNozzleDiamM;
+			P.AmbientPressureRatio = PressRatio;
+
+			const bool bLit = EngineBrightness(Frame.EngineBitmask, Slot.Index, ClampedThrottle) > 0.0;
+			P.bActive = bLit;
+
+			// Plume expansion with falling ambient pressure; RVac expands wider than SL at every altitude.
+			P.ExpansionRatio = P.bVacuumNozzle
+				? (1.25 + 2.55 * VacFactor)
+				: (1.00 + 1.85 * VacFactor);
+
+			P.CoreColor = LerpColor(CoreSL, CoreVac, VacFactor);
+			P.OuterColor = P.bVacuumNozzle
+				? LerpColor(RvacOuterSL, RvacOuterVac, VacFactor)
+				: LerpColor(SlOuterSL, SlOuterVac, VacFactor);
+
+			if (bLit)
+			{
+				++Frame.ActivePlumes;
+				if (P.bVacuumNozzle) { ++Frame.VacuumActive; }
+				else { ++Frame.SeaLevelActive; }
+
+				const double ThrottleLenScale = 0.25 + 0.75 * ClampedThrottle;
+				const double BaseLD = P.bVacuumNozzle ? 14.5 : 15.0;
+				const double AltLenGrow = 1.0 + 0.65 * VacFactor;
+
+				P.PlumeDiameterM = P.NozzleExitDiameterM * P.ExpansionRatio;
+				P.PlumeLengthM = P.NozzleExitDiameterM * BaseLD * ThrottleLenScale * AltLenGrow;
+				P.LengthToDiameter = P.PlumeDiameterM > 1e-6 ? (P.PlumeLengthM / P.PlumeDiameterM) : 0.0;
+				P.Intensity = EngineBrightness(Frame.EngineBitmask, Slot.Index, ClampedThrottle)
+					* (P.bVacuumNozzle ? 0.85 : 1.0);
+
+				// Sea-level Mach shock diamonds: strong at sea level (P ~ 1), fade monotonically with altitude, 0 in vacuum.
+				if (!P.bVacuumNozzle && PressRatio > 0.08)
+				{
+					P.ShockDiamondContrast = Clamp(0.88 * std::pow(PressRatio, 0.55) * (0.45 + 0.55 * ClampedThrottle), 0.0, 1.0);
+					P.ShockDiamondCount = std::max(1, std::min(6, static_cast<int>(std::lround(5.0 * std::pow(PressRatio, 0.35)))));
+					P.ShockDiamondSpacingM = P.NozzleExitDiameterM * (1.15 + 0.55 * ClampedThrottle) * (1.0 + 0.40 * (1.0 - PressRatio));
+				}
+				else if (P.bVacuumNozzle && PressRatio > 0.20)
+				{
+					// Overexpanded RVac at sea level has weak, damped internal shock structure.
+					P.ShockDiamondContrast = Clamp(0.22 * std::pow(PressRatio, 0.70) * ClampedThrottle, 0.0, 1.0);
+					P.ShockDiamondCount = 2;
+					P.ShockDiamondSpacingM = P.NozzleExitDiameterM * (0.95 + 0.35 * ClampedThrottle);
+				}
+
+				MaxActiveLenM = std::max(MaxActiveLenM, P.PlumeLengthM);
+				MaxSinglePlumeDiamM = std::max(MaxSinglePlumeDiamM, P.PlumeDiameterM);
+				const double RadialM = std::sqrt(P.SocketX * P.SocketX + P.SocketZ * P.SocketZ) + 0.5 * P.PlumeDiameterM;
+				MaxActiveRadialExtentM = std::max(MaxActiveRadialExtentM, RadialM);
+			}
+
+			Frame.Engines.push_back(P);
+		}
+
+		if (Frame.ActivePlumes > 0)
+		{
+			const double CoalesceScale = 1.0 + 1.15 * std::log2(static_cast<double>(Frame.ActivePlumes));
+			Frame.ClusterLengthM = MaxActiveLenM * CoalesceScale;
+			Frame.ClusterDiameterM = std::max(MaxSinglePlumeDiamM, 2.0 * MaxActiveRadialExtentM);
+			Frame.ClusterLengthToDiameter = Frame.ClusterDiameterM > 1e-6
+				? (Frame.ClusterLengthM / Frame.ClusterDiameterM)
+				: 0.0;
+		}
+
+		return Frame;
+	}
+
+	FPlumeFrame BuildPlumeFrameFromSession(const FFlightSession& Session)
+	{
+		const FScenario& Sc = Session.GetScenario();
+		const FState& St = Session.GetState();
+		const FKinematics K = ComputeKinematics(St, Sc.Vehicle.Height);
+		const FStepInfo& Step = Session.GetLastStep();
+		const bool bFlying = Session.GetOutcome() == EOutcome::Flying;
+		const uint64_t Mask = bFlying ? Step.EngineBitmask : 0ULL;
+		const double Thr = (bFlying && Step.Engines > 0) ? Step.Throttle : 0.0;
+		return BuildPlumeFrame(Sc.VehicleId, Sc.BodyId, Mask, Thr, K.Base.Y);
+	}
 }

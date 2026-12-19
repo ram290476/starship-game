@@ -1,0 +1,84 @@
+{
+  "issue": 26,
+  "niagara_asset": "/Game/FX/NS_RaptorPlume",
+  "niagara_template_candidates": [
+    "/Niagara/DefaultAssets/Templates/Systems/SimpleSpriteBurst.SimpleSpriteBurst",
+    "/Niagara/DefaultAssets/Templates/Systems/Fountain.Fountain",
+    "/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"
+  ],
+  "emissive_mesh_fallback": {
+    "enabled_for_mac_memory": true,
+    "max_nozzle_sockets": 33,
+    "materials": [
+      "/Game/Materials/M_RaptorPlume",
+      "/Game/Materials/M_MachDiamond"
+    ]
+  },
+  "vehicles": {
+    "booster": {
+      "total_engines": 33,
+      "sea_level": 33,
+      "rvac": 0,
+      "rings": {
+        "center": 3,
+        "middle": 10,
+        "outer": 20
+      }
+    },
+    "ship": {
+      "total_engines": 6,
+      "sea_level": 3,
+      "rvac": 3,
+      "rings": {
+        "sl_center": 3,
+        "vac_outer": 3
+      }
+    }
+  },
+  "nozzle_exit_diameter_m": {
+    "sea_level": 1.3,
+    "rvac": 2.3
+  },
+  "user_parameters": [
+    "User.Throttle",
+    "User.Engines",
+    "User.EngineBitmaskLow",
+    "User.EngineBitmaskHigh",
+    "User.AmbientDensity",
+    "User.AmbientPressureRatio",
+    "User.PlumeLengthM",
+    "User.PlumeDiameterM",
+    "User.ShockDiamondContrast",
+    "User.CoreColor",
+    "User.OuterColor",
+    "User.IsShip",
+    "User.RVacActiveCount"
+  ],
+  "methalox_colors_rgb": {
+    "sl_outer_sea_level": [
+      0.62,
+      0.55,
+      0.78
+    ],
+    "sl_outer_near_vacuum": [
+      0.42,
+      0.51,
+      0.82
+    ],
+    "rvac_outer_near_vacuum": [
+      0.4,
+      0.49,
+      0.64
+    ],
+    "core_sea_level": [
+      0.94,
+      0.88,
+      1.0
+    ],
+    "core_near_vacuum": [
+      0.76,
+      0.82,
+      1.0
+    ]
+  }
+}

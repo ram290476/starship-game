@@ -19,7 +19,8 @@ namespace StarshipPawnPrivate
 	constexpr double ThrottleSlewPerS = 0.5;
 	// game assumption: never run more than this many physics steps per rendered frame.
 	constexpr int32 MaxStepsPerFrame = 12;
-	constexpr int32 NumMachDiamonds = 4;
+	constexpr int32 MaxEnginePlumeSockets = 33;
+	constexpr int32 NumMachDiamonds = 5;
 }
 
 AStarshipPawn::AStarshipPawn()
@@ -44,13 +45,19 @@ AStarshipPawn::AStarshipPawn()
 	ProcBody->SetupAttachment(Root);
 	ProcBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	PlumeOuter = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlumeOuter"));
-	PlumeOuter->SetupAttachment(Root);
-	PlumeOuter->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	PlumeOuter->SetCastShadow(false);
-	if (Cone.Succeeded()) { PlumeOuter->SetStaticMesh(Cone.Object); }
-	PlumeOuter->SetRelativeRotation(FRotator(180.f, 0.f, 0.f));
-	PlumeOuter->SetVisibility(false);
+	// One lightweight emissive cone per Raptor nozzle socket (33 Booster / 6 Ship: 3 SL + 3 RVac).
+	EnginePlumeMeshes.Reserve(StarshipPawnPrivate::MaxEnginePlumeSockets);
+	for (int32 I = 0; I < StarshipPawnPrivate::MaxEnginePlumeSockets; ++I)
+	{
+		UStaticMeshComponent* P = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("EnginePlume_%d"), I));
+		P->SetupAttachment(Root);
+		P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		P->SetCastShadow(false);
+		if (Cone.Succeeded()) { P->SetStaticMesh(Cone.Object); }
+		P->SetRelativeRotation(FRotator(180.f, 0.f, 0.f));
+		P->SetVisibility(false);
+		EnginePlumeMeshes.Add(P);
+	}
 
 	for (int32 I = 0; I < StarshipPawnPrivate::NumMachDiamonds; ++I)
 	{
@@ -75,7 +82,7 @@ AStarshipPawn::AStarshipPawn()
 	PlumeLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PlumeLight"));
 	PlumeLight->SetupAttachment(Root);
 	PlumeLight->SetRelativeLocation(FVector(0.0, 0.0, -500.0));
-	PlumeLight->SetLightColor(FLinearColor(0.85f, 0.90f, 1.0f));
+	PlumeLight->SetLightColor(FLinearColor(0.72f, 0.78f, 1.0f));
 	PlumeLight->SetAttenuationRadius(35000.f);
 	PlumeLight->SetSourceRadius(350.f);
 	PlumeLight->SetIntensity(0.f);
@@ -112,8 +119,14 @@ void AStarshipPawn::StartFlight(const FlightCore::FScenario& InScenario)
 
 	if (UMaterialInterface* PM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RaptorPlume.M_RaptorPlume")))
 	{
-		PlumeMid = UMaterialInstanceDynamic::Create(PM, this);
-		PlumeOuter->SetMaterial(0, PlumeMid);
+		PlumeSlMid = UMaterialInstanceDynamic::Create(PM, this);
+		PlumeRvacMid = UMaterialInstanceDynamic::Create(PM, this);
+		const std::vector<FlightCore::FEngineSlot>& Layout = FlightCore::GetEngineLayout(Scenario.VehicleId);
+		for (int32 I = 0; I < EnginePlumeMeshes.Num(); ++I)
+		{
+			const bool bVac = (I < static_cast<int32>(Layout.size())) && (Layout[I].Ring == FlightCore::EEngineRing::VacuumOuter);
+			EnginePlumeMeshes[I]->SetMaterial(0, bVac ? PlumeRvacMid : PlumeSlMid);
+		}
 	}
 	if (UMaterialInterface* DM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_MachDiamond.M_MachDiamond")))
 	{
@@ -137,7 +150,7 @@ void AStarshipPawn::StartFlight(const FlightCore::FScenario& InScenario)
 	}
 	else
 	{
-		UE_LOG(LogStarship, Log, TEXT("No Niagara plume at %s; using emissive Mach-diamond plume."), *PlumeSystemPath.ToString());
+		UE_LOG(LogStarship, Log, TEXT("No Niagara plume at %s; using per-engine emissive Mach-diamond fallback."), *PlumeSystemPath.ToString());
 	}
 	ApplyState();
 }
@@ -156,7 +169,6 @@ void AStarshipPawn::BuildVisual(const FlightCore::FVehicleConstants& Vehicle)
 	const double H = Vehicle.Height;
 	if (Custom)
 	{
-		// Scale the imported model so its height matches the sourced vehicle height, base at the pivot.
 		BodyMesh->SetStaticMesh(Custom);
 		const FBox Box = Custom->GetBoundingBox();
 		const double ModelH = FMath::Max(1.0, Box.Max.Z - Box.Min.Z);
@@ -195,7 +207,6 @@ void AStarshipPawn::ToggleAutopilot()
 	bAutopilot = !bAutopilot;
 	if (!bAutopilot && Session)
 	{
-		// Take over from what the autopilot was doing, so the switch does not jolt the vehicle.
 		const FlightCore::FStepInfo& Last = Session->GetLastStep();
 		if (Last.Engines > 0) { Manual.Engines = Last.Engines; Manual.Throttle = Last.Throttle; }
 	}
@@ -231,65 +242,112 @@ void AStarshipPawn::ApplyState()
 	const FVector BaseCm = FlightUnits::ToUnrealCm(K.Base);
 	SetActorLocationAndRotation(BaseCm, FlightUnits::ToUnrealQuat(St.Q));
 
-	const FlightCore::FStepInfo& Step = Session->GetLastStep();
-	const bool bOn = Step.Engines > 0 && Session->GetOutcome() == FlightCore::EOutcome::Flying;
-	const double Throttle = bOn ? Step.Throttle : 0.0;
-	const FlightCore::FBodyConstants& Body = FlightCore::GetBody(Scenario.BodyId);
-	const double Ambient = Body.bAtmosphere ? FMath::Clamp(FlightCore::AtmosphericDensity(Body, K.Base.Y) / FlightCore::GetBody(FlightCore::EBody::Earth).Rho0, 0.0, 1.0) : 0.0;
+	// Single source of truth for per-engine plumes (#26) sharing EngineBitmask with telemetry (#25).
+	const FlightCore::FPlumeFrame Plumes = FlightCore::BuildPlumeFrameFromSession(*Session);
+	const bool bOn = Plumes.ActivePlumes > 0;
 	const double T = Session->GetTime();
-	const double Flicker = 1.0 + 0.07 * FMath::Sin(T * 53.0) + 0.04 * FMath::Sin(T * 119.0);
+	const double Flicker = 1.0 + 0.05 * FMath::Sin(T * 53.0) + 0.03 * FMath::Sin(T * 119.0);
+
+	const FlightCore::FEnginePlumeState* RefSl = nullptr;
+	const FlightCore::FEnginePlumeState* RefRvac = nullptr;
+	for (const FlightCore::FEnginePlumeState& E : Plumes.Engines)
+	{
+		if (E.bActive && !E.bVacuumNozzle && !RefSl) { RefSl = &E; }
+		if (E.bActive && E.bVacuumNozzle && !RefRvac) { RefRvac = &E; }
+	}
+	const FlightCore::FEnginePlumeState* RefAny = RefSl ? RefSl : RefRvac;
 
 	if (Plume->GetAsset())
 	{
-		Plume->SetVariableFloat(TEXT("User.Throttle"), static_cast<float>(Throttle));
-		Plume->SetVariableFloat(TEXT("User.Engines"), static_cast<float>(bOn ? Step.Engines : 0));
-		const uint64 Mask = bOn ? Step.EngineBitmask : 0ULL;
-		Plume->SetVariableInt(TEXT("User.EngineBitmaskLow"), static_cast<int32>(Mask & 0xFFFFFFFFULL));
-		Plume->SetVariableInt(TEXT("User.EngineBitmaskHigh"), static_cast<int32>((Mask >> 32) & 0xFFFFFFFFULL));
-		Plume->SetVariableFloat(TEXT("User.AmbientDensity"), static_cast<float>(Ambient));
-	}
-
-	// Emissive methalox plume + Mach shock diamonds + dynamic engine illumination.
-	PlumeOuter->SetVisibility(bOn);
-	PlumeLight->SetIntensity(bOn ? static_cast<float>(450000.0 * Throttle * FMath::Sqrt(static_cast<double>(Step.Engines)) * Flicker) : 0.f);
-	if (bOn)
-	{
-		const double EngScale = FMath::Sqrt(static_cast<double>(Step.Engines));
-		const double LenM = (12.0 + 34.0 * Throttle * EngScale) * Flicker;
-		const double VacuumSpread = 1.0 + 1.8 * (1.0 - Ambient);
-		const double WidthM = Scenario.Vehicle.Diameter * (0.42 + 0.14 * EngScale) * VacuumSpread;
-		PlumeOuter->SetRelativeScale3D(FVector(WidthM, WidthM, LenM));
-		PlumeOuter->SetRelativeLocation(FVector(0.0, 0.0, -LenM * 50.0));
-		if (PlumeMid)
+		Plume->SetVariableFloat(TEXT("User.Throttle"), static_cast<float>(Plumes.Throttle));
+		Plume->SetVariableFloat(TEXT("User.Engines"), static_cast<float>(Plumes.ActivePlumes));
+		Plume->SetVariableInt(TEXT("User.EngineBitmaskLow"), static_cast<int32>(Plumes.EngineBitmask & 0xFFFFFFFFULL));
+		Plume->SetVariableInt(TEXT("User.EngineBitmaskHigh"), static_cast<int32>((Plumes.EngineBitmask >> 32) & 0xFFFFFFFFULL));
+		Plume->SetVariableFloat(TEXT("User.AmbientDensity"), static_cast<float>(Plumes.AmbientPressureRatio));
+		Plume->SetVariableFloat(TEXT("User.AmbientPressureRatio"), static_cast<float>(Plumes.AmbientPressureRatio));
+		Plume->SetVariableFloat(TEXT("User.PlumeLengthM"), static_cast<float>(Plumes.ClusterLengthM));
+		Plume->SetVariableFloat(TEXT("User.PlumeDiameterM"), static_cast<float>(Plumes.ClusterDiameterM));
+		Plume->SetVariableFloat(TEXT("User.ShockDiamondContrast"), static_cast<float>(RefSl ? RefSl->ShockDiamondContrast : 0.0));
+		Plume->SetVariableInt(TEXT("User.IsShip"), Scenario.VehicleId == FlightCore::EVehicle::Ship ? 1 : 0);
+		Plume->SetVariableInt(TEXT("User.RVacActiveCount"), Plumes.VacuumActive);
+		if (RefAny)
 		{
-			PlumeMid->SetScalarParameterValue(TEXT("Throttle"), static_cast<float>(Throttle));
-			PlumeMid->SetScalarParameterValue(TEXT("AmbientDensity"), static_cast<float>(Ambient));
-		}
-
-		// Sea-level Mach shock diamonds along the core; fade out in vacuum.
-		const bool bShowDiamonds = Ambient > 0.05;
-		for (int32 I = 0; I < MachDiamonds.Num(); ++I)
-		{
-			UStaticMeshComponent* D = MachDiamonds[I];
-			D->SetVisibility(bShowDiamonds);
-			if (bShowDiamonds)
-			{
-				const double Frac = (I + 0.8) / (MachDiamonds.Num() + 1.2);
-				const double Taper = FMath::Max(0.25, 1.0 - Frac * 0.65);
-				const double DW = Scenario.Vehicle.Diameter * 0.24 * Taper * FMath::Sqrt(Throttle);
-				const double DL = (3.5 + 2.5 * Throttle) * Taper * Flicker;
-				D->SetRelativeScale3D(FVector(DW, DW, DL));
-				D->SetRelativeLocation(FVector(0.0, 0.0, -LenM * 100.0 * Frac * 0.75));
-			}
-		}
-		if (DiamondMid)
-		{
-			DiamondMid->SetScalarParameterValue(TEXT("Intensity"), static_cast<float>(Ambient * Throttle * Flicker));
+			Plume->SetVariableLinearColor(TEXT("User.CoreColor"),
+				FLinearColor(static_cast<float>(RefAny->CoreColor.R), static_cast<float>(RefAny->CoreColor.G), static_cast<float>(RefAny->CoreColor.B), 1.f));
+			Plume->SetVariableLinearColor(TEXT("User.OuterColor"),
+				FLinearColor(static_cast<float>(RefAny->OuterColor.R), static_cast<float>(RefAny->OuterColor.G), static_cast<float>(RefAny->OuterColor.B), 1.f));
 		}
 	}
-	else
+
+	// Per-engine emissive methalox plumes on nozzle sockets (always active as lightweight Mac fallback).
+	PlumeLight->SetIntensity(bOn ? static_cast<float>(450000.0 * Plumes.Throttle * FMath::Sqrt(static_cast<double>(Plumes.ActivePlumes)) * Flicker) : 0.f);
+	if (RefAny)
 	{
-		for (UStaticMeshComponent* D : MachDiamonds) { D->SetVisibility(false); }
+		PlumeLight->SetLightColor(FLinearColor(
+			static_cast<float>(RefAny->OuterColor.R),
+			static_cast<float>(RefAny->OuterColor.G),
+			static_cast<float>(RefAny->OuterColor.B)));
+	}
+
+	for (int32 I = 0; I < EnginePlumeMeshes.Num(); ++I)
+	{
+		UStaticMeshComponent* Comp = EnginePlumeMeshes[I];
+		if (I < static_cast<int32>(Plumes.Engines.size()) && Plumes.Engines[I].bActive)
+		{
+			const FlightCore::FEnginePlumeState& E = Plumes.Engines[I];
+			const double EngFlicker = 1.0 + 0.04 * FMath::Sin(T * 57.0 + I * 1.7);
+			const double LenM = E.PlumeLengthM * EngFlicker;
+			const double DiamM = E.PlumeDiameterM;
+			Comp->SetVisibility(true);
+			Comp->SetRelativeLocation(FVector(E.SocketX * 100.0, E.SocketZ * 100.0, -LenM * 50.0));
+			Comp->SetRelativeScale3D(FVector(DiamM, DiamM, LenM));
+		}
+		else
+		{
+			Comp->SetVisibility(false);
+		}
+	}
+
+	if (PlumeSlMid && RefSl)
+	{
+		PlumeSlMid->SetScalarParameterValue(TEXT("Throttle"), static_cast<float>(Plumes.Throttle));
+		PlumeSlMid->SetScalarParameterValue(TEXT("AmbientDensity"), static_cast<float>(Plumes.AmbientPressureRatio));
+		PlumeSlMid->SetVectorParameterValue(TEXT("OuterColor"), FLinearColor(
+			static_cast<float>(RefSl->OuterColor.R), static_cast<float>(RefSl->OuterColor.G), static_cast<float>(RefSl->OuterColor.B), 1.f));
+		PlumeSlMid->SetVectorParameterValue(TEXT("CoreColor"), FLinearColor(
+			static_cast<float>(RefSl->CoreColor.R), static_cast<float>(RefSl->CoreColor.G), static_cast<float>(RefSl->CoreColor.B), 1.f));
+	}
+	if (PlumeRvacMid && RefRvac)
+	{
+		PlumeRvacMid->SetScalarParameterValue(TEXT("Throttle"), static_cast<float>(Plumes.Throttle * 0.85));
+		PlumeRvacMid->SetScalarParameterValue(TEXT("AmbientDensity"), static_cast<float>(Plumes.AmbientPressureRatio));
+		PlumeRvacMid->SetVectorParameterValue(TEXT("OuterColor"), FLinearColor(
+			static_cast<float>(RefRvac->OuterColor.R), static_cast<float>(RefRvac->OuterColor.G), static_cast<float>(RefRvac->OuterColor.B), 1.f));
+		PlumeRvacMid->SetVectorParameterValue(TEXT("CoreColor"), FLinearColor(
+			static_cast<float>(RefRvac->CoreColor.R), static_cast<float>(RefRvac->CoreColor.G), static_cast<float>(RefRvac->CoreColor.B), 1.f));
+	}
+
+	// Sea-level Mach shock diamonds along the active SL core; fade out monotonically with altitude.
+	const bool bShowDiamonds = RefSl && RefSl->ShockDiamondCount > 0 && RefSl->ShockDiamondContrast > 0.02;
+	for (int32 I = 0; I < MachDiamonds.Num(); ++I)
+	{
+		UStaticMeshComponent* D = MachDiamonds[I];
+		const bool bVis = bShowDiamonds && (I < RefSl->ShockDiamondCount);
+		D->SetVisibility(bVis);
+		if (bVis)
+		{
+			const double Taper = FMath::Max(0.28, 1.0 - 0.14 * I);
+			const double DW = RefSl->NozzleExitDiameterM * 0.85 * Taper * FMath::Sqrt(Plumes.Throttle);
+			const double DL = RefSl->ShockDiamondSpacingM * 0.65 * Taper * Flicker;
+			const double ZOffsetCm = -(I + 0.75) * RefSl->ShockDiamondSpacingM * 100.0;
+			D->SetRelativeScale3D(FVector(DW, DW, DL));
+			D->SetRelativeLocation(FVector(0.0, 0.0, ZOffsetCm));
+		}
+	}
+	if (DiamondMid)
+	{
+		const double Contrast = bShowDiamonds ? RefSl->ShockDiamondContrast * Flicker : 0.0;
+		DiamondMid->SetScalarParameterValue(TEXT("Intensity"), static_cast<float>(Contrast));
 	}
 
 	// Ground dust / steam / regolith impingement cloud below 120 m altitude.
@@ -298,13 +356,13 @@ void AStarshipPawn::ApplyState()
 	if (bDust)
 	{
 		const double Prox = FMath::Clamp(1.0 - K.Base.Y / 120.0, 0.0, 1.0);
-		const double RadiusM = (18.0 + 75.0 * Prox * Throttle) * (0.95 + 0.05 * FMath::Sin(T * 17.0));
-		const double HeightM = 5.0 + 18.0 * Prox * Throttle;
+		const double RadiusM = (18.0 + 75.0 * Prox * Plumes.Throttle) * (0.95 + 0.05 * FMath::Sin(T * 17.0));
+		const double HeightM = 5.0 + 18.0 * Prox * Plumes.Throttle;
 		GroundDust->SetWorldLocation(FVector(BaseCm.X, BaseCm.Y, HeightM * 30.0));
 		GroundDust->SetWorldScale3D(FVector(RadiusM, RadiusM, HeightM));
 		if (DustMid)
 		{
-			DustMid->SetScalarParameterValue(TEXT("Opacity"), static_cast<float>(0.55 * Prox * Throttle));
+			DustMid->SetScalarParameterValue(TEXT("Opacity"), static_cast<float>(0.55 * Prox * Plumes.Throttle));
 		}
 	}
 }

@@ -1,5 +1,6 @@
 // The player vehicle: runs a FlightCore::FFlightSession at a fixed 120 Hz and mirrors it onto meshes,
-// a Niagara + emissive Mach-diamond Raptor plume, dynamic engine light, ground dust kick-up and a chase camera.
+// per-engine Raptor plumes on nozzle sockets (Super Heavy 33, Ship 6: 3 SL + 3 RVac) via Niagara + emissive
+// Mach-diamond fallback for Mac memory, dynamic engine light, ground dust kick-up and a chase camera.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -45,14 +46,17 @@ public:
 	// VehicleMeshBuilder constructs a stainless-steel + heat-tile procedural mesh instead.
 	UPROPERTY(Config, EditAnywhere, Category = "Starship") FSoftObjectPath ShipMeshPath;
 	UPROPERTY(Config, EditAnywhere, Category = "Starship") FSoftObjectPath BoosterMeshPath;
-	// Niagara system with float user parameters User.Throttle, User.Engines, User.AmbientDensity.
+	// Niagara system driven by FlightCore::FPlumeFrame (User.Throttle, User.Engines, User.EngineBitmaskLow/High,
+	// User.AmbientDensity, User.AmbientPressureRatio, User.ShockDiamondContrast, User.CoreColor, User.OuterColor).
 	UPROPERTY(Config, EditAnywhere, Category = "Starship") FSoftObjectPath PlumeSystemPath;
 
 protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BodyMesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> ProcBody;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> PlumeOuter;
+	// Emissive mesh fallback pool: one cone per Raptor nozzle socket (up to 33 Booster / 6 Ship) for low Mac VRAM.
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> EnginePlumeMeshes;
+	// Sea-level Mach shock diamonds along active center/core plumes (fade out with altitude).
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> MachDiamonds;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> GroundDust;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> PlumeLight;
@@ -64,7 +68,8 @@ private:
 	void BuildVisual(const FlightCore::FVehicleConstants& Vehicle);
 	void ApplyState();
 
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PlumeMid;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PlumeSlMid;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PlumeRvacMid;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> DiamondMid;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> DustMid;
 
