@@ -1143,5 +1143,24 @@ class TestIssue25TelemetryOverlay(unittest.TestCase):
         self.assertEqual(res["display_mismatches"], 0)
 
 
+    def test_issue26_raptor_plumes_verification(self):
+        sys.path.insert(0, str(REPO / "tools/verify"))
+        import check_raptor_plumes as rp
+        res = rp.verify_all(write_report=False)
+        self.assertTrue(res["all_pass"], f"Issue #26 criteria failed: {res['criteria']}")
+        self.assertGreater(res["total_frames"], 1000)
+        self.assertEqual(res["total_mismatches"], 0)
+        self.assertLessEqual(res["ld"]["single_ld_err_pct"], 20.0)
+        self.assertLessEqual(res["ld"]["cluster_ld_err_pct"], 20.0)
+        spec = json.loads((REPO / "unreal/StarshipLanding/Content/Data/RaptorPlumeSpec.json").read_text(encoding="utf-8"))
+        self.assertEqual(spec["vehicles"]["booster"]["total_engines"], 33)
+        self.assertEqual(spec["vehicles"]["ship"]["total_engines"], 6)
+        self.assertEqual(spec["vehicles"]["ship"]["sea_level"], 3)
+        self.assertEqual(spec["vehicles"]["ship"]["rvac"], 3)
+        self.assertTrue(spec["emissive_mesh_fallback"]["enabled_for_mac_memory"])
+        report_md = REPO / "docs/env-checks/issue26-raptor-plumes.md"
+        self.assertTrue(report_md.exists(), "issue26 verification report missing")
+
+
 if __name__ == "__main__":
     unittest.main()

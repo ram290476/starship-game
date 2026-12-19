@@ -310,4 +310,65 @@ namespace FlightCore
 	};
 
 	FTelemetrySnapshot BuildTelemetrySnapshot(const FFlightSession& Session, bool bAutopilot = true);
+
+	// ----------------------------------------- Per-Engine Raptor Plumes (#26)
+	// Pure C++17 plume geometry, ambient-pressure expansion, shock diamonds, and blue-violet methalox colour model.
+	// Driven directly by the shared EngineBitmask (#25) and Throttle so lit plumes == lit telemetry icons every frame.
+	struct FPlumeColor
+	{
+		double R = 0.0;
+		double G = 0.0;
+		double B = 0.0;
+	};
+
+	struct FEnginePlumeState
+	{
+		int EngineIndex = 0;
+		EEngineRing Ring = EEngineRing::Center;
+		bool bVacuumNozzle = false;
+		bool bActive = false;
+
+		// Nozzle exit socket position in meters in the vehicle base plane (X, Z) from vehicle centerline.
+		double SocketX = 0.0;
+		double SocketZ = 0.0;
+		double NozzleExitDiameterM = 1.3;
+
+		double PlumeLengthM = 0.0;
+		double PlumeDiameterM = 0.0;
+		double LengthToDiameter = 0.0;
+		double ExpansionRatio = 1.0;
+		double AmbientPressureRatio = 1.0;
+
+		int ShockDiamondCount = 0;
+		double ShockDiamondSpacingM = 0.0;
+		double ShockDiamondContrast = 0.0;
+
+		FPlumeColor CoreColor;
+		FPlumeColor OuterColor;
+		double Intensity = 0.0;
+	};
+
+	struct FPlumeFrame
+	{
+		EVehicle VehicleId = EVehicle::Ship;
+		uint64_t EngineBitmask = 0ULL;
+		double Throttle = 0.0;
+		double AltitudeM = 0.0;
+		double AmbientPressureRatio = 1.0;
+
+		int TotalEngines = 0;
+		int ActivePlumes = 0;
+		int SeaLevelActive = 0;
+		int VacuumActive = 0;
+
+		double ClusterLengthM = 0.0;
+		double ClusterDiameterM = 0.0;
+		double ClusterLengthToDiameter = 0.0;
+
+		std::vector<FEnginePlumeState> Engines;
+	};
+
+	double AmbientPressureRatio(const FBodyConstants& Body, double AltitudeM);
+	FPlumeFrame BuildPlumeFrame(EVehicle Vehicle, EBody BodyId, uint64_t EngineBitmask, double Throttle, double AltitudeM);
+	FPlumeFrame BuildPlumeFrameFromSession(const FFlightSession& Session);
 }
