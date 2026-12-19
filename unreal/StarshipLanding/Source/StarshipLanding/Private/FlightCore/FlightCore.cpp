@@ -2,7 +2,9 @@
 #include "FlightCore/FlightCore.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdio>
 
 namespace FlightCore
 {
@@ -234,7 +236,15 @@ namespace FlightCore
 		N.Q = IntegrateQuat(S.Q, N.W, Dt);
 		N.P = Add(S.P, Scale(N.V, Dt));
 		N.Propellant = Propellant;
-		if (OutInfo) { OutInfo->Thrust = Thrust; OutInfo->Engines = Thrust > 0 ? Engines : 0; OutInfo->Throttle = Thrust > 0 ? Throttle : 0; }
+		if (OutInfo)
+		{
+			const int ActiveEngines = Thrust > 0 ? Engines : 0;
+			const double ActiveThrottle = Thrust > 0 ? Throttle : 0.0;
+			OutInfo->Thrust = Thrust;
+			OutInfo->Engines = ActiveEngines;
+			OutInfo->Throttle = ActiveThrottle;
+			OutInfo->EngineBitmask = ComputeEngineBitmask(V.Id, ActiveEngines, ActiveThrottle);
+		}
 		return N;
 	}
 
@@ -544,5 +554,174 @@ namespace FlightCore
 			}
 		}
 		return { EOutcome::TimedOut, ScoreLanding(Session.Sample(false), Scenario.Tolerances), Session.GetTime() };
+	}
+
+	// ----------------------------------------- Telemetry & Per-Engine Bitmask
+	static std::vector<FEngineSlot> BuildBoosterLayout()
+	{
+		// game assumption: 33-engine Super Heavy layout (3 center + 10 middle + 20 outer)
+		std::vector<FEngineSlot> Slots;
+		Slots.reserve(33);
+		for (int K = 0; K < 3; ++K)
+		{
+			const double Ang = Rad(90.0 + 120.0 * K);
+			Slots.push_back({ K, EEngineRing::Center, 0.19 * std::cos(Ang), 0.19 * std::sin(Ang), 0.095, true });
+		}
+		for (int K = 0; K < 10; ++K)
+		{
+			const double Ang = Rad(18.0 + 36.0 * K);
+			Slots.push_back({ 3 + K, EEngineRing::Middle, 0.48 * std::cos(Ang), 0.48 * std::sin(Ang), 0.095, true });
+		}
+		for (int K = 0; K < 20; ++K)
+		{
+			const double Ang = Rad(9.0 + 18.0 * K);
+			Slots.push_back({ 13 + K, EEngineRing::Outer, 0.81 * std::cos(Ang), 0.81 * std::sin(Ang), 0.090, false });
+		}
+		return Slots;
+	}
+
+	static std::vector<FEngineSlot> BuildShipLayout()
+	{
+		// game assumption: 6-engine Starship layout (3 sea-level center + 3 vacuum outer)
+		std::vector<FEngineSlot> Slots;
+		Slots.reserve(6);
+		for (int K = 0; K < 3; ++K)
+		{
+			const double Ang = Rad(90.0 + 120.0 * K);
+			Slots.push_back({ K, EEngineRing::SeaLevelCenter, 0.24 * std::cos(Ang), 0.24 * std::sin(Ang), 0.135, true });
+		}
+		for (int K = 0; K < 3; ++K)
+		{
+			const double Ang = Rad(30.0 + 120.0 * K);
+			Slots.push_back({ 3 + K, EEngineRing::VacuumOuter, 0.62 * std::cos(Ang), 0.62 * std::sin(Ang), 0.220, false });
+		}
+		return Slots;
+	}
+
+	const std::vector<FEngineSlot>& GetEngineLayout(EVehicle Vehicle)
+	{
+		static const std::vector<FEngineSlot> ShipLayout = BuildShipLayout();
+		static const std::vector<FEngineSlot> BoosterLayout = BuildBoosterLayout();
+		return Vehicle == EVehicle::Booster ? BoosterLayout : ShipLayout;
+	}
+
+	int PopCount64(uint64_t Mask)
+	{
+		int Count = 0;
+		while (Mask != 0ULL)
+		{
+			Mask &= (Mask - 1ULL);
+			++Count;
+		}
+		return Count;
+	}
+
+	uint64_t ComputeEngineBitmask(EVehicle Vehicle, int FiringEngines, double Throttle)
+	{
+		if (FiringEngines <= 0 || Throttle <= 0.0) { return 0ULL; }
+		// game assumption: symmetric inner-to-outer firing order per ring
+		static constexpr int BoosterOrder[33] = {
+			// Center ring (0..2)
+			0, 1, 2,
+			// Middle ring (3..12), opposite pairs for balanced partial burns
+			3, 8, 5, 10, 4, 9, 6, 11, 7, 12,
+			// Outer ring (13..32), opposite pairs for balanced partial burns
+			13, 23, 18, 28, 15, 25, 20, 30, 14, 24, 19, 29, 16, 26, 21, 31, 17, 27, 22, 32
+		};
+		static constexpr int ShipOrder[6] = { 0, 1, 2, 3, 4, 5 };
+
+		const int MaxCount = Vehicle == EVehicle::Booster ? 33 : 6;
+		const int Clamped = std::max(0, std::min(MaxCount, FiringEngines));
+		const int* Order = Vehicle == EVehicle::Booster ? BoosterOrder : ShipOrder;
+		uint64_t Mask = 0ULL;
+		for (int I = 0; I < Clamped; ++I)
+		{
+			Mask |= (1ULL << static_cast<uint64_t>(Order[I]));
+		}
+		return Mask;
+	}
+
+	double EngineBrightness(uint64_t EngineBitmask, int EngineIndex, double Throttle)
+	{
+		if (EngineIndex < 0 || EngineIndex >= 64 || Throttle <= 0.0) { return 0.0; }
+		if (((EngineBitmask >> static_cast<uint64_t>(EngineIndex)) & 1ULL) == 0ULL) { return 0.0; }
+		// game assumption: lit icon brightness scales linearly from 0.25 at 0% to 1.00 at 100% throttle.
+		return 0.25 + 0.75 * Clamp(Throttle, 0.0, 1.0);
+	}
+
+	static std::string FormatMissionTime(double Seconds)
+	{
+		const double Clamped = std::max(0.0, Seconds);
+		const int TotalTenths = static_cast<int>(std::llround(Clamped * 10.0));
+		const int Mins = TotalTenths / 600;
+		const int Secs = (TotalTenths / 10) % 60;
+		const int Tenths = TotalTenths % 10;
+		char Buf[32];
+		std::snprintf(Buf, sizeof(Buf), "T+%02d:%02d.%d", Mins, Secs, Tenths);
+		return std::string(Buf);
+	}
+
+	static std::string UpperPhase(const std::string& Raw)
+	{
+		std::string Out;
+		Out.reserve(Raw.size());
+		for (char Ch : Raw)
+		{
+			Out.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(Ch))));
+		}
+		return Out;
+	}
+
+	FTelemetrySnapshot BuildTelemetrySnapshot(const FFlightSession& Session, bool bAutopilot)
+	{
+		const FScenario& Sc = Session.GetScenario();
+		const FState& St = Session.GetState();
+		const FKinematics K = ComputeKinematics(St, Sc.Vehicle.Height);
+		const FStepInfo& Step = Session.GetLastStep();
+		const EOutcome Out = Session.GetOutcome();
+		const bool bFlying = Out == EOutcome::Flying;
+
+		FTelemetrySnapshot Snap;
+		Snap.VehicleId = Sc.VehicleId;
+		Snap.Outcome = Out;
+		Snap.bAutopilot = bAutopilot;
+
+		Snap.MissionTimeS = Session.GetTime();
+		Snap.SpeedMs = Length(K.BaseVel);
+		Snap.AltitudeM = K.Base.Y;
+		Snap.VerticalSpeedMs = K.BaseVel.Y;
+		Snap.HorizontalSpeedMs = std::sqrt(K.BaseVel.X * K.BaseVel.X + K.BaseVel.Z * K.BaseVel.Z);
+		Snap.PropellantKg = std::max(0.0, St.Propellant);
+		Snap.PropellantTonnes = Snap.PropellantKg / 1000.0;
+		Snap.PropellantPct = Sc.Vehicle.PropellantCapacity > 0.0
+			? Clamp(100.0 * Snap.PropellantKg / Sc.Vehicle.PropellantCapacity, 0.0, 100.0)
+			: 0.0;
+
+		Snap.TotalEngines = Sc.Vehicle.EngineCount;
+		Snap.Throttle = (bFlying && Step.Engines > 0) ? Clamp(Step.Throttle, 0.0, 1.0) : 0.0;
+		Snap.ThrottlePct = Snap.Throttle * 100.0;
+		Snap.EngineBitmask = bFlying ? Step.EngineBitmask : 0ULL;
+		Snap.FiringEngines = PopCount64(Snap.EngineBitmask);
+		Snap.Phase = bFlying ? Session.GetPhase() : std::string(OutcomeName(Out));
+
+		char Buf[64];
+		Snap.MissionTimeText = FormatMissionTime(Snap.MissionTimeS);
+		std::snprintf(Buf, sizeof(Buf), "%.1f m/s", Snap.SpeedMs);
+		Snap.SpeedText = Buf;
+		std::snprintf(Buf, sizeof(Buf), "%.1f m", Snap.AltitudeM);
+		Snap.AltitudeText = Buf;
+		std::snprintf(Buf, sizeof(Buf), "%+.1f m/s", Snap.VerticalSpeedMs);
+		Snap.VerticalSpeedText = Buf;
+		std::snprintf(Buf, sizeof(Buf), "%.1f m/s", Snap.HorizontalSpeedMs);
+		Snap.HorizontalSpeedText = Buf;
+		std::snprintf(Buf, sizeof(Buf), "%.1f t (%.1f%%)", Snap.PropellantTonnes, Snap.PropellantPct);
+		Snap.PropellantText = Buf;
+		std::snprintf(Buf, sizeof(Buf), "%.0f%%", Snap.ThrottlePct);
+		Snap.ThrottleText = Buf;
+		Snap.PhaseText = UpperPhase(Snap.Phase);
+		std::snprintf(Buf, sizeof(Buf), "%d / %d", Snap.FiringEngines, Snap.TotalEngines);
+		Snap.EngineCountText = Buf;
+
+		return Snap;
 	}
 }

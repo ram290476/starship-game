@@ -8,6 +8,7 @@
 // Every constant has a source URL or is marked "game assumption".
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -143,7 +144,7 @@ namespace FlightCore
 	double PitchInertia(const FVehicleConstants& V, double Mass);
 	double RollInertia(const FVehicleConstants& V, double Mass);
 
-	struct FStepInfo { double Thrust = 0; int Engines = 0; double Throttle = 0; };
+	struct FStepInfo { double Thrust = 0; int Engines = 0; double Throttle = 0; uint64_t EngineBitmask = 0; };
 	FState StepVehicle(const FState& S, const FControl& C, const FBodyConstants& Body, const FVehicleConstants& V, double Dt, FStepInfo* OutInfo = nullptr);
 
 	struct FLandingSample
@@ -241,4 +242,72 @@ namespace FlightCore
 
 	struct FRunResult { EOutcome Outcome; FLandingScore Score; double Time; };
 	FRunResult RunAutopilot(const FScenario& Scenario, double MaxTime = 180.0);
+
+	// ----------------------------------------- Telemetry & Per-Engine Bitmask
+	// Shared between the telemetry overlay (#25) and per-engine plumes (#26).
+	// game assumption: bit-to-engine ring/index mapping and symmetric ring firing order:
+	//   Super Heavy (Booster, 33 engines):
+	//     bits  0..2  (3):  Center ring (gimbaled), radius 0.19 R, angles 90, 210, 330 deg
+	//     bits  3..12 (10): Middle ring (gimbaled), radius 0.48 R, angles 18 + 36*k deg (k = 0..9)
+	//     bits 13..32 (20): Outer ring  (fixed),    radius 0.81 R, angles  9 + 18*k deg (k = 0..19)
+	//   Starship (Ship, 6 engines):
+	//     bits 0..2 (3): Sea-level center (gimbaled), radius 0.24 R, angles 90, 210, 330 deg
+	//     bits 3..5 (3): Vacuum outer     (fixed),    radius 0.62 R, angles 30, 150, 270 deg
+	enum class EEngineRing : uint8_t
+	{
+		Center = 0,
+		Middle = 1,
+		Outer = 2,
+		SeaLevelCenter = 3,
+		VacuumOuter = 4
+	};
+
+	struct FEngineSlot
+	{
+		int Index = 0;
+		EEngineRing Ring = EEngineRing::Center;
+		double XNorm = 0.0;
+		double YNorm = 0.0;
+		double RadiusNorm = 0.1;
+		bool bGimbaled = false;
+	};
+
+	const std::vector<FEngineSlot>& GetEngineLayout(EVehicle Vehicle);
+	int PopCount64(uint64_t Mask);
+	uint64_t ComputeEngineBitmask(EVehicle Vehicle, int FiringEngines, double Throttle);
+	double EngineBrightness(uint64_t EngineBitmask, int EngineIndex, double Throttle);
+
+	struct FTelemetrySnapshot
+	{
+		EVehicle VehicleId = EVehicle::Ship;
+		EOutcome Outcome = EOutcome::Flying;
+		bool bAutopilot = true;
+
+		double MissionTimeS = 0.0;
+		double SpeedMs = 0.0;
+		double AltitudeM = 0.0;
+		double VerticalSpeedMs = 0.0;
+		double HorizontalSpeedMs = 0.0;
+		double PropellantKg = 0.0;
+		double PropellantTonnes = 0.0;
+		double PropellantPct = 0.0;
+		double Throttle = 0.0;
+		double ThrottlePct = 0.0;
+		int FiringEngines = 0;
+		int TotalEngines = 0;
+		uint64_t EngineBitmask = 0;
+		std::string Phase;
+
+		std::string MissionTimeText;
+		std::string SpeedText;
+		std::string AltitudeText;
+		std::string VerticalSpeedText;
+		std::string HorizontalSpeedText;
+		std::string PropellantText;
+		std::string ThrottleText;
+		std::string PhaseText;
+		std::string EngineCountText;
+	};
+
+	FTelemetrySnapshot BuildTelemetrySnapshot(const FFlightSession& Session, bool bAutopilot = true);
 }

@@ -48,6 +48,7 @@ private:
 	void OnMenu();
 	void OnEnginesUp();
 	void OnEnginesDown();
+	void OnToggleHudMode();
 
 	AStarshipGameMode* GetStarshipMode() const;
 	bool InMenu() const;

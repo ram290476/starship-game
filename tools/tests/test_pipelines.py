@@ -1090,5 +1090,58 @@ class TestIssue24TowerOlmFidelity(unittest.TestCase):
         self.assertIn("SM_Chopstick_CatchOnly_L", cpp)
 
 
+
+class TestIssue25TelemetryOverlay(unittest.TestCase):
+    """Issue #25: UMG telemetry overlay, Canvas fallback toggle, FlightCore per-engine bitmask & parity."""
+
+    def test_engine_layouts_and_bitmask(self):
+        sys.path.insert(0, str(REPO / "tools/verify"))
+        import check_telemetry_overlay as chk
+        booster = chk.get_engine_layout("booster")
+        ship = chk.get_engine_layout("ship")
+        self.assertEqual(len(booster), 33)
+        self.assertEqual(sum(1 for s in booster if s["ring"] == "center"), 3)
+        self.assertEqual(sum(1 for s in booster if s["ring"] == "middle"), 10)
+        self.assertEqual(sum(1 for s in booster if s["ring"] == "outer"), 20)
+        self.assertEqual(len(ship), 6)
+        self.assertEqual(sum(1 for s in ship if s["ring"] == "sl_center"), 3)
+        self.assertEqual(sum(1 for s in ship if s["ring"] == "vac_outer"), 3)
+        for n in range(34):
+            m = chk.compute_engine_bitmask("booster", n, 0.8)
+            self.assertEqual(bin(m).count("1"), n)
+        for n in range(7):
+            m = chk.compute_engine_bitmask("ship", n, 0.8)
+            self.assertEqual(bin(m).count("1"), n)
+        self.assertEqual(chk.compute_engine_bitmask("booster", 13, 0.0), 0)
+        m13 = chk.compute_engine_bitmask("booster", 13, 1.0)
+        self.assertLess(chk.engine_brightness(m13, 0, 0.4), chk.engine_brightness(m13, 0, 1.0))
+        self.assertEqual(chk.engine_brightness(m13, 25, 1.0), 0.0)
+
+    def test_umg_build_cs_canvas_fallback_and_branding_compliance(self):
+        build_cs = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/StarshipLanding.Build.cs").read_text(encoding="utf-8")
+        self.assertIn('"UMG"', build_cs)
+        fc_h = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Public/FlightCore/FlightCore.h").read_text(encoding="utf-8")
+        self.assertIn("ComputeEngineBitmask", fc_h)
+        self.assertIn("BuildTelemetrySnapshot", fc_h)
+        self.assertNotIn("CoreMinimal.h", fc_h)
+        umg_cpp = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Private/TelemetryOverlayWidget.cpp").read_text(encoding="utf-8")
+        hud_cpp = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Private/StarshipHUD.cpp").read_text(encoding="utf-8")
+        self.assertIn("ToggleHudMode", hud_cpp)
+        self.assertIn("DrawFlightCanvasFallback", hud_cpp)
+        for word in ("SpaceX", "SPACEX", "spacex"):
+            self.assertNotIn(word, umg_cpp)
+            self.assertNotIn(word, hud_cpp)
+        report_md = REPO / "docs/env-checks/issue25-telemetry-overlay.md"
+        self.assertTrue(report_md.exists(), "issue25 verification report missing")
+
+    def test_live_flightcore_telemetry_parity(self):
+        sys.path.insert(0, str(REPO / "tools/verify"))
+        import check_telemetry_overlay as chk
+        res = chk.verify_all(write_artifacts=False)
+        self.assertGreater(res["total_frames"], 1000)
+        self.assertEqual(res["lit_mismatches"], 0)
+        self.assertEqual(res["display_mismatches"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
