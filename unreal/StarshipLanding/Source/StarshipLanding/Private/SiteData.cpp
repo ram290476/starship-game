@@ -124,6 +124,12 @@ void FSiteDatabase::Load()
 				Pad.Source = StringOr(PO, TEXT("statusSource"));
 				Pad.TowerVariant = StringOr(PO, TEXT("towerVariant"));
 				Pad.MountVariant = StringOr(PO, TEXT("mountVariant"));
+				Pad.PadStyle = StringOr(PO, TEXT("padStyle"));
+				double WearVal = 0.0;
+				if (PO->TryGetNumberField(TEXT("wear"), WearVal))
+				{
+					Pad.Wear = FMath::Clamp(static_cast<float>(WearVal), 0.f, 1.f);
+				}
 				Site.Pads.Add(Pad);
 			}
 			const TSharedPtr<FJsonObject>* TankPtr = nullptr;

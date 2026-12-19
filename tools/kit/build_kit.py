@@ -2152,26 +2152,26 @@ def build_pad_lc39a_starship(dims: dict) -> MeshBuilder:
     _merge_mesh(mb, build_olm_pad_b(dims), 0.0, 0.0, 0.0)
     # 2. OSM flame trench (way/1445875982, 70.9x84.0 m) & retaining walls
     ft_x, ft_y = fl["flame_trench"]["rel_en_m"]
-    mb.add_box((ft_x, ft_y, -0.35), (70.9, 84.0, 0.7), "concrete")
-    mb.add_box((ft_x - 16.0, ft_y, 3.0), (2.2, 68.0, 6.0), "concrete")
-    mb.add_box((ft_x + 16.0, ft_y, 3.0), (2.2, 68.0, 6.0), "concrete")
+    mb.add_box((ft_x, ft_y, -0.35), (70.9, 84.0, 0.7), "MI_KitConcrete")
+    mb.add_box((ft_x - 16.0, ft_y, 3.0), (2.2, 68.0, 6.0), "MI_KitConcrete")
+    mb.add_box((ft_x + 16.0, ft_y, 3.0), (2.2, 68.0, 6.0), "MI_KitConcrete")
     # 3. OSM Starship horizontal propellant tank cluster (ways 1496277651-1496277653, 1535462057-1535462060)
     tf_x, tf_y = fl["tank_farm"]["rel_en_m"]
     for i in range(6):
         tx = tf_x - 12.0 + i * 5.2
         ty = tf_y + (i - 2.5) * 4.2
-        _add_horizontal_cryo_tank(mb, tx, ty, 3.2, 22.0, 4.4, 38.0, "cryo_white")
-    mb.add_box((tf_x - 12.0, tf_y - 16.0, 3.5), (36.8, 27.5, 7.0), "concrete")
+        _add_horizontal_cryo_tank(mb, tx, ty, 3.2, 22.0, 4.4, 38.0, "MI_KitCryo_LOX")
+    mb.add_box((tf_x - 12.0, tf_y - 16.0, 3.5), (36.8, 27.5, 7.0), "MI_KitConcrete")
     # CH4 & LOX spheres from OSM (ways 153125073, 1242558083, 153125071)
     for key in ("ch4_sphere", "lox_sphere_ne", "lox_sphere_nw"):
         sp = fl["tank_farm"][key]
         sx, sy = sp["rel_en_m"]
         dia = float(sp["diameter_m"])
-        mb.add_capsule((sx, sy, 2.0), (sx, sy, 2.0 + dia), dia * 0.5, "cryo_white", segments=12)
-        mb.add_box((sx, sy, 1.0), (dia * 0.65, dia * 0.65, 2.0), "concrete")
+        mb.add_capsule((sx, sy, 2.0), (sx, sy, 2.0 + dia), dia * 0.5, "MI_KitCryo_LOX", segments=12)
+        mb.add_box((sx, sy, 1.0), (dia * 0.65, dia * 0.65, 2.0), "MI_KitConcrete")
     # 4. Falcon 9/Heavy Pad 39A (way/568771622), FSS (way/569088673, 100 m), Hardstand (way/1059594148), HIF (way/475501780)
     hs_x, hs_y = fl["hardstand"]["rel_en_m"]
-    mb.add_box((hs_x, hs_y, 3.5), (180.0, 260.0, 7.0), "concrete")
+    mb.add_box((hs_x, hs_y, 3.5), (180.0, 260.0, 7.0), "MI_KitConcrete")
     fp_x, fp_y = fl["falcon_pad"]["rel_en_m"]
     mb.add_box((fp_x, fp_y, 9.0), (35.6, 21.6, 4.0), "steel_dark")
     # Strongback / Transporter-Erector silhouette on Falcon pad
@@ -2182,7 +2182,7 @@ def build_pad_lc39a_starship(dims: dict) -> MeshBuilder:
     mb.add_box((hif_x, hif_y, 11.0), (48.0, 94.3, 22.0), "clad_white")
     # 5. Starship/Super Heavy Landing Zone (way/1293327549, 86.0x85.5 m)
     lz_x, lz_y = fl["landing_zone"]["rel_en_m"]
-    mb.add_box((lz_x, lz_y, 0.25), (86.0, 85.5, 0.5), "concrete")
+    mb.add_box((lz_x, lz_y, 0.25), (86.0, 85.5, 0.5), "MI_KitConcrete")
     mb.add_ring((lz_x, lz_y, 0.55), 34.0, 36.5, 0.12, "safety_orange", segments=24)
     return mb
 
@@ -2193,13 +2193,13 @@ def build_pad_slc37_starship(dims: dict) -> MeshBuilder:
     fl = dims["florida_pads21"]["slc37"]
     ft_x, ft_y = fl["slc37a_flame_trench"]["rel_en_m"]
     # Excavated flame trench & concrete apron from OSM way/1533416750 (70.9x84.1 m)
-    mb.add_box((ft_x, ft_y, -0.35), (70.9, 84.1, 0.7), "concrete")
-    mb.add_box((ft_x - 16.0, ft_y, 3.0), (2.2, 69.9, 6.0), "concrete")
-    mb.add_box((ft_x + 16.0, ft_y, 3.0), (2.2, 69.9, 6.0), "concrete")
+    mb.add_box((ft_x, ft_y, -0.35), (70.9, 84.1, 0.7), "MI_KitConcrete")
+    mb.add_box((ft_x - 16.0, ft_y, 3.0), (2.2, 69.9, 6.0), "MI_KitConcrete")
+    mb.add_box((ft_x + 16.0, ft_y, 3.0), (2.2, 69.9, 6.0), "MI_KitConcrete")
     # Construction-state pier stubs & safety barriers
     for px in (-10.0, 10.0):
         for py in (-12.0, 12.0):
-            mb.add_box((ft_x + px, ft_y + py, 4.5), (4.5, 4.5, 9.0), "concrete")
+            mb.add_box((ft_x + px, ft_y + py, 4.5), (4.5, 4.5, 9.0), "MI_KitConcrete")
     mb.add_box((ft_x, ft_y - 36.0, 1.2), (42.0, 1.5, 2.4), "safety_orange")
     mb.add_box((ft_x, ft_y + 36.0, 1.2), (42.0, 1.5, 2.4), "safety_orange")
     return mb
@@ -2211,9 +2211,9 @@ def build_pad_lc39b_sls(dims: dict) -> MeshBuilder:
     fl = dims["florida_pads21"]["lc39b"]
     # 1. LC-39B Hardstand / pad hill (way/1074042259, 247.8x552.1 m)
     hs_x, hs_y = fl["hardstand"]["rel_en_m"]
-    mb.add_box((hs_x, hs_y, 4.0), (190.0, 260.0, 8.0), "concrete")
+    mb.add_box((hs_x, hs_y, 4.0), (190.0, 260.0, 8.0), "MI_KitConcrete")
     # Central SLS pad deck apron & flame trench channel
-    mb.add_box((0.0, 0.0, 8.5), (68.0, 84.0, 1.0), "concrete")
+    mb.add_box((0.0, 0.0, 8.5), (68.0, 84.0, 1.0), "MI_KitConcrete")
     fd_x, fd_y = fl["flame_diverter"]["rel_en_m"]
     mb.add_box((fd_x, fd_y, 6.5), (18.3, 28.0, 5.0), "steel_dark")
     # 2. Three 183 m NASA lightning protection towers (OSM nodes 3281217398, 3281217399, 3281217400)
@@ -2223,7 +2223,7 @@ def build_pad_lc39b_sls(dims: dict) -> MeshBuilder:
         # Tapered concrete/steel lightning mast with fiberglass tip
         mb.add_tube((lx, ly, 0.0), (lx, ly, 146.4), 2.3, "clad_white", segments=8)
         mb.add_tube((lx, ly, 146.4), (lx, ly, lh), 0.9, "safety_orange", segments=6)
-        mb.add_box((lx, ly, 2.0), (8.0, 8.0, 4.0), "concrete")
+        mb.add_box((lx, ly, 2.0), (8.0, 8.0, 4.0), "MI_KitConcrete")
     # 3. SSWS elevated water tower (OSM node 8651215902, 88 m)
     wx, wy = fl["ssws_water_tower"]["rel_en_m"]
     mb.add_tube((wx, wy, 0.0), (wx, wy, 80.5), 1.6, "clad_white", segments=8)
@@ -2314,6 +2314,347 @@ def build_illinois_pad_array(dims: dict) -> MeshBuilder:
     return mb
 
 
+
+
+def _poly_principal_axis(poly_xy: list[list[float]]) -> tuple[float, float, float, float, float]:
+    """Return (ux, uy, half_len_major, half_len_minor, yaw_deg) of a 2D polygon's principal axis."""
+    n = len(poly_xy)
+    cx = sum(p[0] for p in poly_xy) / max(n, 1)
+    cy = sum(p[1] for p in poly_xy) / max(n, 1)
+    # Covariance matrix of centered vertices
+    sxx = sum((p[0] - cx) ** 2 for p in poly_xy)
+    syy = sum((p[1] - cy) ** 2 for p in poly_xy)
+    sxy = sum((p[0] - cx) * (p[1] - cy) for p in poly_xy)
+    ang = 0.5 * math.atan2(2.0 * sxy, sxx - syy)
+    ux, uy = math.cos(ang), math.sin(ang)
+    vx, vy = -uy, ux
+    projs_u = [(p[0] - cx) * ux + (p[1] - cy) * uy for p in poly_xy]
+    projs_v = [(p[0] - cx) * vx + (p[1] - cy) * vy for p in poly_xy]
+    h_u = 0.5 * (max(projs_u) - min(projs_u))
+    h_v = 0.5 * (max(projs_v) - min(projs_v))
+    return ux, uy, max(h_u, 10.0), max(h_v, 10.0), math.degrees(ang)
+
+
+def _add_pad_wear_overlays(
+    mb: MeshBuilder,
+    wear: float,
+    apron_h: float,
+    ux: float,
+    uy: float,
+    yaw_deg: float,
+    style_key: str,
+) -> None:
+    """Apply wear-driven exhaust scorch (MI_KitHeatStain) and oxidized steel weathering (MI_KitSteel_Weathered).
+
+    At wear == 0.0: zero scorch added; minimal baseline weathered steel on deflector ribs only.
+    As wear increases toward 1.0: core exhaust char disc, bidirectional trench soot plumes,
+    radial blast streaks, vertical pier soot panels, and oxidized steel wear plates grow monotonically.
+    """
+    w = max(0.0, min(1.0, float(wear)))
+    vx, vy = -uy, ux
+    z_scorch = apron_h + 0.06
+
+    # Weathered steel baseline + wear-scaled oxidized plates/collars
+    n_rust_plates = 2 + int(round(8 * w))
+    for i in range(n_rust_plates):
+        frac = (i + 0.5) / max(n_rust_plates, 1) - 0.5
+        s_off = frac * (16.0 + 18.0 * w)
+        for side in (-1.0, 1.0):
+            lat = side * (9.5 + 2.2 * (i % 2))
+            px = ux * s_off + vx * lat
+            py = uy * s_off + vy * lat
+            mb.add_box(
+                (px, py, apron_h + 0.14),
+                (3.2 + 1.8 * w, 1.6 + 0.6 * w, 0.16),
+                "MI_KitSteel_Weathered",
+                yaw_deg=yaw_deg,
+            )
+
+    if w <= 1e-4:
+        return
+
+    # 1. Core circular/octagonal exhaust impingement scorch pad directly under the mount
+    core_r = 7.0 + 11.0 * w
+    core_pts = [
+        (core_r * math.cos(2.0 * math.pi * k / 12), core_r * math.sin(2.0 * math.pi * k / 12))
+        for k in range(12)
+    ]
+    mb.add_polygon_prism(core_pts, apron_h + 0.01, z_scorch, "MI_KitHeatStain", "MI_KitHeatStain")
+
+    # 2. Directional flame-trench exhaust plume soot lobes along +-u
+    plume_len = 12.0 + 24.0 * w
+    plume_w = 7.5 + 8.5 * w
+    for sgn in (-1.0, 1.0):
+        cx = ux * sgn * (0.5 * plume_len + 3.0)
+        cy = uy * sgn * (0.5 * plume_len + 3.0)
+        mb.add_box((cx, cy, apron_h + 0.045), (plume_len, plume_w, 0.07), "MI_KitHeatStain", yaw_deg=yaw_deg)
+
+    # 3. Radial blast-scorch streaks & secondary char patches scaling with wear
+    n_streaks = 4 + int(round(12 * w))
+    for k in range(n_streaks):
+        ang = math.radians(yaw_deg) + (2.0 * math.pi * k / n_streaks)
+        slen = 5.0 + 12.0 * w
+        dist = core_r * 0.72 + slen * 0.45
+        sx = math.cos(ang) * dist
+        sy = math.sin(ang) * dist
+        mb.add_box(
+            (sx, sy, apron_h + 0.035),
+            (slen, 1.4 + 1.4 * w, 0.05),
+            "MI_KitHeatStain",
+            yaw_deg=math.degrees(ang),
+        )
+
+    # 4. Vertical soot staining on inner blast walls / mount piers when wear >= 0.20
+    if w >= 0.20:
+        soot_h = 2.0 + 5.5 * w
+        for side in (-1.0, 1.0):
+            wx = vx * side * 11.4
+            wy = vy * side * 11.4
+            mb.add_box(
+                (wx, wy, apron_h + 0.5 * soot_h),
+                (14.0 + 16.0 * w, 0.18, soot_h),
+                "MI_KitHeatStain",
+                yaw_deg=yaw_deg,
+            )
+
+
+def build_pad_style(dims: dict, style_key: str, wear: float | None = None) -> MeshBuilder:
+    """Build a complete data-driven Issue #23 launch pad style assembly.
+
+    Includes all 8 variant checklist features:
+    1. apron (OSM-exact polygon for real sites; schematic for fictional)
+    2. mount (style-appropriate OLM, construction plinth, or NASA SLS ML-1 pedestal)
+    3. trench_deflector (concrete flame trench + steel/weathered deflector)
+    4. deluge_plate_and_outlets (perforated steel deluge plate, manifold ring, supply mains & nozzles)
+    5. runoff_pond (concrete retention basin, culvert, MI_KitWater_Pond surface)
+    6. gse_bunkers (concrete bunkers with painted-steel blast doors & weathered louvers)
+    7. tank_farm (cryo LOX/CH4 tanks or NASA spheres, deluge water tanks, blast wall, pipe rack)
+    8. berms (sloped earthen/concrete perimeter blast & flood berms)
+    Plus wear-driven scorch (MI_KitHeatStain) and oxidized steel weathering (MI_KitSteel_Weathered).
+    """
+    ps = dims["pad_styles23"]
+    spec = ps["styles"][style_key]
+    w = float(spec["default_wear"]["value"]) if wear is None else max(0.0, min(1.0, float(wear)))
+    poly = [(float(p[0]), float(p[1])) for p in spec["apron_polygon_xy_m"]]
+    apron_h = float(spec["apron_thickness_m"]["value"])
+    n_outlets = int(spec["deluge_outlet_count"]["value"])
+    pond_w = float(spec["runoff_pond_size_m"]["value"])
+    berm_h = float(spec["berm_height_m"]["value"])
+
+    mb = MeshBuilder()
+
+    # 1. APRON: exact OSM polygon (or schematic polygon for fictional) extruded in MI_KitConcrete
+    mb.add_polygon_prism(poly, 0.0, apron_h, "MI_KitConcrete", "MI_KitConcrete")
+
+    # Compute principal orientation and radial extent for surrounding pad features
+    ux, uy, h_u, h_v, yaw_deg = _poly_principal_axis(spec["apron_polygon_xy_m"])
+    vx, vy = -uy, ux
+    # Keep surrounding features outside the apron bounding box
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    cx_poly = 0.5 * (min(xs) + max(xs))
+    cy_poly = 0.5 * (min(ys) + max(ys))
+    # Cap placement radius for massive LC-39B hardstand so features stay cleanly framed
+    r_u = min(h_u, 52.0)
+    r_v = min(h_v, 44.0)
+
+    # 2. MOUNT: style-specific launch mount
+    def _merge_olm_with_wear(olm_mb: MeshBuilder) -> None:
+        if w <= 1e-4:
+            # Clean pad at wear=0.0: replace baked-in OLM heat stain with clean dark steel
+            for prim in olm_mb.primitives():
+                mat_out = "MI_KitSteel_Dark" if prim.material == "MI_KitHeatStain" else prim.material
+                dst_slot = mb.slot(mat_out)
+                base = len(dst_slot.positions)
+                dst_slot.positions.extend((x, y, z + apron_h) for x, y, z in prim.positions)
+                dst_slot.normals.extend(prim.normals)
+                dst_slot.indices.extend(base + i for i in prim.indices)
+        else:
+            _merge_mesh(mb, olm_mb, 0.0, 0.0, apron_h)
+
+    if style_key in ("starbase_pad_b", "florida_starship", "fictional"):
+        _merge_olm_with_wear(build_olm_pad_b(dims))
+    elif style_key == "starbase_pad_a_upgrade":
+        _merge_olm_with_wear(build_olm_pad_a(dims))
+    elif style_key == "slc37_construction":
+        # Excavated foundation plinth, 4 poured concrete starter piers, weathered rebar cages, painted steel formwork & gantry
+        mb.add_tube((0.0, 0.0, apron_h), (0.0, 0.0, apron_h + 2.2), 11.0, "MI_KitConcrete", segments=16)
+        for k in range(4):
+            ang = math.radians(yaw_deg + 45.0 + 90.0 * k)
+            px, py = 8.2 * math.cos(ang), 8.2 * math.sin(ang)
+            mb.add_box((px, py, apron_h + 4.0), (3.4, 3.4, 8.0), "MI_KitConcrete", yaw_deg=yaw_deg)
+            mb.add_box((px, py, apron_h + 8.9), (3.0, 3.0, 1.8), "MI_KitSteel_Weathered", yaw_deg=yaw_deg)
+            mb.add_box((px, py, apron_h + 4.0), (3.8, 0.35, 7.2), "MI_KitSteel_Painted", yaw_deg=yaw_deg)
+        # Temporary painted-steel erection gantry & crane boom over construction mount
+        mb.add_box((vx * 13.0, vy * 13.0, apron_h + 8.0), (2.2, 2.2, 16.0), "MI_KitSteel_Painted", yaw_deg=yaw_deg)
+        mb.add_beam(
+            (vx * 13.0, vy * 13.0, apron_h + 15.5),
+            (-vx * 8.0, -vy * 8.0, apron_h + 22.0),
+            1.1,
+            1.1,
+            "MI_KitSteel_Painted",
+        )
+    elif style_key == "lc39b_sls":
+        # NASA SLS Mobile Launcher 1 (ML-1) concrete pedestals + steel blast deck (NO Starship tower; HYPOTHETICAL)
+        for sx in (-9.0, 0.0, 9.0):
+            for sy in (-10.5, 10.5):
+                px = ux * sx + vx * sy
+                py = uy * sx + vy * sy
+                mb.add_box((px, py, apron_h + 3.2), (3.8, 3.8, 6.4), "MI_KitConcrete", yaw_deg=yaw_deg)
+        # Blast deck & painted-steel ML-1 support frame
+        mb.add_box((0.0, 0.0, apron_h + 6.9), (24.0, 25.0, 1.2), "MI_KitSteel_Painted", yaw_deg=yaw_deg)
+        mb.add_box((0.0, 0.0, apron_h + 7.7), (16.0, 16.0, 0.5), "MI_KitSteel_Weathered", yaw_deg=yaw_deg)
+        # Iconic 3 NASA lightning masts around LC-39B perimeter
+        for k in range(3):
+            ang = math.radians(30.0 + 120.0 * k)
+            mx, my = 58.0 * math.cos(ang), 58.0 * math.sin(ang)
+            mb.add_box((mx, my, apron_h + 1.0), (4.5, 4.5, 2.0), "MI_KitConcrete")
+            mb.add_tube((mx, my, apron_h + 2.0), (mx, my, apron_h + 62.0), 1.0, "MI_KitSteel_Painted", segments=8)
+
+    # 3. TRENCH / DEFLECTOR: concrete trench walls + steel/weathered deflector wedge
+    trench_len = min(2.0 * h_u - 8.0, 68.0)
+    trench_w = 22.0 if style_key != "lc39b_sls" else 24.0
+    wall_h = 5.4 if style_key != "slc37_construction" else 4.2
+    for side in (-1.0, 1.0):
+        wx = vx * side * (trench_w * 0.5 + 1.1)
+        wy = vy * side * (trench_w * 0.5 + 1.1)
+        mb.add_box((wx, wy, apron_h + wall_h * 0.5), (trench_len, 2.2, wall_h), "MI_KitConcrete", yaw_deg=yaw_deg)
+        # Painted-steel safety handrail & walkway along top of trench wall
+        mb.add_box((wx, wy, apron_h + wall_h + 0.18), (trench_len, 2.4, 0.24), "MI_KitSteel_Painted", yaw_deg=yaw_deg)
+        # Weathered-steel refractory blast liner on inner trench face
+        lx = vx * side * (trench_w * 0.5 - 0.1)
+        ly = vy * side * (trench_w * 0.5 - 0.1)
+        mb.add_box((lx, ly, apron_h + wall_h * 0.45), (trench_len * 0.72, 0.32, wall_h * 0.78), "MI_KitSteel_Weathered", yaw_deg=yaw_deg)
+
+    # Central dual-sided flame deflector wedge (or NASA trench deflector on LC-39B)
+    for sgn in (-1.0, 1.0):
+        dx = ux * sgn * 7.0
+        dy = uy * sgn * 7.0
+        mb.add_box((dx, dy, apron_h + 2.0), (13.0, 13.0, 3.8), "MI_KitDeluge_Steel", yaw_deg=yaw_deg)
+        mb.add_box((dx * 1.45, dy * 1.45, apron_h + 1.0), (9.5, 13.4, 1.8), "MI_KitSteel_Weathered", yaw_deg=yaw_deg)
+    if style_key == "lc39b_sls" and "trench_polygon_xy_m" in spec:
+        tpoly = [(float(p[0]), float(p[1])) for p in spec["trench_polygon_xy_m"]]
+        mb.add_polygon_prism(tpoly, apron_h, apron_h + 0.45, "MI_KitSteel_Weathered", "MI_KitSteel_Weathered")
+
+    # 4. DELUGE PLATE & OUTLETS: perforated steel plate, manifold ring, supply mains & discrete spray nozzles
+    plate_r = 9.8 if style_key != "slc37_construction" else 8.2
+    mb.add_tube((0.0, 0.0, apron_h + 0.15), (0.0, 0.0, apron_h + 0.60), plate_r, "MI_KitDeluge_Steel", segments=16)
+    # Manifold header ring (painted steel) & discrete outlet nozzles
+    for k in range(n_outlets):
+        a0 = 2.0 * math.pi * k / n_outlets
+        a1 = 2.0 * math.pi * ((k + 1) % n_outlets) / n_outlets
+        r_ring = plate_r + 1.15
+        p0 = (r_ring * math.cos(a0), r_ring * math.sin(a0), apron_h + 0.65)
+        p1 = (r_ring * math.cos(a1), r_ring * math.sin(a1), apron_h + 0.65)
+        mb.add_tube(p0, p1, 0.32, "MI_KitSteel_Painted", segments=6)
+        # Discrete spray outlet nozzle pointing inward/upward
+        nx, ny = (plate_r - 0.5) * math.cos(a0), (plate_r - 0.5) * math.sin(a0)
+        mb.add_tube((nx, ny, apron_h + 0.55), (nx * 0.88, ny * 0.88, apron_h + 1.25), 0.18, "MI_KitDeluge_Steel", segments=6)
+    # Twin deluge supply mains from tank farm side
+    for sgn in (-1.0, 1.0):
+        mb.add_tube(
+            (vx * (r_v + 6.0) + ux * sgn * 3.0, vy * (r_v + 6.0) + uy * sgn * 3.0, apron_h + 0.85),
+            (vx * plate_r + ux * sgn * 3.0, vy * plate_r + uy * sgn * 3.0, apron_h + 0.65),
+            0.48,
+            "MI_KitSteel_Painted",
+            segments=8,
+        )
+
+    # 5. RUNOFF POND: concrete retention basin + culvert + water surface outside trench exit (+u)
+    pond_dist = r_u + pond_w * 0.5 + 8.0
+    px_pond = ux * pond_dist
+    py_pond = uy * pond_dist
+    # Concrete retention walls
+    mb.add_box((px_pond, py_pond, 0.6), (pond_w + 3.0, pond_w * 0.85 + 3.0, 1.2), "MI_KitConcrete", yaw_deg=yaw_deg)
+    # Water surface inside basin
+    mb.add_box((px_pond, py_pond, 1.24), (pond_w - 1.2, pond_w * 0.85 - 1.2, 0.16), "MI_KitWater_Pond", yaw_deg=yaw_deg)
+    # Drainage culvert channel from apron edge to pond + weathered trash grate
+    culv_x = ux * (r_u + 4.0)
+    culv_y = uy * (r_u + 4.0)
+    mb.add_box((culv_x, culv_y, 0.45), (10.0, 5.2, 0.9), "MI_KitConcrete", yaw_deg=yaw_deg)
+    mb.add_box((culv_x, culv_y, 0.95), (4.0, 4.4, 0.15), "MI_KitSteel_Weathered", yaw_deg=yaw_deg)
+
+    # 6. GSE BUNKERS: reinforced concrete bunkers + painted steel doors/trays + weathered steel vents (-v side)
+    bunker_dist = r_v + 12.0
+    for idx_b, u_off in enumerate((-16.0, 0.0, 16.0)):
+        bx = -vx * bunker_dist + ux * u_off
+        by = -vy * bunker_dist + uy * u_off
+        bl, bw, bh = (14.0, 9.0, 4.6) if idx_b != 1 else (18.0, 10.0, 5.2)
+        mb.add_box((bx, by, bh * 0.5), (bl, bw, bh), "MI_KitConcrete", yaw_deg=yaw_deg)
+        # Painted-steel blast door & roof equipment frame
+        mb.add_box((bx + vx * (bw * 0.5 + 0.12), by + vy * (bw * 0.5 + 0.12), 1.6), (3.4, 0.25, 3.0), "MI_KitSteel_Painted", yaw_deg=yaw_deg)
+        mb.add_box((bx, by, bh + 0.45), (bl * 0.72, bw * 0.55, 0.75), "MI_KitSteel_Painted", yaw_deg=yaw_deg)
+        # Weathered steel louver / exhaust hood
+        mb.add_box((bx + ux * (bl * 0.28), by + uy * (bl * 0.28), bh + 0.55), (2.4, 2.2, 0.95), "MI_KitSteel_Weathered", yaw_deg=yaw_deg)
+
+    # 7. TANK FARM: propellant & water deluge tanks + blast wall + pipe rack (+v side)
+    tf_dist = r_v + 22.0
+    tf_cx = vx * tf_dist
+    tf_cy = vy * tf_dist
+    # Concrete tank farm foundation slab & blast wall facing the pad
+    mb.add_box((tf_cx, tf_cy, 0.3), (48.0, 26.0, 0.6), "MI_KitConcrete", yaw_deg=yaw_deg)
+    mb.add_box(
+        (vx * (tf_dist - 14.0), vy * (tf_dist - 14.0), 3.6),
+        (50.0, 1.4, 7.2),
+        "MI_KitConcrete",
+        yaw_deg=yaw_deg,
+    )
+    if style_key == "lc39b_sls":
+        # NASA LH2 & LOX spherical storage tanks + water deluge tower
+        for u_off, mat_t in ((-14.0, "MI_KitCryo_LOX"), (14.0, "MI_KitCryo_CH4")):
+            sx = tf_cx + ux * u_off
+            sy = tf_cy + uy * u_off
+            mb.add_capsule((sx, sy, 3.0), (sx, sy, 18.0), 7.5, mat_t, segments=12)
+            mb.add_box((sx, sy, 1.5), (9.0, 9.0, 3.0), "MI_KitSteel_Painted", yaw_deg=yaw_deg)
+        mb.add_tube((tf_cx, tf_cy, 0.6), (tf_cx, tf_cy, 18.6), 4.2, "MI_KitDeluge_WaterTank", segments=12)
+    else:
+        # Horizontal LOX (3) & CH4 (3) cryo tanks + 2 vertical deluge water tanks
+        for i in range(6):
+            u_off = -20.0 + i * 7.2
+            mat_t = "MI_KitCryo_LOX" if i < 3 else "MI_KitCryo_CH4"
+            tx = tf_cx + ux * u_off
+            ty = tf_cy + uy * u_off
+            mb.add_tube(
+                (tx - vx * 8.5, ty - vy * 8.5, 3.4),
+                (tx + vx * 8.5, ty + vy * 8.5, 3.4),
+                2.1,
+                mat_t,
+                segments=10,
+            )
+            mb.add_box((tx, ty, 1.1), (2.2, 13.0, 1.6), "MI_KitConcrete", yaw_deg=yaw_deg)
+        for u_off in (21.0, 27.5):
+            wx = tf_cx + ux * u_off
+            wy = tf_cy + uy * u_off
+            mb.add_tube((wx, wy, 0.6), (wx, wy, 14.1), 2.5, "MI_KitDeluge_WaterTank", segments=10)
+    # Painted-steel cryogenic pipe rack linking tank farm to pad
+    mb.add_beam(
+        (vx * (tf_dist - 12.0), vy * (tf_dist - 12.0), 3.2),
+        (vx * (r_v - 4.0), vy * (r_v - 4.0), 3.2),
+        1.6,
+        1.0,
+        "MI_KitSteel_Painted",
+    )
+
+    # 8. BERMS: sloped earthen perimeter blast & flood berms with concrete crown caps
+    berm_u = r_u + 16.0
+    berm_v = r_v + 38.0
+    # Back berm (-u side) and side berms (+-v outer perimeter)
+    b_back_x = -ux * berm_u
+    b_back_y = -uy * berm_u
+    mb.add_box((b_back_x, b_back_y, berm_h * 0.45), (7.5, 2.0 * r_v + 28.0, berm_h * 0.9), "MI_KitBerm_Earth", yaw_deg=yaw_deg)
+    mb.add_box((b_back_x, b_back_y, berm_h * 0.95), (3.2, 2.0 * r_v + 26.0, berm_h * 0.15), "MI_KitConcrete", yaw_deg=yaw_deg)
+    for side in (-1.0, 1.0):
+        bv = berm_v if side > 0 else (r_v + 24.0)
+        bx = vx * side * bv
+        by = vy * side * bv
+        mb.add_box((bx, by, berm_h * 0.45), (2.0 * r_u + 26.0, 7.0, berm_h * 0.9), "MI_KitBerm_Earth", yaw_deg=yaw_deg)
+        mb.add_box((bx, by, berm_h * 0.95), (2.0 * r_u + 24.0, 2.8, berm_h * 0.15), "MI_KitConcrete", yaw_deg=yaw_deg)
+
+    # 9. WEAR-DRIVEN SCORCH & WEATHERED STEEL OVERLAYS
+    _add_pad_wear_overlays(mb, w, apron_h, ux, uy, yaw_deg, style_key)
+    return mb
+
+
 BUILDERS = {
     "SM_AxisProbe": build_axis_probe,
     "SM_TrussSection": build_truss_section,
@@ -2352,6 +2693,12 @@ BUILDERS = {
     "SM_Pad_LC39B_SLS": build_pad_lc39b_sls,
     "SM_Illinois_PadPair": build_illinois_pad_pair,
     "SM_Illinois_PadArray": build_illinois_pad_array,
+    "SM_PadStyle_Starbase_PadB": lambda d: build_pad_style(d, "starbase_pad_b"),
+    "SM_PadStyle_Starbase_PadA_Upgrade": lambda d: build_pad_style(d, "starbase_pad_a_upgrade"),
+    "SM_PadStyle_Florida_Starship": lambda d: build_pad_style(d, "florida_starship"),
+    "SM_PadStyle_SLC37_Construction": lambda d: build_pad_style(d, "slc37_construction"),
+    "SM_PadStyle_LC39B_SLS": lambda d: build_pad_style(d, "lc39b_sls"),
+    "SM_PadStyle_Fictional": lambda d: build_pad_style(d, "fictional"),
 }
 
 

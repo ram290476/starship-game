@@ -950,5 +950,85 @@ class TestIssue22IllinoisPads(unittest.TestCase):
         self.assertGreaterEqual(arr.bounds()[1][2], 150.0)
 
 
+
+
+class TestIssue23PadSurfaceFidelity(unittest.TestCase):
+    """Issue #23: Launch pad surface and structure fidelity across 6 data-driven pad styles."""
+
+    REQUIRED_STYLES = {
+        "starbase_pad_b": "Starbase Pad B",
+        "starbase_pad_a_upgrade": "Starbase Pad A upgrade",
+        "florida_starship": "Florida Starship",
+        "slc37_construction": "SLC-37 construction",
+        "lc39b_sls": "LC-39B SLS",
+        "fictional": "fictional",
+    }
+    CHECKLIST = (
+        "apron", "mount", "trench_deflector", "deluge_plate_and_outlets",
+        "runoff_pond", "gse_bunkers", "tank_farm", "berms",
+    )
+
+    def test_six_pad_styles_and_sites_json_mapping(self):
+        dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+        ps = dims["pad_styles23"]
+        styles = ps["styles"]
+        self.assertEqual(set(styles.keys()), set(self.REQUIRED_STYLES.keys()))
+        for k, disp in self.REQUIRED_STYLES.items():
+            self.assertEqual(styles[k]["display_name"], disp)
+            for feat in self.CHECKLIST:
+                self.assertTrue(styles[k]["features"][feat], f"{k} missing checklist feature {feat}")
+        sites_doc = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Sites.json").read_text(encoding="utf-8"))
+        for s in sites_doc["sites"]:
+            for p in s["pads"]:
+                self.assertIn(p.get("padStyle"), self.REQUIRED_STYLES, f"{s['id']}/{p['id']} padStyle")
+                self.assertIsInstance(p.get("wear"), (int, float))
+                self.assertGreaterEqual(p["wear"], 0.0)
+                self.assertLessEqual(p["wear"], 1.0)
+        lc39b = next(s for s in sites_doc["sites"] if s["id"] == "lc39b")
+        self.assertTrue(lc39b["hypothetical"])
+        self.assertIn("HYPOTHETICAL", lc39b["name"])
+        self.assertIn("HYPOTHETICAL", lc39b["fictionalNote"])
+        self.assertIsNone(lc39b["pads"][0]["tower"])
+
+    def test_pad_style_builders_materials_and_wear_monotonicity(self):
+        dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+        sys.path.insert(0, str(REPO / "tools/kit"))
+        import build_kit as bk
+        import glb as glb_mod
+
+        req_mats = {
+            "MI_KitConcrete", "MI_KitSteel_Painted", "MI_KitSteel_Weathered",
+            "MI_KitHeatStain", "MI_KitDeluge_Steel", "MI_KitWater_Pond", "MI_KitBerm_Earth",
+        }
+        for skey, spec in dims["pad_styles23"]["styles"].items():
+            part = spec["kit_part"]
+            self.assertIn(part, bk.BUILDERS)
+            mb = bk.BUILDERS[part](dims)
+            self.assertGreater(mb.triangle_count(), 500, part)
+            mats = {p.material for p in mb.primitives()}
+            self.assertTrue(req_mats.issubset(mats), f"{part} missing materials: {req_mats - mats}")
+            raw = glb_mod.build_glb_bytes(mb.primitives(), node_name=part)
+            self.assertEqual(glb_mod.validate_glb(raw)["asset"]["version"], "2.0")
+
+        # Monotonic wear progression (0.0 -> 0.5 -> 1.0)
+        scorch_counts = []
+        for w in (0.0, 0.5, 1.0):
+            mb_w = bk.build_pad_style(dims, "starbase_pad_b", wear=w)
+            sc = next((len(p.indices) // 3 for p in mb_w.primitives() if p.material == "MI_KitHeatStain"), 0)
+            scorch_counts.append(sc)
+        self.assertEqual(scorch_counts[0], 0)
+        self.assertLess(scorch_counts[0], scorch_counts[1])
+        self.assertLess(scorch_counts[1], scorch_counts[2])
+
+    def test_verification_report_and_cpp_fields(self):
+        self.assertTrue((REPO / "tools/verify/check_pad_fidelity.py").exists())
+        rep = (REPO / "docs/env-checks/issue23-pad-fidelity.md").read_text(encoding="utf-8")
+        self.assertIn("PASS (5/5 acceptance criteria)", rep)
+        self.assertIn("HYPOTHETICAL", rep)
+        h_txt = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Public/SiteData.h").read_text(encoding="utf-8")
+        self.assertIn("PadStyle", h_txt)
+        self.assertIn("Wear", h_txt)
+
+
 if __name__ == "__main__":
     unittest.main()

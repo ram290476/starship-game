@@ -23,6 +23,9 @@ struct FPadInfo
 	// Optional EnvKit variant names (empty -> fallback to procedural ALaunchTowerProp / ALaunchPadProp).
 	UPROPERTY(BlueprintReadOnly) FString TowerVariant;
 	UPROPERTY(BlueprintReadOnly) FString MountVariant;
+	// Data-driven pad surface/structure style key (issue #23) and per-pad scorch/wear [0..1].
+	UPROPERTY(BlueprintReadOnly) FString PadStyle;
+	UPROPERTY(BlueprintReadOnly) float Wear = 0.f;
 };
 
 USTRUCT(BlueprintType)

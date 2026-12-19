@@ -5273,5 +5273,900 @@
         }
       }
     ]
+  },
+  "pad_styles23": {
+    "$comment": "Issue #23 data-driven launch pad surface and structure styles. Every real-site apron polygon is extracted directly from cached OpenStreetMap ways/relations (ODbL) to stay within 3.0 m of OSM pad polygons. Fictional Illinois site carries no OSM pad polygon and is documented separately.",
+    "apron_osm_tolerance_m": {
+      "value": 3.0,
+      "unit": "m",
+      "provenance": "source: issue #23 acceptance criterion 2",
+      "method": "Max 2D boundary distance between built concrete apron and OSM pad polygon",
+      "verified": true
+    },
+    "material_classes": {
+      "concrete": {
+        "material": "MI_KitConcrete",
+        "baseColor": [
+          0.56,
+          0.54,
+          0.5
+        ],
+        "metallic": 0.0,
+        "roughness": 0.92
+      },
+      "painted_steel": {
+        "material": "MI_KitSteel_Painted",
+        "baseColor": [
+          0.26,
+          0.35,
+          0.45
+        ],
+        "metallic": 0.45,
+        "roughness": 0.44
+      },
+      "weathered_steel": {
+        "material": "MI_KitSteel_Weathered",
+        "baseColor": [
+          0.36,
+          0.21,
+          0.13
+        ],
+        "metallic": 0.65,
+        "roughness": 0.68
+      },
+      "scorch": {
+        "material": "MI_KitHeatStain",
+        "baseColor": [
+          0.06,
+          0.055,
+          0.055
+        ],
+        "metallic": 0.2,
+        "roughness": 0.82
+      }
+    },
+    "wear_model": {
+      "min_wear": {
+        "value": 0.0,
+        "unit": "ratio",
+        "provenance": "game assumption",
+        "method": "Clean freshly poured pad with zero exhaust scorch",
+        "verified": true
+      },
+      "max_wear": {
+        "value": 1.0,
+        "unit": "ratio",
+        "provenance": "game assumption",
+        "method": "Heavily launched pad with expanded scorch plume, soot streaks, and weathered steel patina",
+        "verified": true
+      },
+      "scorch_base_radius_m": {
+        "value": 10.0,
+        "unit": "m",
+        "provenance": "photo-measured",
+        "method": "Core Super Heavy / SLS exhaust impingement footprint under mount",
+        "verified": false
+      },
+      "scorch_max_radius_m": {
+        "value": 28.0,
+        "unit": "m",
+        "provenance": "photo-measured",
+        "method": "Max soot/scorch plume radius along flame trench at wear=1.0",
+        "verified": false
+      }
+    },
+    "feature_checklist_keys": [
+      "apron",
+      "mount",
+      "trench_deflector",
+      "deluge_plate_and_outlets",
+      "runoff_pond",
+      "gse_bunkers",
+      "tank_farm",
+      "berms"
+    ],
+    "styles": {
+      "starbase_pad_b": {
+        "display_name": "Starbase Pad B",
+        "site_id": "starbase",
+        "pad_ids": [
+          "B"
+        ],
+        "kit_part": "SM_PadStyle_Starbase_PadB",
+        "default_wear": {
+          "value": 0.55,
+          "unit": "ratio",
+          "provenance": "photo-measured",
+          "method": "Active OLP-2 pad with Flight 12+ launch scorch as of Dec 2026",
+          "verified": false
+        },
+        "osm_polygon_exists": true,
+        "apron_osm_file": "starbase_osm.json",
+        "apron_osm_type": "way",
+        "apron_osm_id": 1352374225,
+        "apron_osm_source": "https://www.openstreetmap.org/way/1352374225",
+        "apron_polygon_xy_m": [
+          [
+            -28.84,
+            -33.49
+          ],
+          [
+            -38.93,
+            -18.17
+          ],
+          [
+            -23.01,
+            -7.69
+          ],
+          [
+            -12.68,
+            -0.97
+          ],
+          [
+            7.01,
+            12.08
+          ],
+          [
+            17.21,
+            18.78
+          ],
+          [
+            31.29,
+            28.04
+          ],
+          [
+            41.37,
+            12.74
+          ]
+        ],
+        "apron_thickness_m": {
+          "value": 0.8,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "Reinforced concrete pad deck thickness",
+          "verified": false
+        },
+        "deluge_outlet_count": {
+          "value": 20,
+          "unit": "count",
+          "provenance": "photo-measured",
+          "method": "Perforated water-cooled steel deluge plate nozzles around Pad B deflector",
+          "verified": false
+        },
+        "runoff_pond_size_m": {
+          "value": 26.0,
+          "unit": "m",
+          "provenance": "photo-measured",
+          "method": "Starbase Pad 2 deluge retention basin width",
+          "verified": false
+        },
+        "berm_height_m": {
+          "value": 3.2,
+          "unit": "m",
+          "provenance": "photo-measured",
+          "method": "Coastal mudflat perimeter flood/blast berm height",
+          "verified": false
+        },
+        "features": {
+          "apron": true,
+          "mount": true,
+          "trench_deflector": true,
+          "deluge_plate_and_outlets": true,
+          "runoff_pond": true,
+          "gse_bunkers": true,
+          "tank_farm": true,
+          "berms": true
+        },
+        "hypothetical": false,
+        "fictional": false
+      },
+      "starbase_pad_a_upgrade": {
+        "display_name": "Starbase Pad A upgrade",
+        "site_id": "starbase",
+        "pad_ids": [
+          "A"
+        ],
+        "kit_part": "SM_PadStyle_Starbase_PadA_Upgrade",
+        "default_wear": {
+          "value": 0.35,
+          "unit": "ratio",
+          "provenance": "photo-measured",
+          "method": "OLP-1 V3 flame-trench upgrade concrete with residual legacy wear as of Dec 2026",
+          "verified": false
+        },
+        "osm_polygon_exists": true,
+        "apron_osm_file": "starbase_osm.json",
+        "apron_osm_type": "way",
+        "apron_osm_id": 1549519359,
+        "apron_osm_source": "https://www.openstreetmap.org/way/1549519359",
+        "apron_polygon_xy_m": [
+          [
+            -33.09,
+            22.08
+          ],
+          [
+            -18.71,
+            33.48
+          ],
+          [
+            -6.89,
+            18.54
+          ],
+          [
+            0.73,
+            8.84
+          ],
+          [
+            15.44,
+            -9.63
+          ],
+          [
+            23.02,
+            -19.2
+          ],
+          [
+            33.48,
+            -32.41
+          ],
+          [
+            19.13,
+            -43.8
+          ]
+        ],
+        "apron_thickness_m": {
+          "value": 0.8,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "Reinforced concrete V3 upgrade deck thickness",
+          "verified": false
+        },
+        "deluge_outlet_count": {
+          "value": 18,
+          "unit": "count",
+          "provenance": "photo-measured",
+          "method": "V3 water-cooled steel deluge plate nozzles at OLP-1",
+          "verified": false
+        },
+        "runoff_pond_size_m": {
+          "value": 24.0,
+          "unit": "m",
+          "provenance": "photo-measured",
+          "method": "OLP-1 deluge runoff retention basin width",
+          "verified": false
+        },
+        "berm_height_m": {
+          "value": 3.0,
+          "unit": "m",
+          "provenance": "photo-measured",
+          "method": "Starbase Pad 1 perimeter blast/coastal berm height",
+          "verified": false
+        },
+        "features": {
+          "apron": true,
+          "mount": true,
+          "trench_deflector": true,
+          "deluge_plate_and_outlets": true,
+          "runoff_pond": true,
+          "gse_bunkers": true,
+          "tank_farm": true,
+          "berms": true
+        },
+        "hypothetical": false,
+        "fictional": false
+      },
+      "florida_starship": {
+        "display_name": "Florida Starship",
+        "site_id": "lc39a",
+        "pad_ids": [
+          "A"
+        ],
+        "kit_part": "SM_PadStyle_Florida_Starship",
+        "default_wear": {
+          "value": 0.2,
+          "unit": "ratio",
+          "provenance": "game assumption",
+          "method": "LC-39A Starship pad newly completed / pre-orbital-launch light wear",
+          "verified": false
+        },
+        "osm_polygon_exists": true,
+        "apron_osm_file": "lc39a_osm.json",
+        "apron_osm_type": "way",
+        "apron_osm_id": 1445875982,
+        "apron_osm_source": "https://www.openstreetmap.org/way/1445875982",
+        "apron_polygon_xy_m": [
+          [
+            -37.17,
+            26.81
+          ],
+          [
+            -18.47,
+            41.09
+          ],
+          [
+            -6.04,
+            24.08
+          ],
+          [
+            1.06,
+            14.36
+          ],
+          [
+            14.6,
+            -4.17
+          ],
+          [
+            21.59,
+            -13.73
+          ],
+          [
+            33.82,
+            -30.46
+          ],
+          [
+            15.64,
+            -43.15
+          ],
+          [
+            2.93,
+            -26.32
+          ],
+          [
+            -4.54,
+            -16.43
+          ],
+          [
+            -17.5,
+            0.76
+          ],
+          [
+            -24.52,
+            10.05
+          ]
+        ],
+        "apron_thickness_m": {
+          "value": 0.9,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "KSC LC-39A Starship concrete pad deck thickness",
+          "verified": false
+        },
+        "deluge_outlet_count": {
+          "value": 20,
+          "unit": "count",
+          "provenance": "game assumption",
+          "method": "Pad B-equivalent water deluge plate outlets at LC-39A",
+          "verified": false
+        },
+        "runoff_pond_size_m": {
+          "value": 28.0,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "KSC industrial wastewater/deluge retention pond width",
+          "verified": false
+        },
+        "berm_height_m": {
+          "value": 3.5,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "KSC perimeter blast & drainage berm height",
+          "verified": false
+        },
+        "features": {
+          "apron": true,
+          "mount": true,
+          "trench_deflector": true,
+          "deluge_plate_and_outlets": true,
+          "runoff_pond": true,
+          "gse_bunkers": true,
+          "tank_farm": true,
+          "berms": true
+        },
+        "hypothetical": false,
+        "fictional": false
+      },
+      "slc37_construction": {
+        "display_name": "SLC-37 construction",
+        "site_id": "slc37",
+        "pad_ids": [
+          "A",
+          "B"
+        ],
+        "kit_part": "SM_PadStyle_SLC37_Construction",
+        "default_wear": {
+          "value": 0.12,
+          "unit": "ratio",
+          "provenance": "game assumption",
+          "method": "Active construction concrete & weathered steel formwork; no orbital launch scorch",
+          "verified": false
+        },
+        "osm_polygon_exists": true,
+        "apron_osm_file": "slc37_osm.json",
+        "apron_osm_type": "way",
+        "apron_osm_id": 1533416750,
+        "apron_osm_source": "https://www.openstreetmap.org/way/1533416750",
+        "apron_polygon_xy_m": [
+          [
+            -28.52,
+            22.61
+          ],
+          [
+            -9.81,
+            36.89
+          ],
+          [
+            42.51,
+            -34.69
+          ],
+          [
+            24.32,
+            -47.4
+          ]
+        ],
+        "apron_thickness_m": {
+          "value": 0.7,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "SLC-37A excavated concrete pad foundation slab",
+          "verified": false
+        },
+        "deluge_outlet_count": {
+          "value": 12,
+          "unit": "count",
+          "provenance": "game assumption",
+          "method": "Staged deluge manifold stubs & plate modules during construction",
+          "verified": false
+        },
+        "runoff_pond_size_m": {
+          "value": 24.0,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "SLC-37 stormwater/deluge detention basin under grading",
+          "verified": false
+        },
+        "berm_height_m": {
+          "value": 3.0,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "Graded construction perimeter berm height",
+          "verified": false
+        },
+        "features": {
+          "apron": true,
+          "mount": true,
+          "trench_deflector": true,
+          "deluge_plate_and_outlets": true,
+          "runoff_pond": true,
+          "gse_bunkers": true,
+          "tank_farm": true,
+          "berms": true
+        },
+        "hypothetical": false,
+        "fictional": false,
+        "notes": "SLC-37A matches OSM way/1533416750; SLC-37B is an unbuilt assumption pad without an OSM polygon."
+      },
+      "lc39b_sls": {
+        "display_name": "LC-39B SLS",
+        "site_id": "lc39b",
+        "pad_ids": [
+          "B"
+        ],
+        "kit_part": "SM_PadStyle_LC39B_SLS",
+        "default_wear": {
+          "value": 0.65,
+          "unit": "ratio",
+          "provenance": "photo-measured",
+          "method": "NASA SLS Artemis launch scorch along LC-39B flame trench and deflector",
+          "verified": false
+        },
+        "osm_polygon_exists": true,
+        "apron_osm_file": "lc39b_osm.json",
+        "apron_osm_type": "way",
+        "apron_osm_id": 1074042259,
+        "apron_osm_source": "https://www.openstreetmap.org/way/1074042259",
+        "apron_polygon_xy_m": [
+          [
+            -157.41,
+            -165.79
+          ],
+          [
+            -167.49,
+            -154.11
+          ],
+          [
+            -173.4,
+            -149.68
+          ],
+          [
+            -111.28,
+            -48.18
+          ],
+          [
+            -93.12,
+            -38.42
+          ],
+          [
+            -91.1,
+            -35.77
+          ],
+          [
+            -78.16,
+            -35.77
+          ],
+          [
+            -78.15,
+            -35.22
+          ],
+          [
+            -77.88,
+            -5.58
+          ],
+          [
+            -85.84,
+            -5.83
+          ],
+          [
+            -86.01,
+            27.08
+          ],
+          [
+            -78.09,
+            31.69
+          ],
+          [
+            -78.04,
+            37.94
+          ],
+          [
+            -101.76,
+            51.76
+          ],
+          [
+            -101.91,
+            59.9
+          ],
+          [
+            -86.93,
+            68.66
+          ],
+          [
+            -87.1,
+            74.33
+          ],
+          [
+            -101.96,
+            83.16
+          ],
+          [
+            -102.23,
+            101.68
+          ],
+          [
+            -81.75,
+            101.93
+          ],
+          [
+            -81.92,
+            108.94
+          ],
+          [
+            -67.95,
+            113.94
+          ],
+          [
+            -68.29,
+            148.42
+          ],
+          [
+            -58.47,
+            155.52
+          ],
+          [
+            -26.85,
+            388.5
+          ],
+          [
+            -23.34,
+            388.54
+          ],
+          [
+            27.88,
+            388.95
+          ],
+          [
+            31.46,
+            388.98
+          ],
+          [
+            73.25,
+            109.78
+          ],
+          [
+            73.26,
+            88.87
+          ],
+          [
+            55.03,
+            88.61
+          ],
+          [
+            55.12,
+            63.48
+          ],
+          [
+            73.25,
+            63.21
+          ],
+          [
+            73.28,
+            48.37
+          ],
+          [
+            73.45,
+            38.45
+          ],
+          [
+            43.82,
+            21.22
+          ],
+          [
+            43.62,
+            -13.07
+          ],
+          [
+            73.32,
+            -30.38
+          ],
+          [
+            73.34,
+            -68.8
+          ],
+          [
+            52.24,
+            -90.81
+          ],
+          [
+            34.04,
+            -90.98
+          ],
+          [
+            23.04,
+            -67.87
+          ],
+          [
+            20.54,
+            -69.26
+          ],
+          [
+            19.52,
+            -69.87
+          ],
+          [
+            15.75,
+            -71.48
+          ],
+          [
+            7.34,
+            -53.82
+          ],
+          [
+            -10.3,
+            -53.81
+          ],
+          [
+            -28.4,
+            -91.42
+          ],
+          [
+            -40.1,
+            -91.2
+          ],
+          [
+            -56.84,
+            -103.57
+          ]
+        ],
+        "trench_osm_id": 1218169056,
+        "trench_osm_source": "https://www.openstreetmap.org/way/1218169056",
+        "trench_polygon_xy_m": [
+          [
+            -10.91,
+            11.98
+          ],
+          [
+            7.33,
+            12.0
+          ],
+          [
+            7.31,
+            -8.95
+          ],
+          [
+            7.29,
+            -25.43
+          ],
+          [
+            7.3,
+            -30.39
+          ],
+          [
+            7.34,
+            -53.82
+          ],
+          [
+            15.75,
+            -71.48
+          ],
+          [
+            42.53,
+            -130.61
+          ],
+          [
+            28.97,
+            -131.27
+          ],
+          [
+            17.97,
+            -131.24
+          ],
+          [
+            -18.82,
+            -131.14
+          ],
+          [
+            -32.84,
+            -131.05
+          ],
+          [
+            -46.96,
+            -130.97
+          ],
+          [
+            -28.4,
+            -91.42
+          ],
+          [
+            -10.3,
+            -53.81
+          ],
+          [
+            -10.52,
+            -30.21
+          ],
+          [
+            -10.7,
+            -11.01
+          ]
+        ],
+        "apron_thickness_m": {
+          "value": 1.2,
+          "unit": "m",
+          "provenance": "source: https://www.openstreetmap.org/way/1074042259",
+          "method": "Elevated concrete LC-39B hardstand deck",
+          "verified": true
+        },
+        "deluge_outlet_count": {
+          "value": 16,
+          "unit": "count",
+          "provenance": "source: https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B",
+          "method": "NASA IOP/SSWS rainbird & under-ML deluge outlets",
+          "verified": false
+        },
+        "runoff_pond_size_m": {
+          "value": 34.0,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "KSC LC-39B flame-trench deluge runoff holding pond",
+          "verified": false
+        },
+        "berm_height_m": {
+          "value": 5.5,
+          "unit": "m",
+          "provenance": "photo-measured",
+          "method": "LC-39B sloped perimeter embankment berm",
+          "verified": false
+        },
+        "features": {
+          "apron": true,
+          "mount": true,
+          "trench_deflector": true,
+          "deluge_plate_and_outlets": true,
+          "runoff_pond": true,
+          "gse_bunkers": true,
+          "tank_farm": true,
+          "berms": true
+        },
+        "hypothetical": true,
+        "hypothetical_banner": "HYPOTHETICAL for Starship \u2014 real NASA SLS/Artemis pad",
+        "fictional": false
+      },
+      "fictional": {
+        "display_name": "fictional",
+        "site_id": "illinois",
+        "pad_ids": [
+          "P1A",
+          "P1B",
+          "P2A",
+          "P2B",
+          "P3A",
+          "P3B",
+          "P4A",
+          "P4B",
+          "P5A",
+          "P5B"
+        ],
+        "kit_part": "SM_PadStyle_Fictional",
+        "default_wear": {
+          "value": 0.5,
+          "unit": "ratio",
+          "provenance": "game assumption",
+          "method": "Fictional Illinois 10-pad array nominal cadence wear (per-pad range 0.10-0.88 in Sites.json)",
+          "verified": true
+        },
+        "osm_polygon_exists": false,
+        "apron_osm_file": null,
+        "apron_osm_type": null,
+        "apron_osm_id": null,
+        "apron_osm_source": "fictional_concept_inspired_by_louisiana_renders (no real OSM pad polygon exists)",
+        "apron_polygon_xy_m": [
+          [
+            -32.0,
+            -36.0
+          ],
+          [
+            32.0,
+            -36.0
+          ],
+          [
+            32.0,
+            36.0
+          ],
+          [
+            -32.0,
+            36.0
+          ]
+        ],
+        "apron_thickness_m": {
+          "value": 0.8,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "Schematic 64x72 m concrete pad deck for Illinois fictional array",
+          "verified": true
+        },
+        "deluge_outlet_count": {
+          "value": 20,
+          "unit": "count",
+          "provenance": "game assumption",
+          "method": "Pad B-equivalent water deluge plate outlets per fictional pad",
+          "verified": true
+        },
+        "runoff_pond_size_m": {
+          "value": 26.0,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "Shared stormwater/deluge retention basin per fictional pad",
+          "verified": true
+        },
+        "berm_height_m": {
+          "value": 3.0,
+          "unit": "m",
+          "provenance": "game assumption",
+          "method": "Inland blast & acoustic perimeter berm height",
+          "verified": true
+        },
+        "features": {
+          "apron": true,
+          "mount": true,
+          "trench_deflector": true,
+          "deluge_plate_and_outlets": true,
+          "runoff_pond": true,
+          "gse_bunkers": true,
+          "tank_farm": true,
+          "berms": true
+        },
+        "hypothetical": false,
+        "fictional": true,
+        "fictional_label": "Fictional \u2014 inspired by SpaceX's Louisiana concept"
+      }
+    }
   }
 }
