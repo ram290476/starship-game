@@ -12,7 +12,7 @@ class UInputMappingContext;
 struct FInputActionValue;
 
 UENUM()
-enum class EMenuRow : uint8 { Vehicle, Destination, Site, Pad, Fly, Count };
+enum class EMenuRow : uint8 { Vehicle, Mission, Destination, Site, Pad, Fly, Count };
 
 UCLASS()
 class STARSHIPLANDING_API AStarshipPlayerController : public APlayerController

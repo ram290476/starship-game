@@ -1162,5 +1162,26 @@ class TestIssue25TelemetryOverlay(unittest.TestCase):
         self.assertTrue(report_md.exists(), "issue26 verification report missing")
 
 
+
+    def test_issue27_ship_full_flight_verification(self):
+        sys.path.insert(0, str(REPO / "tools/verify"))
+        import check_ship_full_flight as sf
+        res = sf.verify_all(write_report=False)
+        self.assertTrue(res["all_pass"], f"Issue #27 criteria failed: {res['criteria']}")
+        self.assertEqual(res["suite"]["autopilot_runs"], 42)
+        self.assertEqual(res["suite"]["failures"], 0)
+        self.assertEqual(res["total_mismatches"], 0)
+        self.assertGreater(res["total_frames"], 10000)
+        for run_id, expected_outcome in (("pad_landing", "Landed"), ("tower_catch", "Caught")):
+            r = res["runs"][run_id]
+            self.assertEqual(r["outcome"], expected_outcome)
+            self.assertEqual(r["engine_seq"], [6, 0, 3, 2, 1, 0])
+            self.assertLessEqual(abs(r["belly_mean_tilt_deg"] - 60.0), 5.0)
+            self.assertLessEqual(abs(r["belly_mean_aoa_deg"] - 60.0), 5.0)
+        report_md = REPO / "docs/env-checks/issue27-ship-full-flight.md"
+        self.assertTrue(report_md.exists(), "issue27 verification report missing")
+        self.assertIn("game assumption", report_md.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

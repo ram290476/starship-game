@@ -117,6 +117,7 @@ void AStarshipPlayerController::OnNav(int32 DRow, int32 DValue)
 	switch (MenuRow)
 	{
 	case EMenuRow::Vehicle: MenuSelection.Vehicle = Cycle({ TEXT("booster"), TEXT("ship") }, MenuSelection.Vehicle); break;
+	case EMenuRow::Mission: MenuSelection.Mission = Cycle({ TEXT("descent"), TEXT("full") }, MenuSelection.Mission); break;
 	case EMenuRow::Destination: MenuSelection.Body = Cycle({ TEXT("earth"), TEXT("moon"), TEXT("mars") }, MenuSelection.Body); break;
 	case EMenuRow::Site:
 	{

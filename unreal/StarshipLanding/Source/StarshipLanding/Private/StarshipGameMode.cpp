@@ -43,7 +43,9 @@ namespace StarshipGameModePrivate
 
 FString FFlightSelection::ToOptions() const
 {
-	return FString::Printf(TEXT("?Site=%s?Pad=%s?Vehicle=%s?Dest=%s"), *SiteId, *PadId, *Vehicle, *Body);
+	FString Opt = FString::Printf(TEXT("?Site=%s?Pad=%s?Vehicle=%s?Dest=%s"), *SiteId, *PadId, *Vehicle, *Body);
+	if (Mission == TEXT("full")) { Opt += TEXT("?Mission=full"); }
+	return Opt;
 }
 
 FFlightSelection FFlightSelection::FromOptions(const FString& Options)
@@ -53,10 +55,12 @@ FFlightSelection FFlightSelection::FromOptions(const FString& Options)
 	const FString Pad = UGameplayStatics::ParseOption(Options, TEXT("Pad"));
 	const FString Vehicle = UGameplayStatics::ParseOption(Options, TEXT("Vehicle"));
 	const FString Dest = UGameplayStatics::ParseOption(Options, TEXT("Dest"));
+	const FString Mission = UGameplayStatics::ParseOption(Options, TEXT("Mission"));
 	if (!Site.IsEmpty()) { Out.SiteId = Site.ToLower(); }
 	if (!Pad.IsEmpty()) { Out.PadId = Pad; }
 	if (!Vehicle.IsEmpty()) { Out.Vehicle = Vehicle.ToLower(); }
 	if (!Dest.IsEmpty()) { Out.Body = Dest.ToLower(); }
+	if (!Mission.IsEmpty()) { Out.Mission = Mission.ToLower(); }
 	return Out;
 }
 
@@ -132,8 +136,10 @@ void AStarshipGameMode::HandleStartingNewPlayer_Implementation(APlayerController
 	double PadX = 0, PadZ = 0;
 	PadToFlightCore(Pad, PadX, PadZ);
 	const FlightCore::EVehicle Vehicle = Selection.Vehicle == TEXT("ship") ? FlightCore::EVehicle::Ship : FlightCore::EVehicle::Booster;
-	const FlightCore::FScenario Scenario = FlightCore::MakeScenario(Vehicle, ParseBody(Selection.Body), PadX, PadZ,
-		Pad && Pad->bHasTower, Pad && Pad->bShipCatch);
+	const bool bShipFullFlight = (Vehicle == FlightCore::EVehicle::Ship) && (Selection.Mission == TEXT("full"));
+	const FlightCore::FScenario Scenario = bShipFullFlight
+		? FlightCore::MakeShipFullFlightScenario(ParseBody(Selection.Body), PadX, PadZ, Pad && Pad->bHasTower, Pad && Pad->bShipCatch)
+		: FlightCore::MakeScenario(Vehicle, ParseBody(Selection.Body), PadX, PadZ, Pad && Pad->bHasTower, Pad && Pad->bShipCatch);
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

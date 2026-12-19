@@ -25,6 +25,7 @@ namespace FlightCore
 
 	enum class EBody { Earth, Moon, Mars };
 	enum class EVehicle { Ship, Booster };
+	enum class EMissionMode { Descent, ShipFullFlight };
 
 	struct FVec3 { double X = 0, Y = 0, Z = 0; };
 	struct FQuat4 { double W = 1, X = 0, Y = 0, Z = 0; };
@@ -123,6 +124,8 @@ namespace FlightCore
 		double GimbalX = 0;
 		double GimbalZ = 0;
 		double RcsX = 0, RcsY = 0, RcsZ = 0;
+		// When true, StepVehicle permits up to V.EngineCount (e.g. Ship 6-engine ascent: 3 SL + 3 RVac).
+		bool bAllowFullCluster = false;
 	};
 
 	struct FKinematics
@@ -175,6 +178,7 @@ namespace FlightCore
 		double TargetZ = 0;
 		double TargetBaseAlt = 0;
 		bool bCatch = false;
+		EMissionMode MissionMode = EMissionMode::Descent;
 	};
 
 	// Suicide-burn guidance plus a rate-command attitude loop (port of src/physics/autopilot.ts).
@@ -185,10 +189,15 @@ namespace FlightCore
 		FControl Act(const FState& S, std::string& OutPhase);
 	private:
 		void PickThrottle(double DesiredThrust, double ThrustPerEngine, int& OutEngines, double& OutThrottle);
+		FControl ActShipFullFlight(const FState& S, std::string& OutPhase);
 		FVec3 RcsCommand(const FState& S, const FVec3& Nose, const FVec3& DesiredUp, double Mass) const;
+		enum class EShipFullFlightStage { Ascent, Coast, BellyFlop, Flip3, Burn2, Burn1 };
 		FGuidanceTarget Target;
 		long long Tick = 0;
 		int Flipping = -1; // -1 unset, 0 no, 1 yes
+		EShipFullFlightStage FullFlightStage = EShipFullFlightStage::Ascent;
+		long long StageTicks = 0;
+		bool bFlipComplete = false;
 	};
 
 	// Scenario: where and how the terminal descent starts.
@@ -197,6 +206,7 @@ namespace FlightCore
 		EVehicle VehicleId = EVehicle::Ship;
 		EBody BodyId = EBody::Earth;
 		FVehicleConstants Vehicle{};
+		EMissionMode MissionMode = EMissionMode::Descent;
 		bool bCatch = false;
 		double TargetX = 0;
 		double TargetZ = 0;
@@ -209,6 +219,9 @@ namespace FlightCore
 	// Earth catches: Super Heavy at any tower; the ship only where a source says the tower can catch it
 	// (Starbase Pad B / OLP-2: https://en.wikipedia.org/wiki/SpaceX_Starbase).
 	FScenario MakeScenario(EVehicle Vehicle, EBody Body, double PadX, double PadZ, bool bPadHasTower, bool bPadShipCatch);
+	// Full-flight Ship mission (#27): pad launch (6 engines: 3 SL + 3 RVac) -> coast/apogee (0) ->
+	// entry belly-flop near 60 deg (0) -> flip & landing burn (3 -> 2 -> 1 SL) -> pad landing or catch (0).
+	FScenario MakeShipFullFlightScenario(EBody Body, double PadX, double PadZ, bool bPadHasTower, bool bPadShipCatch);
 
 	enum class EOutcome { Flying, Touchdown, HardImpact, Catch, MissedChopsticks, TimedOut };
 	const char* OutcomeName(EOutcome O);
@@ -237,6 +250,7 @@ namespace FlightCore
 		std::string Phase = "init";
 		double Time = 0;
 		double Hold = 0;
+		bool bArmedForLanding = true;
 		EOutcome Outcome = EOutcome::Flying;
 	};
 

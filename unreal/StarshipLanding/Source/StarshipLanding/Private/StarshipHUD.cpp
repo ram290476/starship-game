@@ -108,6 +108,8 @@ void AStarshipHUD::DrawMenu()
 			!bActive ? FLinearColor(0.5f, 0.5f, 0.5f) : (bSel ? Accent : FLinearColor::White));
 	};
 	Row(EMenuRow::Vehicle, TEXT("Vehicle"), Sel.Vehicle == TEXT("ship") ? TEXT("Starship (ship, Block 3)") : TEXT("Super Heavy (booster, Block 3)"), true);
+	const bool bShipSel = Sel.Vehicle == TEXT("ship");
+	Row(EMenuRow::Mission, TEXT("Mission"), (bShipSel && Sel.Mission == TEXT("full")) ? TEXT("Full Flight (pad launch -> 60 deg belly-flop -> flip -> landing)") : TEXT("Terminal Descent"), bShipSel);
 	Row(EMenuRow::Destination, TEXT("Destination"), Dest ? Dest->Name : Sel.Body, true);
 	FString SiteLabel = Site ? Site->Name : TEXT("?");
 	if (Site && Site->bFictional) { SiteLabel += TEXT("  [FICTIONAL]"); }
