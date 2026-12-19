@@ -83,6 +83,22 @@
       "resolution_m": 1
     },
     {
+      "id": "illinois",
+      "kind": "earth",
+      "name": "Illinois fictional pads site, Piatt/Champaign County, IL (Fictional \u2014 inspired by SpaceX's Louisiana concept)",
+      "center": {
+        "lat": 40.05,
+        "lon": -88.45
+      },
+      "ref": {
+        "lat": 40.05,
+        "lon": -88.45,
+        "note": "Chosen fictional site centre, central Illinois ~40.05N -88.45W (issue #22 decision, Dec 17, 2026, https://github.com/ram290476/starship-game/issues/22); no real pad exists"
+      },
+      "size_px": 4033,
+      "resolution_m": 1
+    },
+    {
       "id": "moon_site01",
       "kind": "moon",
       "name": "Moon, south pole LOLA Site 01 (connecting ridge)",

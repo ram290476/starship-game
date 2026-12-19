@@ -2231,6 +2231,89 @@ def build_pad_lc39b_sls(dims: dict) -> MeshBuilder:
     return mb
 
 
+# ---------------------------------------------------------------------------
+# Issue #22: Illinois fictional 10-pad array (five pairs, per-pair tank farms)
+# Fictional - inspired by SpaceX's Louisiana concept. All coordinates are schematic
+# metres (kit X east, kit Y south) from the illinois site origin, provenance
+# fictional_concept_inspired_by_louisiana_renders.
+# ---------------------------------------------------------------------------
+
+def _merge_mesh_yaw(dst: MeshBuilder, src: MeshBuilder, dx: float, dy: float, dz: float, yaw_deg: float) -> None:
+    """Copy src into dst rotated by yaw about +Z, then translated."""
+    a = math.radians(yaw_deg)
+    c, sn = math.cos(a), math.sin(a)
+    for prim in src.primitives():
+        dslot = dst.slot(prim.material)
+        base = len(dslot.positions)
+        for px, py, pz in prim.positions:
+            dslot.positions.append((px * c - py * sn + dx, px * sn + py * c + dy, pz + dz))
+        for nx, ny, nz in prim.normals:
+            dslot.normals.append((nx * c - ny * sn, nx * sn + ny * c, nz))
+        dslot.indices.extend(i + base for i in prim.indices)
+
+
+def _add_illinois_pair(mb: MeshBuilder, lay: dict, pair: dict, tower: MeshBuilder, olm: MeshBuilder) -> None:
+    tf = pair["tankFarm"]
+    px = float(tf["x"])
+    tz = float(tf["z"])
+    tdx, tdz = lay["towerOffsetFromPadM"]
+    aw, ah = lay["padApronSizeM"]
+    pads = {p["id"]: p for p in lay["pads"]}
+    road_z = float(lay["roads"]["mainCauseway"]["from"][1])
+    z_b = float(pads[pair["pads"][1]]["position"]["z"])
+    # Per-pair north-south service road: tank farm -> causeway -> pad A -> pad B
+    _add_road_polyline(mb, [(px, tz + 30.0, 0.0), (px, z_b + 60.0, 0.0)], float(lay["roads"]["pairSpurs"]["widthM"]), add_stripes=False)
+    # Dedicated propellant tank farm shared by the pair
+    tw, th = tf["sizeM"]
+    mb.add_box((px, tz, 0.1), (tw, th, 0.2), "MI_KitConcrete")
+    mb.add_box((px, tz - th * 0.5, 0.9), (tw, 0.6, 1.8), "MI_KitSteel_Dark")
+    mb.add_box((px, tz + th * 0.5, 0.9), (tw, 0.6, 1.8), "MI_KitSteel_Dark")
+    for k in range(int(tf["verticalTanks"])):
+        _add_vertical_cryo_tank(mb, px - 33.0 + k * 22.0, tz - 12.0, 9.0, 32.0, segments=12)
+    for k in range(int(tf["horizontalTanks"])):
+        _add_horizontal_cryo_tank(mb, px - 18.0 + k * 36.0, tz + 17.0, 26.0, 4.0, 0.0, 1.2, "MI_KitCryo_LOX", segments=10)
+    # Pipe rack from the tank farm toward the pads
+    mb.add_beam((px + 14.0, tz + th * 0.5, 3.0), (px + 14.0, road_z, 3.0), 1.2, 1.2, "MI_KitSteel_Painted")
+    for pad_id in pair["pads"]:
+        p = pads[pad_id]["position"]
+        x, z = float(p["x"]), float(p["z"])
+        mb.add_box((x, z, 0.15), (aw, ah, 0.3), "MI_KitConcrete")
+        _merge_mesh(mb, olm, x, z, 0.3)
+        # Starbase Tower 2 kit, yawed so the chopsticks face south toward the pad
+        _merge_mesh_yaw(mb, tower, x + float(tdx), z + float(tdz), 0.0, 90.0)
+
+
+def _illinois_layout(dims: dict) -> dict:
+    lay = dict(dims["illinois_pads22"])
+    return lay
+
+
+def build_illinois_pad_pair(dims: dict) -> MeshBuilder:
+    """SM_Illinois_PadPair: pair 1 (P1A/P1B + shared tank farm TF1 + towers), recentred on the pair axis."""
+    lay = _illinois_layout(dims)
+    mb = MeshBuilder()
+    pair = lay["pairs"][0]
+    _add_illinois_pair(mb, lay, pair, _build_florida_tower_from_t2(dims, "lc39a_t1"), build_olm_pad_b(dims))
+    out = MeshBuilder()
+    _merge_mesh(out, mb, -float(pair["tankFarm"]["x"]), 0.0, 0.0)
+    return out
+
+
+def build_illinois_pad_array(dims: dict) -> MeshBuilder:
+    """SM_Illinois_PadArray: all five pairs (10 pads, 10 towers, 5 tank farms) and the service causeways."""
+    lay = _illinois_layout(dims)
+    mb = MeshBuilder()
+    tower = _build_florida_tower_from_t2(dims, "lc39a_t1")
+    olm = build_olm_pad_b(dims)
+    roads = lay["roads"]
+    for key in ("mainCauseway", "westAccess"):
+        r = roads[key]
+        _add_road_polyline(mb, [tuple(r["from"]) + (0.0,), tuple(r["to"]) + (0.0,)], float(r["widthM"]))
+    for pair in lay["pairs"]:
+        _add_illinois_pair(mb, lay, pair, tower, olm)
+    return mb
+
+
 BUILDERS = {
     "SM_AxisProbe": build_axis_probe,
     "SM_TrussSection": build_truss_section,
@@ -2267,6 +2350,8 @@ BUILDERS = {
     "SM_Pad_LC39A_Starship": build_pad_lc39a_starship,
     "SM_Pad_SLC37_Starship": build_pad_slc37_starship,
     "SM_Pad_LC39B_SLS": build_pad_lc39b_sls,
+    "SM_Illinois_PadPair": build_illinois_pad_pair,
+    "SM_Illinois_PadArray": build_illinois_pad_array,
 }
 
 

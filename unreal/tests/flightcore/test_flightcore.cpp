@@ -97,7 +97,7 @@ static void TestAutopilotMatrix()
 		{ "lc39b/B", 0, 0, false, false }, // NASA SLS pad; Starship use is hypothetical, no tower catch
 		{ "slc37/A", 24.85, 1.15, true, false },
 		{ "slc37/B", -700, -40, true, false },
-		{ "illinois/3", 0, -180, false, false },
+		{ "illinois/P3A", 1204, -16, true, false }, // fictional Illinois 10-pad array (issue #22), Tower 2 kit, booster catch only
 	};
 	const EVehicle Vehicles[] = { EVehicle::Ship, EVehicle::Booster };
 	const EBody Bodies[] = { EBody::Earth, EBody::Moon, EBody::Mars };

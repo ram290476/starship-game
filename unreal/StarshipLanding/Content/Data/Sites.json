@@ -318,151 +318,523 @@
       "id": "illinois",
       "name": "Illinois (Fictional \u2014 inspired by SpaceX's Louisiana concept)",
       "fictional": true,
-      "fictionalNote": "Fictional \u2014 inspired by SpaceX's Louisiana concept. No official SpaceX render of an Illinois pad exists; the published 10-pad renders are for Starbase, Louisiana (https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana). Default real-Illinois terrain location chosen: Piatt/Champaign County, central Illinois (~40.05\u00b0N, -88.45\u00b0W, flat open prairie with 1 m USGS 3DEP and NAIP coverage).",
+      "fictionalNote": "Fictional \u2014 inspired by SpaceX's Louisiana concept. No official SpaceX render of an Illinois pad exists; the published 10-pad renders are for Starbase, Louisiana (https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana). Not affiliated with or endorsed by SpaceX. Real terrain: Piatt/Champaign County, central Illinois (40.05N, -88.45W), USGS 3DEP + NAIP.",
       "level": "L_Illinois_Fictional",
-      "terrainId": "",
-      "origin": null,
+      "terrainId": "illinois",
+      "origin": {
+        "lat": 40.05,
+        "lon": -88.45,
+        "source": "https://github.com/ram290476/starship-game/issues/22",
+        "note": "Chosen fictional site centre in central Illinois (issue #22, Dec 17, 2026); the pad layout itself is fictional"
+      },
       "pads": [
         {
-          "id": "1",
-          "name": "Fictional pad 1",
+          "id": "P1A",
+          "name": "Fictional pad P1A (pair 1)",
+          "pair": "pair1",
           "position": {
-            "x": -560,
-            "z": -180,
-            "note": "Fictional layout"
+            "x": 664,
+            "z": -16,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0502413,
+            "lon": -88.442221,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 664,
+              "z": -52.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0505655,
+              "lon": -88.4422278
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "2",
-          "name": "Fictional pad 2",
+          "id": "P1B",
+          "name": "Fictional pad P1B (pair 1)",
+          "pair": "pair1",
           "position": {
-            "x": -280,
-            "z": -180,
-            "note": "Fictional layout"
+            "x": 664,
+            "z": 244,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0478995,
+            "lon": -88.4421716,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 664,
+              "z": 208.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0482237,
+              "lon": -88.4421784
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "3",
-          "name": "Fictional pad 3",
+          "id": "P2A",
+          "name": "Fictional pad P2A (pair 2)",
+          "pair": "pair2",
           "position": {
-            "x": 0,
-            "z": -180,
-            "note": "Fictional layout"
+            "x": 934,
+            "z": -16,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0502806,
+            "lon": -88.4390566,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 934,
+              "z": -52.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0506049,
+              "lon": -88.4390634
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "4",
-          "name": "Fictional pad 4",
+          "id": "P2B",
+          "name": "Fictional pad P2B (pair 2)",
+          "pair": "pair2",
           "position": {
-            "x": 280,
-            "z": -180,
-            "note": "Fictional layout"
+            "x": 934,
+            "z": 244,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0479388,
+            "lon": -88.4390073,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 934,
+              "z": 208.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0482631,
+              "lon": -88.4390141
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "5",
-          "name": "Fictional pad 5",
+          "id": "P3A",
+          "name": "Fictional pad P3A (pair 3)",
+          "pair": "pair3",
           "position": {
-            "x": 560,
-            "z": -180,
-            "note": "Fictional layout"
+            "x": 1204,
+            "z": -16,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0503199,
+            "lon": -88.4358922,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 1204,
+              "z": -52.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0506441,
+              "lon": -88.435899
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "6",
-          "name": "Fictional pad 6",
+          "id": "P3B",
+          "name": "Fictional pad P3B (pair 3)",
+          "pair": "pair3",
           "position": {
-            "x": -560,
-            "z": 180,
-            "note": "Fictional layout"
+            "x": 1204,
+            "z": 244,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0479781,
+            "lon": -88.435843,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 1204,
+              "z": 208.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0483023,
+              "lon": -88.4358498
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "7",
-          "name": "Fictional pad 7",
+          "id": "P4A",
+          "name": "Fictional pad P4A (pair 4)",
+          "pair": "pair4",
           "position": {
-            "x": -280,
-            "z": 180,
-            "note": "Fictional layout"
+            "x": 1474,
+            "z": -16,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0503591,
+            "lon": -88.4327277,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 1474,
+              "z": -52.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0506833,
+              "lon": -88.4327345
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "8",
-          "name": "Fictional pad 8",
+          "id": "P4B",
+          "name": "Fictional pad P4B (pair 4)",
+          "pair": "pair4",
           "position": {
-            "x": 0,
-            "z": 180,
-            "note": "Fictional layout"
+            "x": 1474,
+            "z": 244,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0480173,
+            "lon": -88.4326787,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 1474,
+              "z": 208.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0483415,
+              "lon": -88.4326855
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "9",
-          "name": "Fictional pad 9",
+          "id": "P5A",
+          "name": "Fictional pad P5A (pair 5)",
+          "pair": "pair5",
           "position": {
-            "x": 280,
-            "z": 180,
-            "note": "Fictional layout"
+            "x": 1744,
+            "z": -16,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0503982,
+            "lon": -88.4295633,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 1744,
+              "z": -52.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0507224,
+              "lon": -88.4295701
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         },
         {
-          "id": "10",
-          "name": "Fictional pad 10",
+          "id": "P5B",
+          "name": "Fictional pad P5B (pair 5)",
+          "pair": "pair5",
           "position": {
-            "x": 560,
-            "z": 180,
-            "note": "Fictional layout"
+            "x": 1744,
+            "z": 244,
+            "note": "Fictional layout (fictional_concept_inspired_by_louisiana_renders); open farmland east of County Road 100 East"
           },
-          "tower": null,
+          "wgs84": {
+            "lat": 40.0480564,
+            "lon": -88.4295144,
+            "note": "Derived from schematic x/z via the illinois tile EPSG:32616 grid; fictional"
+          },
+          "tower": {
+            "position": {
+              "x": 1744,
+              "z": 208.0,
+              "note": "Fictional: tower 36 m north of the pad centre, Starbase Tower 2 / Pad 2 kit"
+            },
+            "wgs84": {
+              "lat": 40.0483806,
+              "lon": -88.4295212
+            },
+            "heightM": 144.5,
+            "heightSource": "fictional: reuses Starbase Tower 2 kit height 144.5 m (starbase_t2_asbuilt)"
+          },
           "shipCatchSource": "",
-          "status": "Fictional",
-          "statusSource": ""
+          "status": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+          "statusSource": "",
+          "towerVariant": "starbase_t2_asbuilt",
+          "mountVariant": "starbase_olm2_asbuilt",
+          "provenance": "fictional_concept_inspired_by_louisiana_renders"
         }
       ],
       "tankFarm": {
-        "x": -860,
-        "z": 0,
-        "note": "Fictional"
+        "x": 664,
+        "z": -276,
+        "note": "Fictional: pair 1 tank farm TF1 (first of five per-pair tank farms; see padPairs)",
+        "provenance": "fictional_concept_inspired_by_louisiana_renders"
       },
       "sources": [
-        "https://www.spacex.com/sites"
+        "https://www.spacex.com/sites",
+        "https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana"
       ],
-      "hypothetical": false
+      "hypothetical": false,
+      "fictionalLabel": "Fictional \u2014 inspired by SpaceX's Louisiana concept",
+      "padPairs": [
+        {
+          "id": "pair1",
+          "pads": [
+            "P1A",
+            "P1B"
+          ],
+          "tankFarm": {
+            "id": "TF1",
+            "x": 664,
+            "z": -276,
+            "wgs84": {
+              "lat": 40.052583,
+              "lon": -88.4422703
+            },
+            "sizeM": [
+              96.0,
+              64.0
+            ],
+            "verticalTanks": 4,
+            "horizontalTanks": 2,
+            "note": "Fictional dedicated propellant tank farm shared by P1A and P1B",
+            "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          }
+        },
+        {
+          "id": "pair2",
+          "pads": [
+            "P2A",
+            "P2B"
+          ],
+          "tankFarm": {
+            "id": "TF2",
+            "x": 934,
+            "z": -276,
+            "wgs84": {
+              "lat": 40.0526224,
+              "lon": -88.4391058
+            },
+            "sizeM": [
+              96.0,
+              64.0
+            ],
+            "verticalTanks": 4,
+            "horizontalTanks": 2,
+            "note": "Fictional dedicated propellant tank farm shared by P2A and P2B",
+            "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          }
+        },
+        {
+          "id": "pair3",
+          "pads": [
+            "P3A",
+            "P3B"
+          ],
+          "tankFarm": {
+            "id": "TF3",
+            "x": 1204,
+            "z": -276,
+            "wgs84": {
+              "lat": 40.0526617,
+              "lon": -88.4359413
+            },
+            "sizeM": [
+              96.0,
+              64.0
+            ],
+            "verticalTanks": 4,
+            "horizontalTanks": 2,
+            "note": "Fictional dedicated propellant tank farm shared by P3A and P3B",
+            "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          }
+        },
+        {
+          "id": "pair4",
+          "pads": [
+            "P4A",
+            "P4B"
+          ],
+          "tankFarm": {
+            "id": "TF4",
+            "x": 1474,
+            "z": -276,
+            "wgs84": {
+              "lat": 40.0527009,
+              "lon": -88.4327768
+            },
+            "sizeM": [
+              96.0,
+              64.0
+            ],
+            "verticalTanks": 4,
+            "horizontalTanks": 2,
+            "note": "Fictional dedicated propellant tank farm shared by P4A and P4B",
+            "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          }
+        },
+        {
+          "id": "pair5",
+          "pads": [
+            "P5A",
+            "P5B"
+          ],
+          "tankFarm": {
+            "id": "TF5",
+            "x": 1744,
+            "z": -276,
+            "wgs84": {
+              "lat": 40.05274,
+              "lon": -88.4296123
+            },
+            "sizeM": [
+              96.0,
+              64.0
+            ],
+            "verticalTanks": 4,
+            "horizontalTanks": 2,
+            "note": "Fictional dedicated propellant tank farm shared by P5A and P5B",
+            "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          }
+        }
+      ],
+      "serviceRoads": {
+        "mainCauseway": {
+          "from": [
+            544.0,
+            -146.0
+          ],
+          "to": [
+            1864.0,
+            -146.0
+          ],
+          "widthM": 14.0,
+          "note": "Fictional east-west service causeway north of the pad rows, linking all five pairs"
+        },
+        "westAccess": {
+          "from": [
+            544.0,
+            -146.0
+          ],
+          "to": [
+            446.0,
+            -146.0
+          ],
+          "widthM": 12.0,
+          "note": "Fictional access road west to County Road 100 East (OSM way/1181709447)"
+        },
+        "pairSpurs": {
+          "widthM": 10.0,
+          "note": "Fictional north-south service road per pair from its tank farm through pads A and B"
+        },
+        "provenance": "fictional_concept_inspired_by_louisiana_renders"
+      },
+      "layoutProvenance": "fictional_concept_inspired_by_louisiana_renders"
     }
   ],
   "destinations": [

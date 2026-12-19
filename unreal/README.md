@@ -16,7 +16,7 @@ engine yet. See "What is verified" at the end before you rely on it.
 | KSC LC-39A, FL (`lc39a`) | SpaceX Starship pad; tower ready for pre-flight testing (Nov 16, 2026, per Sites.json source) | 2017 px at 1 m | sourced |
 | KSC LC-39B, FL (`lc39b`) | **NASA's SLS pad** (operator NASA; last launch Artemis II, Apr 1 2026, per [Wikipedia](https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B)). No public source found says SpaceX uses or plans 39B for Starship | 2017 px at 1 m, centred on 28.62722 N, 80.62083 W (Wikipedia infobox) | **HYPOTHETICAL** (banner in menu and HUD; pad landing only, no tower) |
 | Cape Canaveral SLC-37, FL (`slc37`) | Future SpaceX Starship pads 37A/37B (under construction / renovation) | 2017 px at 1 m | sourced |
-| Illinois (`illinois`) | No public source | none | **FICTIONAL** |
+| Illinois (`illinois`) | Fictional 10-pad array (five pairs `P1A/P1B`..`P5A/P5B`, each pair with its own tank farm and Starbase Tower 2 / Pad 2 kit towers) on real central Illinois farmland, Piatt/Champaign County (~40.05°N, -88.45°W) | `illinois` 4033 px at 1 m, EPSG:32616 (flat fallback until the tile is built) | **Fictional — inspired by SpaceX's Louisiana concept** |
 | Moon | LOLA south-pole Site 01 (connecting ridge) | 2017 px at 5 m (10 km) | — |
 | Mars | Jezero crater | 4033 px at 1 m | — |
 

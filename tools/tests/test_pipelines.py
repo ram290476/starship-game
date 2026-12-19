@@ -101,7 +101,7 @@ class SiteData(unittest.TestCase):
                 self.assertAlmostEqual(cz, z, delta=1.0, msg=key)
                 self.assertEqual(tower, p["tower"] is not None, key)
                 self.assertEqual(catch, bool(p.get("shipCatchSource")), key)
-        self.assertIn("illinois/3", cases)
+        self.assertIn("illinois/P3A", cases)
 
 
 class Terrain(unittest.TestCase):
@@ -890,6 +890,64 @@ class TestIssue21FloridaPads(unittest.TestCase):
             self.assertGreater(mb.triangle_count(), 50)
             _, mx = mb.bounds()
             self.assertGreaterEqual(mx[2], min_z, f"{part} max Z {mx[2]} < {min_z}")
+
+
+class TestIssue22IllinoisPads(unittest.TestCase):
+    """Issue #22: Illinois fictional landing pads (Fictional - inspired by SpaceX's Louisiana concept)."""
+
+    LABEL = "Fictional \u2014 inspired by SpaceX's Louisiana concept"
+    PROV = "fictional_concept_inspired_by_louisiana_renders"
+
+    def test_label_exact_everywhere(self):
+        il = site("illinois")
+        self.assertTrue(il["fictional"])
+        self.assertEqual(il["fictionalLabel"], self.LABEL)
+        self.assertIn(self.LABEL, il["name"])
+        self.assertTrue(il["fictionalNote"].startswith(self.LABEL))
+        self.assertIn(self.LABEL, (REPO / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("does not imply any SpaceX endorsement", (REPO / "README.md").read_text(encoding="utf-8"))
+        hud = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Private/StarshipHUD.cpp").read_text(encoding="utf-8")
+        self.assertIn("Site->Note.Left(150)", hud)
+        self.assertIn(self.LABEL, ("FICTIONAL SITE: " + il["fictionalNote"])[:160])
+
+    def test_ten_pads_five_pairs_with_tank_farms(self):
+        il = site("illinois")
+        self.assertEqual([p["id"] for p in il["pads"]], [f"P{i}{s}" for i in range(1, 6) for s in "AB"])
+        self.assertEqual(len(il["padPairs"]), 5)
+        for i, q in enumerate(il["padPairs"], start=1):
+            self.assertEqual(q["pads"], [f"P{i}A", f"P{i}B"])
+            self.assertEqual(q["tankFarm"]["id"], f"TF{i}")
+            self.assertEqual(q["tankFarm"]["provenance"], self.PROV)
+        for p in il["pads"]:
+            self.assertEqual(p["towerVariant"], "starbase_t2_asbuilt")
+            self.assertEqual(p["mountVariant"], "starbase_olm2_asbuilt")
+            self.assertEqual(p["provenance"], self.PROV)
+            self.assertEqual(p["shipCatchSource"], "")
+        self.assertEqual(il["layoutProvenance"], self.PROV)
+
+    def test_illinois_terrain_tile_and_level(self):
+        il = site("illinois")
+        self.assertEqual(il["terrainId"], "illinois")
+        self.assertEqual((il["origin"]["lat"], il["origin"]["lon"]), (40.05, -88.45))
+        tiles = {t["id"]: t for t in TERRAIN["tiles"]}
+        self.assertEqual(tiles["illinois"]["size_px"], 4033)
+        summ = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Terrain/illinois.json").read_text(encoding="utf-8"))
+        self.assertEqual(summ["size_px"], 4033)
+        self.assertEqual(summ["crs"], "EPSG:32616")
+        self.assertEqual(summ.get("shoreline_conditioned_rows", 0), 0)
+        self.assertIn('("illinois", "L_Illinois_Fictional", "earth", False)',
+                      (REPO / "tools/unreal/build_levels.py").read_text(encoding="utf-8"))
+
+    def test_illinois_kit_builders(self):
+        dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+        self.assertEqual(dims["illinois_pads22"]["provenance"], self.PROV)
+        sys.path.insert(0, str(REPO / "tools/kit"))
+        import build_kit as bk
+        pair = bk.BUILDERS["SM_Illinois_PadPair"](dims)
+        arr = bk.BUILDERS["SM_Illinois_PadArray"](dims)
+        self.assertGreater(pair.triangle_count(), 10000)
+        self.assertLess(arr.triangle_count(), 1500000)
+        self.assertGreaterEqual(arr.bounds()[1][2], 150.0)
 
 
 if __name__ == "__main__":
