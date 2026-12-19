@@ -1,6 +1,7 @@
 #include "StarshipPlayerController.h"
 #include "SiteData.h"
 #include "StarshipCinematicCamera.h"
+#include "StarshipHUD.h"
 #include "StarshipPawn.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -55,6 +56,7 @@ void AStarshipPlayerController::SetupInputComponent()
 		{ TEXT("IA_Menu"), EKeys::M, EKeys::BackSpace, &AStarshipPlayerController::OnMenu },
 		{ TEXT("IA_EnginesUp"), EKeys::X, EKeys::Add, &AStarshipPlayerController::OnEnginesUp },
 		{ TEXT("IA_EnginesDown"), EKeys::Z, EKeys::Subtract, &AStarshipPlayerController::OnEnginesDown },
+		{ TEXT("IA_HudMode"), EKeys::H, EKeys::F2, &AStarshipPlayerController::OnToggleHudMode },
 	};
 	for (const FButton& B : Buttons)
 	{
@@ -184,4 +186,12 @@ void AStarshipPlayerController::OnEnginesUp()
 void AStarshipPlayerController::OnEnginesDown()
 {
 	if (AStarshipPawn* Vessel = Cast<AStarshipPawn>(GetPawn())) { Vessel->AdjustEngines(-1); }
+}
+
+void AStarshipPlayerController::OnToggleHudMode()
+{
+	if (AStarshipHUD* StarshipHud = Cast<AStarshipHUD>(GetHUD()))
+	{
+		StarshipHud->ToggleHudMode();
+	}
 }

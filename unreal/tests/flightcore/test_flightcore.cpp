@@ -172,6 +172,168 @@ static void TestIssue24TowerCatchCompatibility()
 	}
 }
 
+
+static bool WithinOnePctOrUnit(double Displayed, double Raw, double Unit)
+{
+	const double Tol = std::max(std::fabs(Raw) * 0.01, Unit);
+	return std::fabs(Displayed - Raw) <= Tol + 1e-9;
+}
+
+static void TestIssue25TelemetryAndEngineBitmask()
+{
+	// 1. Engine layouts: 33 Booster (3 center + 10 middle + 20 outer) and 6 Ship (3 SL center + 3 Vac outer)
+	const std::vector<FEngineSlot>& BoosterSlots = GetEngineLayout(EVehicle::Booster);
+	const std::vector<FEngineSlot>& ShipSlots = GetEngineLayout(EVehicle::Ship);
+	Check(BoosterSlots.size() == 33, "issue25 booster engine layout has 33 slots");
+	Check(ShipSlots.size() == 6, "issue25 ship engine layout has 6 slots");
+
+	int BCenter = 0, BMid = 0, BOuter = 0;
+	bool BGeomOk = true;
+	for (size_t I = 0; I < BoosterSlots.size(); ++I)
+	{
+		const FEngineSlot& S = BoosterSlots[I];
+		if (S.Index != static_cast<int>(I)) { BGeomOk = false; }
+		if (S.XNorm * S.XNorm + S.YNorm * S.YNorm > 1.0) { BGeomOk = false; }
+		if (S.Ring == EEngineRing::Center) { ++BCenter; }
+		else if (S.Ring == EEngineRing::Middle) { ++BMid; }
+		else if (S.Ring == EEngineRing::Outer) { ++BOuter; }
+	}
+	Check(BCenter == 3 && BMid == 10 && BOuter == 20 && BGeomOk, "issue25 booster rings 3+10+20 inside unit skirt");
+
+	int SSl = 0, SVac = 0;
+	bool SGeomOk = true;
+	for (size_t I = 0; I < ShipSlots.size(); ++I)
+	{
+		const FEngineSlot& S = ShipSlots[I];
+		if (S.Index != static_cast<int>(I)) { SGeomOk = false; }
+		if (S.XNorm * S.XNorm + S.YNorm * S.YNorm > 1.0) { SGeomOk = false; }
+		if (S.Ring == EEngineRing::SeaLevelCenter) { ++SSl; }
+		else if (S.Ring == EEngineRing::VacuumOuter) { ++SVac; }
+	}
+	Check(SSl == 3 && SVac == 3 && SGeomOk, "issue25 ship rings 3 SL + 3 Vac inside unit skirt");
+
+	// 2. Bitmask popcount & ring progression for all counts 0..33 and 0..6
+	bool BoosterMaskOk = true;
+	for (int N = 0; N <= 33; ++N)
+	{
+		const uint64_t M = ComputeEngineBitmask(EVehicle::Booster, N, 0.85);
+		if (PopCount64(M) != N) { BoosterMaskOk = false; }
+		if ((M & ~((1ULL << 33) - 1ULL)) != 0ULL) { BoosterMaskOk = false; }
+	}
+	Check(BoosterMaskOk, "issue25 booster bitmask popcount matches 0..33");
+	Check(ComputeEngineBitmask(EVehicle::Booster, 3, 0.8) == 0x7ULL, "issue25 booster 3 engines = center ring bits 0..2");
+	Check(ComputeEngineBitmask(EVehicle::Booster, 13, 0.8) == 0x1FFFULL, "issue25 booster 13 engines = center+middle bits 0..12");
+	Check(ComputeEngineBitmask(EVehicle::Booster, 33, 0.8) == ((1ULL << 33) - 1ULL), "issue25 booster 33 engines = all bits 0..32");
+	Check(ComputeEngineBitmask(EVehicle::Booster, 13, 0.0) == 0ULL, "issue25 zero throttle clears booster bitmask");
+
+	bool ShipMaskOk = true;
+	for (int N = 0; N <= 6; ++N)
+	{
+		const uint64_t M = ComputeEngineBitmask(EVehicle::Ship, N, 0.85);
+		if (PopCount64(M) != N) { ShipMaskOk = false; }
+		if ((M & ~0x3FULL) != 0ULL) { ShipMaskOk = false; }
+	}
+	Check(ShipMaskOk, "issue25 ship bitmask popcount matches 0..6");
+	Check(ComputeEngineBitmask(EVehicle::Ship, 3, 0.8) == 0x7ULL, "issue25 ship 3 engines = SL center bits 0..2");
+	Check(ComputeEngineBitmask(EVehicle::Ship, 6, 0.8) == 0x3FULL, "issue25 ship 6 engines = all bits 0..5");
+
+	// 3. Throttle dimming monotonicity
+	const uint64_t M13 = ComputeEngineBitmask(EVehicle::Booster, 13, 1.0);
+	const double B0 = EngineBrightness(M13, 0, 0.0);
+	const double B40 = EngineBrightness(M13, 0, 0.40);
+	const double B70 = EngineBrightness(M13, 0, 0.70);
+	const double B100 = EngineBrightness(M13, 0, 1.00);
+	const double BOff = EngineBrightness(M13, 20, 1.00);
+	Check(B0 == 0.0 && BOff == 0.0 && B40 > 0.0 && B40 < B70 && B70 < B100 && std::fabs(B100 - 1.0) < 1e-9,
+		"issue25 engine brightness dimmed monotonically by throttle and 0 when unlit");
+
+	// 4. Full deterministic Booster & Ship autopilot runs: every frame bitmask + display parity
+	const FScenario Runs[2] = {
+		MakeScenario(EVehicle::Booster, EBody::Earth, 0.0, 0.0, true, false),
+		MakeScenario(EVehicle::Ship, EBody::Earth, 0.0, 0.0, false, false),
+	};
+	const char* Names[2] = { "booster_earth_catch", "ship_earth_pad" };
+	for (int R = 0; R < 2; ++R)
+	{
+		FFlightSession Session(Runs[R]);
+		const FControl None;
+		const std::vector<FEngineSlot>& Layout = GetEngineLayout(Runs[R].VehicleId);
+		int Frames = 0;
+		int LitMismatch = 0;
+		int DisplayMismatch = 0;
+		bool SawFiring = false;
+		bool SawThrottleDimming = false;
+		while (Session.GetTime() < 180.0)
+		{
+			const EOutcome Out = Session.Step(true, None);
+			const FTelemetrySnapshot Snap = BuildTelemetrySnapshot(Session, true);
+			++Frames;
+
+			const int ExpectedFiring = (Out == EOutcome::Flying) ? Session.GetLastStep().Engines : 0;
+			int LitIcons = 0;
+			for (const FEngineSlot& Slot : Layout)
+			{
+				if (EngineBrightness(Snap.EngineBitmask, Slot.Index, Snap.Throttle) > 0.0) { ++LitIcons; }
+			}
+			if (LitIcons != ExpectedFiring || Snap.FiringEngines != ExpectedFiring || PopCount64(Snap.EngineBitmask) != ExpectedFiring)
+			{
+				++LitMismatch;
+			}
+			if (ExpectedFiring > 0)
+			{
+				SawFiring = true;
+				if (Snap.Throttle < 0.99) { SawThrottleDimming = true; }
+			}
+
+			// Parse formatted display strings (pure C++, MSVC /W4 /WX safe) and compare within 1% or 1 display unit
+			double DispTimeS = -1.0, DispSpeed = 0.0, DispAlt = 0.0, DispVs = 0.0, DispHs = 0.0, DispPropT = 0.0, DispThrPct = 0.0;
+			bool Parsed = false;
+			if (Snap.MissionTimeText.size() >= 9 && Snap.MissionTimeText.compare(0, 2, "T+") == 0)
+			{
+				const size_t Colon = Snap.MissionTimeText.find(':');
+				const size_t Dot = Snap.MissionTimeText.find('.');
+				if (Colon != std::string::npos && Dot != std::string::npos && Dot > Colon)
+				{
+					const int Mins = std::stoi(Snap.MissionTimeText.substr(2, Colon - 2));
+					const int Secs = std::stoi(Snap.MissionTimeText.substr(Colon + 1, Dot - Colon - 1));
+					const int Tenths = std::stoi(Snap.MissionTimeText.substr(Dot + 1));
+					DispTimeS = Mins * 60.0 + Secs + Tenths * 0.1;
+					DispSpeed = std::stod(Snap.SpeedText);
+					DispAlt = std::stod(Snap.AltitudeText);
+					DispVs = std::stod(Snap.VerticalSpeedText);
+					DispHs = std::stod(Snap.HorizontalSpeedText);
+					DispPropT = std::stod(Snap.PropellantText);
+					DispThrPct = std::stod(Snap.ThrottleText);
+					Parsed = true;
+				}
+			}
+			if (!Parsed ||
+				!WithinOnePctOrUnit(DispTimeS, Snap.MissionTimeS, 0.1) ||
+				!WithinOnePctOrUnit(DispSpeed, Snap.SpeedMs, 0.1) ||
+				!WithinOnePctOrUnit(DispAlt, Snap.AltitudeM, 0.1) ||
+				!WithinOnePctOrUnit(DispVs, Snap.VerticalSpeedMs, 0.1) ||
+				!WithinOnePctOrUnit(DispHs, Snap.HorizontalSpeedMs, 0.1) ||
+				!WithinOnePctOrUnit(DispPropT, Snap.PropellantTonnes, 0.1) ||
+				!WithinOnePctOrUnit(DispThrPct, Snap.ThrottlePct, 1.0))
+			{
+				++DisplayMismatch;
+			}
+			if (Out != EOutcome::Flying)
+			{
+				Check(Snap.FiringEngines == 0 && Snap.EngineBitmask == 0ULL && Snap.Throttle == 0.0,
+					std::string("issue25 post-landing engines cut off for ") + Names[R]);
+				break;
+			}
+		}
+		Check(Frames > 100 && SawFiring && SawThrottleDimming,
+			std::string("issue25 full run exercised firing & throttle dimming for ") + Names[R]);
+		Check(LitMismatch == 0,
+			std::string("issue25 lit icons == firing engines every frame for ") + Names[R]);
+		Check(DisplayMismatch == 0,
+			std::string("issue25 displayed telemetry within 1% or 1 unit every frame for ") + Names[R]);
+	}
+}
+
 int main()
 {
 	TestConstants();
@@ -181,6 +343,7 @@ int main()
 	TestAutopilotMatrix();
 	TestManualThrottleResponds();
 	TestIssue24TowerCatchCompatibility();
+	TestIssue25TelemetryAndEngineBitmask();
 	std::printf("%d checks, %d failures\n", GChecks, GFailures);
 	return GFailures == 0 ? 0 : 1;
 }

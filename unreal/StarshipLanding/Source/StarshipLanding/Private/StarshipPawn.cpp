@@ -243,6 +243,9 @@ void AStarshipPawn::ApplyState()
 	{
 		Plume->SetVariableFloat(TEXT("User.Throttle"), static_cast<float>(Throttle));
 		Plume->SetVariableFloat(TEXT("User.Engines"), static_cast<float>(bOn ? Step.Engines : 0));
+		const uint64 Mask = bOn ? Step.EngineBitmask : 0ULL;
+		Plume->SetVariableInt(TEXT("User.EngineBitmaskLow"), static_cast<int32>(Mask & 0xFFFFFFFFULL));
+		Plume->SetVariableInt(TEXT("User.EngineBitmaskHigh"), static_cast<int32>((Mask >> 32) & 0xFFFFFFFFULL));
 		Plume->SetVariableFloat(TEXT("User.AmbientDensity"), static_cast<float>(Ambient));
 	}
 

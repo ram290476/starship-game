@@ -3,6 +3,8 @@
 #include "StarshipGameMode.h"
 #include "StarshipPawn.h"
 #include "StarshipPlayerController.h"
+#include "TelemetryOverlayWidget.h"
+#include "Blueprint/UserWidget.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -16,6 +18,35 @@ namespace StarshipHUDPrivate
 	constexpr float LineH = 22.f;
 }
 
+void AStarshipHUD::ToggleHudMode()
+{
+	bUseUmgOverlay = !bUseUmgOverlay;
+	if (!bUseUmgOverlay)
+	{
+		SetUmgVisible(false);
+	}
+}
+
+void AStarshipHUD::EnsureUmgOverlay()
+{
+	if (!TelemetryOverlay && PlayerOwner)
+	{
+		TelemetryOverlay = CreateWidget<UTelemetryOverlayWidget>(PlayerOwner, UTelemetryOverlayWidget::StaticClass());
+		if (TelemetryOverlay)
+		{
+			TelemetryOverlay->AddToViewport(10);
+		}
+	}
+}
+
+void AStarshipHUD::SetUmgVisible(bool bVisible)
+{
+	if (TelemetryOverlay)
+	{
+		TelemetryOverlay->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+}
+
 void AStarshipHUD::Line(const FString& Text, float X, float& Y, const FLinearColor& Color, float Scale)
 {
 	DrawText(Text, Color, X, Y, GEngine ? GEngine->GetMediumFont() : nullptr, Scale);
@@ -27,9 +58,32 @@ void AStarshipHUD::DrawHUD()
 	Super::DrawHUD();
 	const AStarshipPlayerController* PC = Cast<AStarshipPlayerController>(PlayerOwner);
 	const AStarshipGameMode* Mode = GetWorld()->GetAuthGameMode<AStarshipGameMode>();
-	if (PC && PC->bShowCredits) { DrawCredits(); return; }
-	if (!Mode || Mode->IsMenu()) { DrawMenu(); return; }
-	DrawFlight();
+	if (PC && PC->bShowCredits) { SetUmgVisible(false); DrawCredits(); return; }
+	if (!Mode || Mode->IsMenu()) { SetUmgVisible(false); DrawMenu(); return; }
+
+	const AStarshipPawn* Vessel = PlayerOwner ? Cast<AStarshipPawn>(PlayerOwner->GetPawn()) : nullptr;
+	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;
+	if (!Session) { SetUmgVisible(false); return; }
+
+	if (bUseUmgOverlay)
+	{
+		EnsureUmgOverlay();
+		if (TelemetryOverlay)
+		{
+			SetUmgVisible(true);
+			TelemetryOverlay->UpdateFromSession(*Session, Vessel->IsAutopilot(), Mode->GetScenarioLabel(), Mode->GetDisclaimer());
+		}
+		else
+		{
+			DrawFlightCanvasFallback();
+		}
+	}
+	else
+	{
+		SetUmgVisible(false);
+		DrawFlightCanvasFallback();
+	}
+	DrawOutcomeBanner();
 }
 
 void AStarshipHUD::DrawMenu()
@@ -39,7 +93,7 @@ void AStarshipHUD::DrawMenu()
 	if (!PC) { return; }
 	const FSiteDatabase& Db = FSiteDatabase::Get();
 	const FFlightSelection& Sel = PC->MenuSelection;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), 40.f, 40.f, 900.f, 520.f);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), 40.f, 40.f, 920.f, 520.f);
 	float Y = 60.f;
 	const float X = 70.f;
 	Line(TEXT("STARSHIP LANDING - scenario setup"), X, Y, Accent, 1.4f);
@@ -70,7 +124,7 @@ void AStarshipHUD::DrawMenu()
 	if (!bEarth && Dest) { Line(Dest->Note.Left(150), X, Y, FLinearColor(0.8f, 0.8f, 0.8f), 0.85f); }
 	Y += 10.f;
 	Line(TEXT("Up/Down choose a row, Left/Right change it, Enter flies, Tab shows credits."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
-	Line(TEXT("In flight: Space autopilot on/off, W/S throttle, arrows pitch/yaw, Q/E roll, Z/X engines, C camera, R restart, M menu."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
+	Line(TEXT("In flight: Space autopilot, W/S throttle, arrows pitch/yaw, Q/E roll, Z/X engines, H UMG/Canvas HUD, C camera, R restart, M menu."), X, Y, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
 }
 
 void AStarshipHUD::DrawCredits()
@@ -92,7 +146,7 @@ void AStarshipHUD::DrawCredits()
 	}
 }
 
-void AStarshipHUD::DrawFlight()
+void AStarshipHUD::DrawFlightCanvasFallback()
 {
 	using namespace StarshipHUDPrivate;
 	const AStarshipGameMode* Mode = GetWorld()->GetAuthGameMode<AStarshipGameMode>();
@@ -100,30 +154,55 @@ void AStarshipHUD::DrawFlight()
 	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;
 	if (!Mode || !Session) { return; }
 
-	DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, 0.55f), 14.f, 12.f, 520.f, 165.f);
-	float Y = 20.f;
-	const float X = 24.f;
-	Line(Mode->GetScenarioLabel(), X, Y, Accent, 1.1f);
+	const FlightCore::FTelemetrySnapshot Snap = FlightCore::BuildTelemetrySnapshot(*Session, Vessel->IsAutopilot());
 	const FString Disclaimer = Mode->GetDisclaimer();
-	if (!Disclaimer.IsEmpty()) { Line(Disclaimer.Left(160), X, Y, Warn, 0.85f); }
+	const float PanelH = Disclaimer.IsEmpty() ? 225.f : 250.f;
+	DrawRect(FLinearColor(0.02f, 0.04f, 0.07f, 0.75f), 16.f, 14.f, 440.f, PanelH);
+	float Y = 22.f;
+	const float X = 26.f;
+	Line(Mode->GetScenarioLabel() + TEXT("  [CANVAS HUD]"), X, Y, Accent, 1.0f);
+	if (!Disclaimer.IsEmpty()) { Line(Disclaimer.Left(120), X, Y, Warn, 0.8f); }
 
-	const FlightCore::FScenario& Sc = Session->GetScenario();
-	const FlightCore::FState& St = Session->GetState();
-	const FlightCore::FKinematics K = FlightCore::ComputeKinematics(St, Sc.Vehicle.Height);
-	const FlightCore::FStepInfo& Step = Session->GetLastStep();
-	const double HSpeed = FMath::Sqrt(K.BaseVel.X * K.BaseVel.X + K.BaseVel.Z * K.BaseVel.Z);
-	const double Dx = K.Base.X - Sc.TargetX, Dz = K.Base.Z - Sc.TargetZ;
-	Y += 6.f;
-	Line(FString::Printf(TEXT("ALT %8.1f m   (target base %.1f m)"), K.Base.Y, Sc.TargetBaseAlt), X, Y);
-	Line(FString::Printf(TEXT("V/S %8.1f m/s   H/S %6.1f m/s"), K.BaseVel.Y, HSpeed), X, Y);
-	Line(FString::Printf(TEXT("TILT %6.1f deg   TO PAD %7.1f m"), FlightCore::Deg(K.TiltRad), FMath::Sqrt(Dx * Dx + Dz * Dz)), X, Y);
-	Line(FString::Printf(TEXT("PROP %7.1f t   ENG %d   THR %3.0f%%"), St.Propellant / 1000.0, Step.Engines, Step.Throttle * 100.0), X, Y);
-	Line(FString::Printf(TEXT("MODE %s   PHASE %s   T+%.1f s"), Vessel->IsAutopilot() ? TEXT("AUTOPILOT") : TEXT("MANUAL"), UTF8_TO_TCHAR(Session->GetPhase().c_str()), Session->GetTime()), X, Y,
-		Vessel->IsAutopilot() ? Accent : Warn);
+	Line(FString::Printf(TEXT("TIME   %s   PHASE %s"), UTF8_TO_TCHAR(Snap.MissionTimeText.c_str()), UTF8_TO_TCHAR(Snap.PhaseText.c_str())), X, Y);
+	Line(FString::Printf(TEXT("SPEED  %s   ALT   %s"), UTF8_TO_TCHAR(Snap.SpeedText.c_str()), UTF8_TO_TCHAR(Snap.AltitudeText.c_str())), X, Y);
+	Line(FString::Printf(TEXT("V/S    %s   H/S   %s"), UTF8_TO_TCHAR(Snap.VerticalSpeedText.c_str()), UTF8_TO_TCHAR(Snap.HorizontalSpeedText.c_str())), X, Y);
+	Line(FString::Printf(TEXT("PROP   %s"), UTF8_TO_TCHAR(Snap.PropellantText.c_str())), X, Y);
+	Line(FString::Printf(TEXT("THR    %s   ENG   %s   MODE %s"),
+		UTF8_TO_TCHAR(Snap.ThrottleText.c_str()),
+		UTF8_TO_TCHAR(Snap.EngineCountText.c_str()),
+		Vessel->IsAutopilot() ? TEXT("AUTO") : TEXT("MANUAL")), X, Y, Vessel->IsAutopilot() ? Accent : Warn);
 	if (!Vessel->IsAutopilot())
 	{
-		Line(FString::Printf(TEXT("manual: throttle %3.0f%%  engines %d"), Vessel->GetCommandedThrottle() * 100.0, Vessel->GetCommandedEngines()), X, Y, Warn, 0.85f);
+		Line(FString::Printf(TEXT("manual cmd: throttle %3.0f%%  engines %d"), Vessel->GetCommandedThrottle() * 100.0, Vessel->GetCommandedEngines()), X, Y, Warn, 0.85f);
 	}
+
+	// Bottom-center Canvas fallback engine status cluster
+	const float ClusterR = FMath::Clamp(Canvas->ClipY * 0.095f, 48.f, 76.f);
+	const float Cx = Canvas->ClipX * 0.5f;
+	const float Cy = Canvas->ClipY - ClusterR - 36.f;
+	DrawRect(FLinearColor(0.02f, 0.04f, 0.07f, 0.72f), Cx - ClusterR - 18.f, Cy - ClusterR - 14.f, (ClusterR + 18.f) * 2.f, (ClusterR + 24.f) * 2.f);
+	const std::vector<FlightCore::FEngineSlot>& Layout = FlightCore::GetEngineLayout(Snap.VehicleId);
+	for (const FlightCore::FEngineSlot& Slot : Layout)
+	{
+		const float Ex = Cx + static_cast<float>(Slot.XNorm) * ClusterR;
+		const float Ey = Cy - static_cast<float>(Slot.YNorm) * ClusterR;
+		const float Sz = FMath::Max(6.f, static_cast<float>(Slot.RadiusNorm) * ClusterR * 1.8f);
+		const double B = FlightCore::EngineBrightness(Snap.EngineBitmask, Slot.Index, Snap.Throttle);
+		const FLinearColor Col = B > 0.0
+			? FLinearColor(0.30f + 0.70f * static_cast<float>(B), 0.75f + 0.25f * static_cast<float>(B), 1.0f, 0.55f + 0.45f * static_cast<float>(B))
+			: FLinearColor(0.18f, 0.23f, 0.30f, 0.75f);
+		DrawRect(Col, Ex - Sz * 0.5f, Ey - Sz * 0.5f, Sz, Sz);
+	}
+	float LY = Cy + ClusterR + 8.f;
+	Line(FString::Printf(TEXT("ENGINES %s  (H: UMG HUD)"), UTF8_TO_TCHAR(Snap.EngineCountText.c_str())), Cx - 95.f, LY, Accent, 0.85f);
+}
+
+void AStarshipHUD::DrawOutcomeBanner()
+{
+	using namespace StarshipHUDPrivate;
+	const AStarshipPawn* Vessel = PlayerOwner ? Cast<AStarshipPawn>(PlayerOwner->GetPawn()) : nullptr;
+	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;
+	if (!Session) { return; }
 
 	const FlightCore::EOutcome Outcome = Session->GetOutcome();
 	if (Outcome != FlightCore::EOutcome::Flying)
@@ -135,6 +214,6 @@ void AStarshipHUD::DrawFlight()
 		Line(FString::Printf(TEXT("%s  -  %s  -  score %d / 1000"), UTF8_TO_TCHAR(FlightCore::OutcomeName(Outcome)), Score.bSuccess ? TEXT("SUCCESS") : TEXT("FAILED"), Score.Score),
 			RX, RY, Score.bSuccess ? Good : Bad, 1.3f);
 		for (const std::string& R : Score.Reasons) { Line(FString(UTF8_TO_TCHAR(R.c_str())), RX, RY, FLinearColor::White, 0.9f); }
-		Line(TEXT("R restart   M menu   C camera"), RX, RY, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
+		Line(TEXT("R restart   M menu   C camera   H HUD mode"), RX, RY, FLinearColor(0.7f, 0.7f, 0.7f), 0.85f);
 	}
 }
