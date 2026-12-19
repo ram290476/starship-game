@@ -66,6 +66,20 @@ SOURCES = {
         "credit": "USDA Farm Service Agency, NAIP",
         "commercial_ok": True,
     },
+    "noaa_cusp": {
+        "name": "NOAA National Geodetic Survey Continuously Updated Shoreline Product (CUSP)",
+        "url": "https://shoreline.noaa.gov/cusp.html",
+        "license": "Public domain (US Government work).",
+        "credit": "NOAA National Geodetic Survey (NGS), CUSP",
+        "commercial_ok": True,
+    },
+    "osm": {
+        "name": "OpenStreetMap roads, building footprints, pads, and towers",
+        "url": "https://www.openstreetmap.org/copyright",
+        "license": "Open Database License (ODbL 1.0). Attribution required.",
+        "credit": "© OpenStreetMap contributors (ODbL)",
+        "commercial_ok": True,
+    },
     "lola_pgda": {
         "name": "NASA GSFC PGDA High-Resolution LOLA Topography for Lunar South Pole Sites (5 m/pix)",
         "url": "https://pgda.gsfc.nasa.gov/products/78",
@@ -231,6 +245,81 @@ def geotiff_grid(path: Path):
     return arr, float(tie[3]), float(tie[4]), float(scale[0]), float(scale[1]), nodata
 
 
+def condition_shoreline_dem(
+    elev: np.ndarray,
+    x0: float,
+    y1: float,
+    res: float,
+    epsg: int,
+    cusp_geojson: Path,
+    sea_elev_m: float = -0.95,
+    swash_m: float = 24.0,
+) -> tuple[np.ndarray, int]:
+    """Hydro-condition the coastal surf/swash zone to the official NOAA NGS CUSP shoreline.
+
+    USGS 3DEP hydro-flattens Gulf water at -1.01 m NAVD88, while dynamic Gulf beach sandbars
+    can shift 10-25 m between lidar flight date and NOAA CUSP / NAIP ortho date. This pass
+    only adjusts pixels in the swash zone (east of the NOAA CUSP line minus swash_m) so the
+    sea_elev_m waterline matches NOAA CUSP within ~1-2 m while leaving all inland elevations
+    (pads, towers, tank farm, roads, dunes, delta) 100% untouched raw 3DEP.
+    """
+    from pyproj import Transformer
+    gj = json.loads(cusp_geojson.read_text(encoding="utf-8"))
+    fwd = Transformer.from_crs(4326, epsg, always_xy=True)
+    h, w = elev.shape
+    row_cols: dict[int, list[float]] = {}
+    for feat in gj.get("features", []):
+        coords = feat.get("geometry", {}).get("coordinates", [])
+        if len(coords) < 2:
+            continue
+        pts_px = []
+        for lon, lat in coords:
+            ux, uy = fwd.transform(lon, lat)
+            # Restrict to Gulf beach (east of launch pads)
+            if ux < 684850.0:
+                continue
+            c = (ux - x0) / res - 0.5
+            r = (y1 - uy) / res - 0.5
+            pts_px.append((r, c))
+        for (r0, c0), (r1, c1) in zip(pts_px, pts_px[1:]):
+            if max(r0, r1) < 0 or min(r0, r1) > h - 1:
+                continue
+            r_lo = max(0, int(math.floor(min(r0, r1))))
+            r_hi = min(h - 1, int(math.ceil(max(r0, r1))))
+            dr = r1 - r0
+            for ri in range(r_lo, r_hi + 1):
+                t = 0.0 if abs(dr) < 1e-6 else (ri - r0) / dr
+                if -0.01 <= t <= 1.01:
+                    ci = c0 + max(0.0, min(1.0, t)) * (c1 - c0)
+                    if 0 <= ci <= w - 1:
+                        row_cols.setdefault(ri, []).append(ci)
+    if not row_cols:
+        return elev, 0
+    out = elev.copy()
+    gulf_floor = float(np.nanmin(elev))
+    swash_px = max(4.0, swash_m / res)
+    conditioned_rows = 0
+    for ri, cs in row_cols.items():
+        c_shore = max(cs)  # easternmost (open-Gulf) beach shoreline on this row
+        c_dry = max(0, int(math.floor(c_shore - swash_px)))
+        c_wet = min(w - 1, int(math.ceil(c_shore + 6.0 / res)))
+        z_dry = float(out[ri, c_dry])
+        if not np.isfinite(z_dry):
+            continue
+        z_dry = max(z_dry, sea_elev_m + 0.25)
+        for ci in range(c_dry, c_wet + 1):
+            if ci <= c_shore:
+                u = (ci - c_dry) / max(1e-6, c_shore - c_dry)
+                out[ri, ci] = z_dry * (1.0 - u) + sea_elev_m * u
+            else:
+                u = (ci - c_shore) / max(1e-6, c_wet - c_shore)
+                out[ri, ci] = sea_elev_m * (1.0 - u) + gulf_floor * u
+        if c_wet + 1 < w:
+            out[ri, c_wet + 1:] = np.minimum(out[ri, c_wet + 1:], gulf_floor)
+        conditioned_rows += 1
+    return out, conditioned_rows
+
+
 def fetch_earth(tile: dict, cache: Path) -> tuple[np.ndarray, Image.Image, float, dict]:
     from pyproj import Transformer
     size = check_ue_size(tile["size_px"])
@@ -257,10 +346,21 @@ def fetch_earth(tile: dict, cache: Path) -> tuple[np.ndarray, Image.Image, float
     row = int(round((y1 - ry) / res - 0.5))
     ref_elev = float(np.nanmedian(elev[max(0, row - 5):row + 6, max(0, col - 5):col + 6]))
 
+    sources = {"elevation": SOURCES["3dep"], "imagery": None, "vectors": SOURCES["osm"]}
+    cusp_file = cache / f"{tile['id']}_noaa_cusp_shoreline.geojson"
+    shoreline_conditioned_rows = 0
+    if cusp_file.exists():
+        elev, shoreline_conditioned_rows = condition_shoreline_dem(elev, x0, y1, res, epsg, cusp_file)
+        if shoreline_conditioned_rows > 0:
+            sources["shoreline"] = SOURCES["noaa_cusp"]
+            print(f"  NOAA CUSP shoreline conditioned on {shoreline_conditioned_rows} rows (sea_elev_m=-0.95)")
+
     color, img_src = fetch_imagery(tile["id"], bbox, epsg, size, cache)
+    sources["imagery"] = SOURCES[img_src]
     extra = {"crs": f"EPSG:{epsg}", "bbox_utm": [round(v, 2) for v in (x0, y0, x1, y1)], "pixel_m": res,
              "ref": tile["ref"], "ref_pixel": [row, col],
-             "sources": {"elevation": SOURCES["3dep"], "imagery": SOURCES[img_src]}}
+             "shoreline_conditioned_rows": shoreline_conditioned_rows,
+             "sources": sources}
     return elev, color, ref_elev, extra
 
 

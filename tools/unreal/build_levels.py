@@ -349,48 +349,28 @@ def build_niagara_plume() -> None:
         log(f"Niagara asset creation skipped ({exc}); emissive Mach-diamond plume still active.")
 
 
-def write_terrain_obj(tile_dir: Path, obj_path: Path, grid_n: int = 257) -> dict:
-    """Downsample heightmap.r16 to grid_n x grid_n and emit a Y-up OBJ mesh with exact world cm coords."""
-    meta = json.loads((tile_dir / "landscape.json").read_text(encoding="utf-8"))
-    size = int(meta["size_px"])
-    pixel_m = float(meta["pixel_m"])
-    z_scale = float(meta["ue_import"]["scale_z_percent"])
-    loc_z_cm = float(meta["ue_import"]["location_z_cm"])
-    ref_col, ref_row = meta.get("ref_pixel", [size // 2, size // 2])
-
-    raw = array.array("H")
-    raw.frombytes((tile_dir / "heightmap.r16").read_bytes())
-
-    step = (size - 1) / (grid_n - 1)
-    with open(obj_path, "w", encoding="utf-8") as f:
-        f.write(f"# StarshipLanding terrain {meta['id']}\n")
-        for r in range(grid_n):
-            row = min(size - 1, int(round(r * step)))
-            y_cm = (row - ref_row) * pixel_m * 100.0
-            v = 1.0 - r / (grid_n - 1)
-            for c in range(grid_n):
-                col = min(size - 1, int(round(c * step)))
-                x_cm = (col - ref_col) * pixel_m * 100.0
-                u16 = raw[row * size + col]
-                z_cm = (u16 - 32768.0) / 128.0 * z_scale + loc_z_cm
-                # UE 5.9 imports OBJ coordinates directly as (X east, Y south, Z up)
-                f.write(f"v {x_cm:.2f} {y_cm:.2f} {z_cm:.2f}\n")
-        for r in range(grid_n):
-            v = 1.0 - r / (grid_n - 1)
-            for c in range(grid_n):
-                u = c / (grid_n - 1)
-                f.write(f"vt {u:.5f} {v:.5f}\n")
-        for r in range(grid_n - 1):
-            row0 = r * grid_n + 1
-            row1 = (r + 1) * grid_n + 1
-            for c in range(grid_n - 1):
-                i00 = row0 + c
-                i10 = i00 + 1
-                i01 = row1 + c
-                i11 = i01 + 1
-                f.write(f"f {i00}/{i00} {i10}/{i10} {i11}/{i11}\n")
-                f.write(f"f {i00}/{i00} {i11}/{i11} {i01}/{i01}\n")
-    return meta
+def write_terrain_obj(
+    tile_dir: Path,
+    obj_path: Path,
+    grid_n: int = 513,
+    pad_refine: bool = True,
+    world_offset_xy_cm: tuple[float, float] = (0.0, 0.0),
+    world_offset_z_cm: float = 0.0,
+) -> dict:
+    """Delegate terrain mesh export to tools/terrain/terrain_mesh.py (513x513 pad-refined, fixed ref_pixel)."""
+    import sys as _sys
+    _tdir = str(REPO / "tools" / "terrain")
+    if _tdir not in _sys.path:
+        _sys.path.insert(0, _tdir)
+    from terrain_mesh import write_terrain_obj as _write_terrain_obj
+    return _write_terrain_obj(
+        tile_dir,
+        obj_path,
+        grid_n=grid_n,
+        pad_refine=pad_refine,
+        world_offset_xy_cm=world_offset_xy_cm,
+        world_offset_z_cm=world_offset_z_cm,
+    )
 
 
 def import_asset(src_path: Path, dest_dir: str, dest_name: str):
@@ -437,7 +417,7 @@ def build_site_level(tile_id: str, level_name: str, body: str, has_ocean: bool, 
 
     log(f"Building {level_name} from {tile_id} ({body}) ...")
     obj_path = tmp_dir / f"SM_{tile_id}_Terrain.obj"
-    meta = write_terrain_obj(tdir, obj_path, grid_n=257)
+    meta = write_terrain_obj(tdir, obj_path, grid_n=513, pad_refine=(body == "earth"))
 
     tex = import_asset(tdir / "color.jpg", "/Game/Terrain", f"T_{tile_id}_Color")
     mesh = import_asset(obj_path, "/Game/Terrain", f"SM_{tile_id}_Terrain")
@@ -469,9 +449,39 @@ def build_site_level(tile_id: str, level_name: str, body: str, has_ocean: bool, 
     smc.set_static_mesh(mesh)
     smc.set_material(0, tmat)
 
+    # 1b. Starbase dual-4033px tile extension: spawn starbase_production in exact EPSG:32614 world coords
+    if tile_id == "starbase":
+        pdir = TERRAIN_DIR / "starbase_production"
+        if (pdir / "heightmap.r16").exists():
+            pmeta = json.loads((pdir / "landscape.json").read_text(encoding="utf-8"))
+            # Compute exact UTM14N offset between production ref pixel and Pad A ref pixel
+            b0 = meta["bbox_utm"]
+            p0 = pmeta["bbox_utm"]
+            r_a, c_a = meta["ref_pixel"]
+            r_p, c_p = pmeta["ref_pixel"]
+            ux_a = b0[0] + (c_a + 0.5) * float(meta["pixel_m"])
+            uy_a = b0[3] - (r_a + 0.5) * float(meta["pixel_m"])
+            ux_p = p0[0] + (c_p + 0.5) * float(pmeta["pixel_m"])
+            uy_p = p0[3] - (r_p + 0.5) * float(pmeta["pixel_m"])
+            off_xy_cm = ((ux_p - ux_a) * 100.0, -(uy_p - uy_a) * 100.0)
+            off_z_cm = (float(pmeta["ref_elev_m"]) - float(meta["ref_elev_m"])) * 100.0
+            p_obj = tmp_dir / "SM_starbase_production_Terrain.obj"
+            write_terrain_obj(pdir, p_obj, grid_n=513, pad_refine=True, world_offset_xy_cm=off_xy_cm, world_offset_z_cm=off_z_cm)
+            ptex = import_asset(pdir / "color.jpg", "/Game/Terrain", "T_starbase_production_Color")
+            pmesh = import_asset(p_obj, "/Game/Terrain", "SM_starbase_production_Terrain")
+            if pmesh and ptex:
+                pmat = make_terrain_material("starbase_production", ptex)
+                pmesh.set_material(0, pmat)
+                EAL.save_loaded_asset(pmesh)
+                p_actor = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0))
+                p_actor.set_actor_label("Terrain_starbase_production")
+                p_actor.tags = [unreal.Name("Terrain")]
+                p_actor.static_mesh_component.set_static_mesh(pmesh)
+                p_actor.static_mesh_component.set_material(0, pmat)
+
     # 2. Coastal ocean plane at sea level (Z = -ref_elev_m * 100 cm) for Earth launch sites
     if has_ocean:
-        sea_z = -float(meta["ref_elev_m"]) * 100.0 - 15.0
+        sea_z = (-0.95 - float(meta["ref_elev_m"])) * 100.0 if tile_id == "starbase" else -float(meta["ref_elev_m"]) * 100.0 - 15.0
         plane_mesh = EAL.load_asset("/Engine/BasicShapes/Plane.Plane")
         ocean_mat = EAL.load_asset("/Game/Materials/M_OceanWater.M_OceanWater")
         ocean = actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, sea_z))

@@ -69,7 +69,8 @@
       },
       "sources": [
         "https://en.wikipedia.org/wiki/SpaceX_Starbase",
-        "https://www.spacex.com/vehicles/starship/"
+        "https://www.spacex.com/vehicles/starship/",
+        "https://www.openstreetmap.org/copyright"
       ],
       "hypothetical": false,
       "productionSite": {
@@ -77,7 +78,9 @@
         "lon": -97.1874446,
         "source": "https://www.openstreetmap.org/way/1413320503",
         "note": "Starbase Production Site anchored at Gigabay centroid (way/1413320503); includes Mega Bay 1 (way/984432804), Mega Bay 2 (way/1174313744), Starfactory (relation/20322867), and TX 4 rollout exit."
-      }
+      },
+      "productionTerrainId": "starbase_production",
+      "terrainTileStrategy": "dual_4033px_epsg32614"
     },
     {
       "id": "lc39a",

@@ -34,6 +34,7 @@
     2050,
     2199
   ],
+  "shoreline_conditioned_rows": 4033,
   "sources": {
     "elevation": {
       "name": "USGS 3D Elevation Program (3DEP) Bare Earth DEM, dynamic ImageServer (best available: 1 m lidar where flown, else 1/3 arc-second)",
@@ -48,7 +49,21 @@
       "license": "Public domain (US Government; NAIP is USDA FSA imagery). Check HRO tiles in the service metadata.",
       "credit": "USGS The National Map; USDA Farm Service Agency NAIP",
       "commercial_ok": true
+    },
+    "vectors": {
+      "name": "OpenStreetMap roads, building footprints, pads, and towers",
+      "url": "https://www.openstreetmap.org/copyright",
+      "license": "Open Database License (ODbL 1.0). Attribution required.",
+      "credit": "\u00a9 OpenStreetMap contributors (ODbL)",
+      "commercial_ok": true
+    },
+    "shoreline": {
+      "name": "NOAA National Geodetic Survey Continuously Updated Shoreline Product (CUSP)",
+      "url": "https://shoreline.noaa.gov/cusp.html",
+      "license": "Public domain (US Government work).",
+      "credit": "NOAA National Geodetic Survey (NGS), CUSP",
+      "commercial_ok": true
     }
   },
-  "generated": "2026-12-15T12:45:17-0800"
+  "generated": "2026-12-18T16:31:58-0800"
 }
