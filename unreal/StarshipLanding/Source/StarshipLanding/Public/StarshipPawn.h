@@ -7,6 +7,7 @@
 #include "GameFramework/Pawn.h"
 #include "Templates/UniquePtr.h"
 #include "FlightCore/FlightCore.h"
+#include "FlightCore/MissionCore.h"
 #include "StarshipPawn.generated.h"
 
 class UCameraComponent;
@@ -26,6 +27,12 @@ public:
 	AStarshipPawn();
 
 	void StartFlight(const FlightCore::FScenario& InScenario);
+	// Mission mode: plays the mission timeline first (time-warped; SkipMission jumps to the end), then flies
+	// TerminalScenario, the flyable end of the mission. The vehicle stays hidden until then.
+	void StartMission(const FlightCore::FMissionPlan& Plan, const FlightCore::FScenario& TerminalScenario);
+	void SkipMission();
+	bool IsMissionTimelineActive() const { return MissionSession && !MissionSession->IsAtTerminal(); }
+	const FlightCore::FMissionSession* GetMissionSession() const { return MissionSession.Get(); }
 	void RestartFlight();
 
 	// Manual input, -1..1. Throttle is a rate (W/S), the rest are direct deflections.
@@ -74,6 +81,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> DustMid;
 
 	TUniquePtr<FlightCore::FFlightSession> Session;
+	TUniquePtr<FlightCore::FMissionSession> MissionSession;
+	FlightCore::FMissionPlan MissionPlan;
 	FlightCore::FScenario Scenario;
 	FlightCore::FControl Manual;
 	double Accumulator = 0.0;

@@ -68,3 +68,19 @@ public:
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> FallbackParts;
 	UPROPERTY(BlueprintReadOnly, Category = "Starbase|Production") int32 RolloutStage = 0;
 };
+
+// A Gigabay (vehicle integration building) for sites other than Starbase, Texas (whose Gigabay is part of
+// AProductionSiteProp). Uses the EnvKit SM_Gigabay mesh when imported, else a weathered steel box with the
+// two tall end doors, sized by HeightM from Sites.json.
+UCLASS()
+class STARSHIPLANDING_API AGigabayProp : public AActor
+{
+	GENERATED_BODY()
+public:
+	AGigabayProp();
+	void Configure(float HeightM);
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> KitMesh;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Shell;
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Doors;
+};

@@ -28,6 +28,8 @@ TILES = [
     ("slc37", "L_SLC37", "earth", True),
     # Issue #22: fictional Illinois site on real inland 3DEP/NAIP terrain (no ocean). If the tile is not
     # built, build_site_level skips it and StarshipGameMode spawns its flat fallback ground.
+    # Starbase, Louisiana: planned (announced Aug 25, 2026), schematic pads; real Vermilion Parish terrain.
+    ("louisiana", "L_StarbaseLouisiana", "earth", True),
     ("illinois", "L_Illinois_Fictional", "earth", False),
     ("moon_site01", "L_Moon", "moon", False),
     ("mars_jezero", "L_Mars", "mars", False),

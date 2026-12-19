@@ -83,6 +83,22 @@
       "resolution_m": 1
     },
     {
+      "id": "louisiana",
+      "kind": "earth",
+      "name": "Starbase, Louisiana (planned), Vermilion Parish, LA",
+      "center": {
+        "lat": 29.6467,
+        "lon": -92.4531
+      },
+      "ref": {
+        "lat": 29.6467,
+        "lon": -92.4531,
+        "note": "Site coordinate from https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana (approximate; no pad is built yet)"
+      },
+      "size_px": 4033,
+      "resolution_m": 1
+    },
+    {
       "id": "illinois",
       "kind": "earth",
       "name": "Illinois fictional pads site, Piatt/Champaign County, IL (Fictional \u2014 inspired by SpaceX's Louisiana concept)",

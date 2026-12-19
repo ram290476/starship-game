@@ -83,6 +83,11 @@ const FDestinationInfo* FSiteDatabase::FindDestination(const FString& Body) cons
 	return Destinations.FindByPredicate([&Body](const FDestinationInfo& D) { return D.Body == Body; });
 }
 
+const FMissionInfo* FSiteDatabase::FindMission(const FString& Id) const
+{
+	return Missions.FindByPredicate([&Id](const FMissionInfo& M) { return M.Id == Id; });
+}
+
 void FSiteDatabase::Load()
 {
 	using namespace SiteDataPrivate;
@@ -97,6 +102,7 @@ void FSiteDatabase::Load()
 			Site.Name = StringOr(SO, TEXT("name"));
 			Site.bFictional = BoolOr(SO, TEXT("fictional"));
 			Site.bHypothetical = BoolOr(SO, TEXT("hypothetical"));
+			Site.bPlanned = BoolOr(SO, TEXT("planned"));
 			Site.Note = StringOr(SO, TEXT("fictionalNote"));
 			Site.Level = StringOr(SO, TEXT("level"));
 			Site.TerrainId = StringOr(SO, TEXT("terrainId"));
@@ -130,6 +136,14 @@ void FSiteDatabase::Load()
 				{
 					Pad.Wear = FMath::Clamp(static_cast<float>(WearVal), 0.f, 1.f);
 				}
+				Pad.OpsStatus = StringOr(PO, TEXT("opsStatus"));
+				Pad.bFuturePad = BoolOr(PO, TEXT("futurePad"));
+				const TSharedPtr<FJsonObject>* PadFarm = nullptr;
+				if (PO->TryGetObjectField(TEXT("tankFarm"), PadFarm) && PadFarm && PadFarm->IsValid())
+				{
+					Pad.bHasTankFarm = true;
+					Pad.TankFarmLocalM = ReadPosition(Origin, *PadFarm);
+				}
 				Site.Pads.Add(Pad);
 			}
 			const TSharedPtr<FJsonObject>* TankPtr = nullptr;
@@ -143,6 +157,27 @@ void FSiteDatabase::Load()
 			{
 				Site.bHasProductionSite = true;
 				Site.ProductionSiteLocalM = ReadPosition(Origin, *ProdPtr);
+			}
+			const TArray<TSharedPtr<FJsonValue>>* Bays = nullptr;
+			if (SO->TryGetArrayField(TEXT("gigabays"), Bays))
+			{
+				for (const TSharedPtr<FJsonValue>& BV : *Bays)
+				{
+					const TSharedPtr<FJsonObject> BO = BV->AsObject();
+					FGigabayInfo Bay;
+					Bay.Id = StringOr(BO, TEXT("id"));
+					Bay.Name = StringOr(BO, TEXT("name"));
+					Bay.bOnTile = BoolOr(BO, TEXT("onTile"));
+					Bay.Status = StringOr(BO, TEXT("status"));
+					double H = 0.0;
+					if (BO.IsValid() && BO->TryGetNumberField(TEXT("heightM"), H)) { Bay.HeightM = static_cast<float>(H); }
+					const TSharedPtr<FJsonObject>* BayPos = nullptr;
+					if (Bay.bOnTile && BO->TryGetObjectField(TEXT("position"), BayPos) && BayPos && BayPos->IsValid())
+					{
+						Bay.LocalM = ReadPosition(Origin, *BayPos);
+					}
+					Site.Gigabays.Add(Bay);
+				}
 			}
 			const TArray<TSharedPtr<FJsonValue>>* Src = nullptr;
 			if (SO->TryGetArrayField(TEXT("sources"), Src))
@@ -161,6 +196,25 @@ void FSiteDatabase::Load()
 			D.TerrainId = StringOr(DO, TEXT("terrainId"));
 			D.Note = StringOr(DO, TEXT("note"));
 			Destinations.Add(D);
+		}
+	}
+
+	// Mission catalogue (display text and sources; the numbers live in FlightCore::MissionCore).
+	if (const TSharedPtr<FJsonObject> MRoot = LoadJson(Dir / TEXT("Missions.json")))
+	{
+		for (const TSharedPtr<FJsonValue>& MV : MRoot->GetArrayField(TEXT("missions")))
+		{
+			const TSharedPtr<FJsonObject> MO = MV->AsObject();
+			FMissionInfo M;
+			M.Id = StringOr(MO, TEXT("id"));
+			M.Name = StringOr(MO, TEXT("name"));
+			M.Status = StringOr(MO, TEXT("status"));
+			M.Destination = StringOr(MO, TEXT("destination"));
+			const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+			if (MO->TryGetArrayField(TEXT("facts"), Arr) && Arr->Num() > 0) { M.Fact = (*Arr)[0]->AsString(); }
+			if (MO->TryGetArrayField(TEXT("preferredSites"), Arr)) { for (const TSharedPtr<FJsonValue>& V : *Arr) { M.PreferredSites.Add(V->AsString()); } }
+			if (MO->TryGetArrayField(TEXT("sources"), Arr)) { for (const TSharedPtr<FJsonValue>& V : *Arr) { M.Sources.Add(V->AsString()); } }
+			Missions.Add(M);
 		}
 	}
 
@@ -202,5 +256,5 @@ void FSiteDatabase::Load()
 			Credits.Add(C);
 		}
 	}
-	UE_LOG(LogStarship, Log, TEXT("Loaded %d sites, %d destinations, %d credit lines"), Sites.Num(), Destinations.Num(), Credits.Num());
+	UE_LOG(LogStarship, Log, TEXT("Loaded %d sites, %d destinations, %d missions, %d credit lines"), Sites.Num(), Destinations.Num(), Missions.Num(), Credits.Num());
 }

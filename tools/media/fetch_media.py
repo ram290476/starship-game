@@ -68,6 +68,8 @@ def license_family(text: str) -> str | None:
         return "CC BY"
     if "cc0" in t:
         return "CC0"
+    if re.search(r"\bmit\b", t):
+        return "MIT"
     if "public domain" in t or "no known copyright" in t:
         return "Public domain"
     if "government work" in t or "us government" in t or "u.s. government" in t:

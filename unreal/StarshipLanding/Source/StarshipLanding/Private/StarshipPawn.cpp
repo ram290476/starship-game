@@ -155,8 +155,28 @@ void AStarshipPawn::StartFlight(const FlightCore::FScenario& InScenario)
 	ApplyState();
 }
 
+void AStarshipPawn::StartMission(const FlightCore::FMissionPlan& Plan, const FlightCore::FScenario& TerminalScenario)
+{
+	MissionPlan = Plan;
+	MissionSession = MakeUnique<FlightCore::FMissionSession>(MissionPlan);
+	StartFlight(TerminalScenario);
+	SetActorHiddenInGame(!MissionSession->IsAtTerminal());
+}
+
+void AStarshipPawn::SkipMission()
+{
+	if (!MissionSession) { return; }
+	MissionSession->SkipToTerminal();
+	SetActorHiddenInGame(false);
+}
+
 void AStarshipPawn::RestartFlight()
 {
+	if (MissionSession)
+	{
+		StartMission(MissionPlan, Scenario);
+		return;
+	}
 	if (Session) { StartFlight(Scenario); }
 }
 
@@ -215,6 +235,13 @@ void AStarshipPawn::ToggleAutopilot()
 void AStarshipPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (MissionSession && !MissionSession->IsAtTerminal())
+	{
+		// The mission timeline plays before the flyable end; an impossible plan never reaches it.
+		MissionSession->Advance(DeltaSeconds);
+		if (MissionSession->IsAtTerminal()) { SetActorHiddenInGame(false); }
+		return;
+	}
 	if (!Session || Session->GetOutcome() != FlightCore::EOutcome::Flying) { return; }
 
 	const FlightCore::FVehicleConstants& V = Scenario.Vehicle;

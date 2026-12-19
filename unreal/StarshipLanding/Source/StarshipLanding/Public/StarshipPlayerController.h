@@ -30,6 +30,8 @@ public:
 	bool bShowCredits = false;
 	int32 CreditScroll = 0;
 	bool bCinematic = false;
+	// G / F3: Cinematic (Epic) or Performance (High) render preset.
+	bool bCinematicQuality = false;
 
 private:
 	UInputAction* MakeAction(const TCHAR* Name, bool bAxis);
@@ -49,6 +51,7 @@ private:
 	void OnEnginesUp();
 	void OnEnginesDown();
 	void OnToggleHudMode();
+	void OnToggleRenderQuality();
 
 	AStarshipGameMode* GetStarshipMode() const;
 	bool InMenu() const;

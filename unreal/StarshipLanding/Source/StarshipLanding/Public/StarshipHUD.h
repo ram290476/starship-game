@@ -25,6 +25,8 @@ private:
 	void DrawCredits();
 	void DrawFlightCanvasFallback();
 	void DrawOutcomeBanner();
+	// Mission timeline (Missions.json / FlightCore::MissionCore) shown before the flyable end of a mission.
+	void DrawMissionPanel(const class AStarshipPawn* Vessel);
 	void Line(const FString& Text, float X, float& Y, const FLinearColor& Color = FLinearColor::White, float Scale = 1.f);
 
 	bool bUseUmgOverlay = true;
