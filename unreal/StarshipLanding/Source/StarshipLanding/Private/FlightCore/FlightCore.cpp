@@ -568,12 +568,300 @@ namespace FlightCore
 		return Out;
 	}
 
+	FControl FAutopilot::ActBoosterFullFlight(const FState& S, std::string& OutPhase)
+	{
+		// SpaceX Starship Flight 5 (Booster 12, Oct 13, 2024) secondary-source webcast timeline:
+		//   https://en.wikipedia.org/wiki/Starship_flight_test_5 (citing SpaceX.com & Jonathan's Space Report No. 838)
+		//   T+00:00:02 (  2.0 s) Liftoff (33 engines, clamp release, QD swing-away, deluge steam)
+		//   T+00:01:02 ( 62.0 s) Max-Q throttle down
+		//   T+00:02:35 (155.0 s) MECO / hot-staging start (3 center engines)
+		//   T+00:02:40 (160.0 s) Hot-staging separation (3 center engines)
+		//   T+00:02:45 (165.0 s) Boostback burn start (13 engines)
+		//   T+00:03:41 (221.0 s) Boostback burn shutdown (0 engines, coast/entry)
+		//   T+00:06:30 (390.0 s) Landing burn start (13 -> 5 -> 3 engines)
+		//   T+00:06:54 (414.0 s) Landing burn shutdown and tower-arm catch (0 engines)
+		// All guidance gains, pitch schedules, and transition speeds below are game assumptions.
+		constexpr double ClampReleaseTimeS = 2.0;
+		constexpr double LiftoffEndTimeS = 10.0;
+		constexpr double MaxQTimeS = 62.0;
+		constexpr double MecoTimeS = 155.0;
+		constexpr double BoostbackStartTimeS = 165.0;
+		constexpr double BoostbackEndTimeS = 221.0;
+		constexpr double LandingBurnStartTimeS = 390.0;
+		constexpr double AscentPitchMaxDeg = 50.0; // game assumption
+
+		const FBodyConstants& Body = Target.Body;
+		const FVehicleConstants& V = Target.Vehicle;
+		const double Mass = V.DryMass + std::max(0.0, S.Propellant);
+		const FKinematics K = ComputeKinematics(S, V.Height);
+		const double H = K.Base.Y - Target.TargetBaseAlt;
+		const double Bx = K.Base.X - Target.TargetX;
+		const double Bz = K.Base.Z - Target.TargetZ;
+		const double Vy = S.V.Y;
+		const double T = static_cast<double>(Tick - 1) * FixedDt;
+
+		double TPer = 0.0, IspNow = 0.0;
+		EnginePerformance(V.Engine, Body, std::max(0.0, K.Base.Y), TPer, IspNow);
+
+		++StageTicks;
+		auto AdvanceTo = [&](EBoosterFullFlightStage Next)
+		{
+			BoosterStage = Next;
+			StageTicks = 0;
+		};
+
+		FControl Out;
+		std::string Phase = "liftoff";
+		FVec3 DesiredUp = { 0.0, 1.0, 0.0 };
+		double AX = 0.0, AZ = 0.0;
+		bool bApplyLateralGimbal = false;
+		double GimbalThrustForMoment = 0.0;
+
+		switch (BoosterStage)
+		{
+		case EBoosterFullFlightStage::Liftoff:
+		{
+			Phase = "liftoff";
+			Out.Engines = 33;
+			Out.bAllowFullCluster = true;
+			DesiredUp = { 0.0, 1.0, 0.0 };
+			Out.Throttle = (T < ClampReleaseTimeS) ? 0.42 : 0.45;
+			if (T >= LiftoffEndTimeS)
+			{
+				AdvanceTo(EBoosterFullFlightStage::Ascent);
+			}
+			break;
+		}
+		case EBoosterFullFlightStage::Ascent:
+		{
+			Phase = "ascent";
+			Out.Engines = 33;
+			Out.bAllowFullCluster = true;
+			const double PitchFrac = Clamp((T - LiftoffEndTimeS) / 95.0, 0.0, 1.0);
+			const double PitchRad = Rad(AscentPitchMaxDeg * PitchFrac);
+			DesiredUp = { std::sin(PitchRad), std::cos(PitchRad), 0.0 };
+
+			const double FracT = Clamp((T - ClampReleaseTimeS) / (MecoTimeS - ClampReleaseTimeS), 0.0, 1.0);
+			double Thr = 0.45 - 0.049 * FracT;
+			const double Dq = (T - MaxQTimeS) / 7.5;
+			Thr -= 0.030 * std::exp(-0.5 * Dq * Dq);
+			Out.Throttle = Clamp(Thr, V.MinThrottle, 1.0);
+
+			if (T >= MecoTimeS)
+			{
+				AdvanceTo(EBoosterFullFlightStage::HotStaging);
+			}
+			break;
+		}
+		case EBoosterFullFlightStage::HotStaging:
+		{
+			Phase = "hot_staging";
+			Out.Engines = 3; // 3 center engines during hot-staging (MECO -> stage sep -> flip)
+			Out.Throttle = V.MinThrottle;
+			const double Frac = Clamp((T - MecoTimeS) / (BoostbackStartTimeS - MecoTimeS), 0.0, 1.0);
+			const double AngRad = Rad(AscentPitchMaxDeg * (1.0 - Frac) - 93.0 * Frac);
+			DesiredUp = { std::sin(AngRad), std::cos(AngRad), 0.0 };
+			if (T >= BoostbackStartTimeS)
+			{
+				AdvanceTo(EBoosterFullFlightStage::Boostback);
+			}
+			break;
+		}
+		case EBoosterFullFlightStage::Boostback:
+		{
+			Phase = "boostback";
+			Out.Engines = 13; // 3 center + 10 middle ring
+			const double BbRem = std::max(1.5, BoostbackEndTimeS - T);
+			const double RemToBurn = std::max(15.0, 337.35 - T);
+			const double WantVx = -Bx / RemToBurn;
+			const double WantVz = -Bz / RemToBurn;
+			const double ErrVx = WantVx - S.V.X;
+			const double ErrVz = WantVz - S.V.Z;
+
+			const double RemTo390 = std::max(15.0, LandingBurnStartTimeS - T);
+			const double PredAlt390 = K.Base.Y + S.V.Y * RemTo390 - 0.5 * Body.G * RemTo390 * RemTo390;
+			const double AltErr = -63200.0 - PredAlt390;
+			const double WantNy = Clamp(AltErr / 120000.0, -0.40, 0.12);
+
+			const double DirX = (ErrVx < 0.0) ? -1.0 : 0.0;
+			const double DirZ = Clamp(ErrVz / 400.0, -0.2, 0.2);
+			DesiredUp = Normalize({ DirX, WantNy, DirZ });
+			if (ErrVx >= 0.0)
+			{
+				DesiredUp = { 0.0, 1.0, 0.0 };
+			}
+
+			const double MaxAx = (13.0 * TPer * std::max(0.2, std::fabs(DesiredUp.X))) / Mass;
+			const double WantAx = std::max(0.0, -ErrVx / BbRem);
+			Out.Throttle = Clamp(WantAx / std::max(1e-3, MaxAx), V.MinThrottle, 1.0);
+			if (T >= BoostbackEndTimeS)
+			{
+				AdvanceTo(EBoosterFullFlightStage::Coast);
+			}
+			break;
+		}
+		case EBoosterFullFlightStage::Coast:
+		{
+			Phase = "coast";
+			Out.Engines = 0;
+			Out.Throttle = 0.0;
+			if (Vy < -20.0 && K.Base.Y < 15000.0 && K.Base.Y > 1100.0)
+			{
+				// Aerodynamic entry braking: pitch to ~26-38 deg AoA so broadside drag slows terminal speed
+				// to ~300-380 m/s by T = 390 s (T+00:06:30) at ~3.0-4.0 km altitude.
+				const double RemT = std::max(1.0, LandingBurnStartTimeS - T);
+				const double DesiredVy = -(K.Base.Y - 1250.0) / RemT;
+				const double SpeedBrake = Clamp((-Vy - 280.0) / 350.0, 0.0, 1.0);
+				const double TimeBrake = Clamp((DesiredVy - Vy) / 120.0, 0.0, 1.0);
+				const double Brake = std::max(SpeedBrake * 0.55, TimeBrake);
+				const double AoaRad = Rad(6.0 + 36.0 * Brake);
+				const FVec3 Retro = Normalize({ -S.V.X, -S.V.Y, -S.V.Z });
+				// Keep nose tilted near upright in the final 4 s before landing burn ignition
+				if (RemT < 4.0)
+				{
+					DesiredUp = { 0.0, 1.0, 0.0 };
+				}
+				else
+				{
+					const double SignX = (S.V.X <= 0.0) ? -1.0 : 1.0;
+					DesiredUp = Normalize({ Retro.X + SignX * std::sin(AoaRad), std::max(0.35, Retro.Y), Retro.Z });
+				}
+			}
+			else
+			{
+				DesiredUp = { 0.0, 1.0, 0.0 };
+			}
+
+			if (T >= LandingBurnStartTimeS)
+			{
+				AdvanceTo(EBoosterFullFlightStage::LandingBurn13);
+			}
+			break;
+		}
+		case EBoosterFullFlightStage::LandingBurn13:
+		{
+			Phase = "landing_burn_13";
+			Out.Engines = 13; // 3 center + 10 middle ring
+			DesiredUp = { 0.0, 1.0, 0.0 };
+			const double AMax13 = 13.0 * TPer / Mass;
+			const double ANetMax13 = std::max(1.0, AMax13 - Body.G);
+			const double TargetVy = -105.0;
+			const double RemH = std::max(150.0, H - 450.0);
+			const double ReqDecel = (Vy < TargetVy) ? ((Vy * Vy - TargetVy * TargetVy) / (2.0 * RemH)) : 2.0;
+			const double ANetY = Clamp(ReqDecel, 3.0, ANetMax13 * 0.92);
+			const double DesiredThrust = std::max(0.0, (ANetY + Body.G) * Mass);
+			Out.Throttle = Clamp(DesiredThrust / (13.0 * TPer), V.MinThrottle, 1.0);
+
+			const double Tgo = Clamp(H / std::max(30.0, -Vy), 4.0, 24.0);
+			const double WantVx = Clamp(-Bx / (Tgo * 0.65), -140.0, 140.0);
+			const double WantVz = Clamp(-Bz / (Tgo * 0.65), -140.0, 140.0);
+			AX = Clamp((WantVx - S.V.X) / 2.2, -24.0, 24.0);
+			AZ = Clamp((WantVz - S.V.Z) / 2.2, -24.0, 24.0);
+			const double ThrustAcc = std::max(10.0, (13.0 * Out.Throttle * TPer) / Mass);
+			DesiredUp = Normalize({ Clamp(AX / ThrustAcc, -0.28, 0.28), 1.0, Clamp(AZ / ThrustAcc, -0.28, 0.28) });
+			bApplyLateralGimbal = true;
+			GimbalThrustForMoment = 13.0 * Out.Throttle * TPer;
+
+			if (StageTicks >= 480 && Vy >= -110.0)
+			{
+				AdvanceTo(EBoosterFullFlightStage::LandingBurn5);
+			}
+			break;
+		}
+		case EBoosterFullFlightStage::LandingBurn5:
+		{
+			Phase = "landing_burn_5";
+			Out.Engines = 5; // 3 center + 2 opposite middle ring
+			const double AMax5 = 5.0 * TPer / Mass;
+			const double ANetMax5 = std::max(0.8, AMax5 - Body.G);
+			const double TargetVy = -32.0;
+			const double RemH = std::max(60.0, H - 140.0);
+			const double ReqDecel = (Vy < TargetVy) ? ((Vy * Vy - TargetVy * TargetVy) / (2.0 * RemH)) : 1.8;
+			const double ANetY = Clamp(ReqDecel, 2.0, ANetMax5 * 0.90);
+			const double DesiredThrust = std::max(0.0, (ANetY + Body.G) * Mass);
+			Out.Throttle = Clamp(DesiredThrust / (5.0 * TPer), V.MinThrottle, 1.0);
+
+			const double Tgo = Clamp(H / std::max(12.0, -Vy), 3.0, 12.0);
+			const double WantVx = Clamp(-Bx / (Tgo * 0.60), -45.0, 45.0);
+			const double WantVz = Clamp(-Bz / (Tgo * 0.60), -45.0, 45.0);
+			AX = Clamp((WantVx - S.V.X) / 1.5, -10.0, 10.0);
+			AZ = Clamp((WantVz - S.V.Z) / 1.5, -10.0, 10.0);
+			const double ThrustAcc = std::max(8.0, (5.0 * Out.Throttle * TPer) / Mass);
+			DesiredUp = Normalize({ Clamp(AX / ThrustAcc, -0.25, 0.25), 1.0, Clamp(AZ / ThrustAcc, -0.25, 0.25) });
+			bApplyLateralGimbal = true;
+			GimbalThrustForMoment = 5.0 * Out.Throttle * TPer;
+
+			if (StageTicks >= 300 && Vy >= -34.0)
+			{
+				AdvanceTo(EBoosterFullFlightStage::LandingBurn3);
+			}
+			break;
+		}
+		case EBoosterFullFlightStage::LandingBurn3:
+		{
+			Phase = (H <= 25.0) ? "catch" : "landing_burn_3";
+			Out.Engines = 3; // 3 center engines
+			DesiredUp = { 0.0, 1.0, 0.0 };
+			const double AMax3 = 3.0 * TPer / Mass;
+			const double ANetMax3 = std::max(0.4, AMax3 - Body.G);
+
+			double TargetVy = -0.35;
+			if (H > 20.0) { TargetVy = -Clamp(H * 0.28, 5.5, 32.0); }
+			else if (H > 2.5) { TargetVy = -Clamp(H * 0.38, 0.75, 6.2); }
+			else { TargetVy = Clamp(-H * 0.75, -0.45, 0.45); }
+
+			const double ANetY = Clamp((TargetVy - Vy) / 0.65, -Body.G * 0.6, ANetMax3);
+			const double DesiredThrust = std::max(0.0, (ANetY + Body.G) * Mass);
+			Out.Throttle = Clamp(DesiredThrust / (3.0 * TPer), V.MinThrottle, 1.0);
+
+			const FVec3 L = LateralAccel(Bx, Bz, S.V.X, S.V.Z, H, true);
+			AX = L.X;
+			AZ = L.Z;
+			const double ThrustAcc = std::max(6.0, (3.0 * Out.Throttle * TPer) / Mass);
+			if (H > 12.0)
+			{
+				DesiredUp = Normalize({ Clamp(AX / ThrustAcc, -0.14, 0.14), 1.0, Clamp(AZ / ThrustAcc, -0.14, 0.14) });
+			}
+			bApplyLateralGimbal = true;
+			GimbalThrustForMoment = 3.0 * Out.Throttle * TPer;
+			break;
+		}
+		}
+
+		if (bApplyLateralGimbal && Out.Engines > 0 && Out.Throttle >= V.MinThrottle)
+		{
+			const double ThrustMag = Out.Engines * Out.Throttle * TPer;
+			const double ThrustAcc = std::max(1.0, ThrustMag / Mass);
+			const FVec3 DirW = Normalize({ AX / ThrustAcc, 1.0, AZ / ThrustAcc });
+			const FVec3 DirB = InverseRotateVec(S.Q, DirW);
+			const double MaxRcsSafeGimbal = (V.RcsTorque * 0.55) / std::max(1.0, (V.Height * 0.5) * ThrustMag);
+			const double GAllow = std::min({ V.MaxGimbal, 0.16, MaxRcsSafeGimbal });
+			Out.GimbalX = std::asin(Clamp(DirB.Z, -1.0, 1.0));
+			Out.GimbalZ = std::atan2(-DirB.X, std::max(0.2, DirB.Y));
+			const double GMag = std::sqrt(Out.GimbalX * Out.GimbalX + Out.GimbalZ * Out.GimbalZ);
+			if (GMag > GAllow) { Out.GimbalX *= GAllow / GMag; Out.GimbalZ *= GAllow / GMag; }
+		}
+
+		const FVec3 Pd = RcsCommand(S, K.Nose, DesiredUp, Mass);
+		const FVec3 Moment = GimbalMoment(V.Height, GimbalThrustForMoment, Out.GimbalX, Out.GimbalZ);
+		const double Lim = V.RcsTorque;
+		Out.RcsX = Clamp(Pd.X - Moment.X, -Lim, Lim);
+		Out.RcsY = Clamp(Pd.Y - Moment.Y, -Lim, Lim);
+		Out.RcsZ = Clamp(Pd.Z - Moment.Z, -Lim, Lim);
+		OutPhase = Phase;
+		return Out;
+	}
+
 	FControl FAutopilot::Act(const FState& S, std::string& OutPhase)
 	{
 		++Tick;
 		if (Target.MissionMode == EMissionMode::ShipFullFlight)
 		{
 			return ActShipFullFlight(S, OutPhase);
+		}
+		if (Target.MissionMode == EMissionMode::BoosterFullFlight)
+		{
+			return ActBoosterFullFlight(S, OutPhase);
 		}
 		const FBodyConstants& Body = Target.Body;
 		const FVehicleConstants& V = Target.Vehicle;
@@ -733,6 +1021,32 @@ namespace FlightCore
 		return Sc;
 	}
 
+	FScenario MakeBoosterFullFlightScenario(EBody Body, double PadX, double PadZ, bool bPadHasTower)
+	{
+		FScenario Sc;
+		Sc.VehicleId = EVehicle::Booster;
+		Sc.BodyId = Body;
+		Sc.Vehicle = GetVehicle(EVehicle::Booster);
+		Sc.MissionMode = EMissionMode::BoosterFullFlight;
+		Sc.bCatch = Body == EBody::Earth && bPadHasTower;
+		Sc.TargetBaseAlt = Sc.bCatch ? CatchBaseAltitude(Sc.Vehicle) : 0.0;
+		Sc.TargetX = PadX;
+		Sc.TargetZ = PadZ;
+		// Upright on the OLM at BaseAlt = 0 m.
+		const double Half = Sc.Vehicle.Height / 2.0;
+		Sc.Initial.P = { PadX, Half, PadZ };
+		Sc.Initial.V = { 0.0, 0.0, 0.0 };
+		Sc.Initial.Q = { 1.0, 0.0, 0.0, 0.0 };
+		Sc.Initial.W = { 0.0, 0.0, 0.0 };
+		// game assumption: 2,350 t solo-booster propellant load (64.4% of 3,650 t Block 3 capacity)
+		// sized so the booster without an attached Starship upper-stage mass matches Flight 5's ~65-69 km
+		// staging altitude, 56 s 13-engine boostback, and 13 -> 5 -> 3 landing burn propellant margin.
+		Sc.Initial.Propellant = 2350000.0;
+		Sc.Tolerances = Sc.bCatch ? CatchTolerances() : PadTolerances();
+		Sc.Tolerances.Altitude = Sc.TargetBaseAlt;
+		return Sc;
+	}
+
 	const char* OutcomeName(EOutcome O)
 	{
 		switch (O)
@@ -755,6 +1069,20 @@ namespace FlightCore
 		, State(InScenario.Initial)
 		, bArmedForLanding(InScenario.MissionMode == EMissionMode::Descent)
 	{
+		if (Scenario.MissionMode == EMissionMode::BoosterFullFlight)
+		{
+			PadState.bClampReleased = false;
+			PadState.ClampReleaseTimeS = -1.0;
+			PadState.QdSwingAngleDeg = 0.0;
+			PadState.bQdSwungAway = false;
+			PadState.QdSwingTimeS = -1.0;
+			PadState.bDelugeActive = true;
+			PadState.DelugeIntensity = 1.0;
+			PadState.DelugeStartTimeS = 0.0;
+			PadState.ChopstickArmClosure = 0.0;
+			PadState.bArmsClosed = false;
+			PadState.CatchTimeS = -1.0;
+		}
 	}
 
 	FLandingSample FFlightSession::Sample(bool bCrashed) const
@@ -780,6 +1108,33 @@ namespace FlightCore
 		Phase = NewPhase;
 		State = StepVehicle(State, Cmd, GetBody(Scenario.BodyId), Scenario.Vehicle, FixedDt, &LastStep);
 		Time += FixedDt;
+
+		if (Scenario.MissionMode == EMissionMode::BoosterFullFlight)
+		{
+			// Hold-down clamps react net thrust during pre-liftoff ignition (0..2.0 s), releasing at T+00:02.
+			if (!PadState.bClampReleased)
+			{
+				if (Time + 1e-9 < 2.0)
+				{
+					State.P = Scenario.Initial.P;
+					State.V = { 0.0, 0.0, 0.0 };
+					State.Q = Scenario.Initial.Q;
+					State.W = { 0.0, 0.0, 0.0 };
+				}
+				else
+				{
+					PadState.bClampReleased = true;
+					PadState.ClampReleaseTimeS = Time;
+					PadState.QdSwingTimeS = Time;
+				}
+			}
+			if (PadState.bClampReleased && PadState.QdSwingTimeS >= 0.0)
+			{
+				const double SwingFrac = Clamp((Time - PadState.QdSwingTimeS) / 3.0, 0.0, 1.0);
+				PadState.QdSwingAngleDeg = 75.0 * SwingFrac;
+				PadState.bQdSwungAway = PadState.QdSwingAngleDeg >= 45.0;
+			}
+		}
 
 		const FKinematics K = ComputeKinematics(State, Scenario.Vehicle.Height);
 		if (!bArmedForLanding && K.Base.Y > Scenario.TargetBaseAlt + 100.0 && State.V.Y < 0.0)
@@ -809,7 +1164,39 @@ namespace FlightCore
 				Outcome = bCrashed ? EOutcome::HardImpact : EOutcome::Touchdown;
 			}
 		}
-		if (Scenario.MissionMode == EMissionMode::ShipFullFlight &&
+		if (Scenario.MissionMode == EMissionMode::BoosterFullFlight)
+		{
+			const double DxPad = K.Base.X - Scenario.TargetX;
+			const double DzPad = K.Base.Z - Scenario.TargetZ;
+			const double DistPad = std::sqrt(DxPad * DxPad + DzPad * DzPad);
+			const bool bNearPadLow = DistPad <= 150.0 && K.Base.Y < 180.0;
+			if (bNearPadLow && (!PadState.bClampReleased || LastStep.Engines > 0))
+			{
+				PadState.bDelugeActive = true;
+				const double Prox = Clamp(1.0 - K.Base.Y / 180.0, 0.0, 1.0);
+				PadState.DelugeIntensity = !PadState.bClampReleased ? 1.0 : Clamp(0.35 + 0.65 * Prox, 0.0, 1.0);
+			}
+			else
+			{
+				PadState.bDelugeActive = false;
+				PadState.DelugeIntensity = 0.0;
+			}
+			if (Scenario.bCatch && bArmedForLanding)
+			{
+				const double HAboveCatch = std::max(0.0, K.Base.Y - Scenario.TargetBaseAlt);
+				if (Outcome == EOutcome::Catch)
+				{
+					PadState.ChopstickArmClosure = 1.0;
+					PadState.bArmsClosed = true;
+					PadState.CatchTimeS = Time;
+				}
+				else if (HAboveCatch < 45.0)
+				{
+					PadState.ChopstickArmClosure = Clamp((45.0 - HAboveCatch) / 45.0, 0.0, 0.92);
+				}
+			}
+		}
+		if ((Scenario.MissionMode == EMissionMode::ShipFullFlight || Scenario.MissionMode == EMissionMode::BoosterFullFlight) &&
 			(Outcome == EOutcome::Touchdown || Outcome == EOutcome::Catch))
 		{
 			// Engine cutoff on completed full-flight touchdown/catch so plumes and telemetry report 0 engines.
@@ -825,7 +1212,8 @@ namespace FlightCore
 	{
 		FFlightSession Session(Scenario);
 		const FControl None;
-		while (Session.GetTime() < MaxTime)
+		const double EffectiveMaxTime = (Scenario.MissionMode == EMissionMode::BoosterFullFlight && MaxTime < 460.0) ? 460.0 : MaxTime;
+		while (Session.GetTime() < EffectiveMaxTime)
 		{
 			if (Session.Step(true, None) != EOutcome::Flying)
 			{

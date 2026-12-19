@@ -25,7 +25,7 @@ namespace FlightCore
 
 	enum class EBody { Earth, Moon, Mars };
 	enum class EVehicle { Ship, Booster };
-	enum class EMissionMode { Descent, ShipFullFlight };
+	enum class EMissionMode { Descent, ShipFullFlight, BoosterFullFlight };
 
 	struct FVec3 { double X = 0, Y = 0, Z = 0; };
 	struct FQuat4 { double W = 1, X = 0, Y = 0, Z = 0; };
@@ -190,12 +190,15 @@ namespace FlightCore
 	private:
 		void PickThrottle(double DesiredThrust, double ThrustPerEngine, int& OutEngines, double& OutThrottle);
 		FControl ActShipFullFlight(const FState& S, std::string& OutPhase);
+		FControl ActBoosterFullFlight(const FState& S, std::string& OutPhase);
 		FVec3 RcsCommand(const FState& S, const FVec3& Nose, const FVec3& DesiredUp, double Mass) const;
 		enum class EShipFullFlightStage { Ascent, Coast, BellyFlop, Flip3, Burn2, Burn1 };
+		enum class EBoosterFullFlightStage { Liftoff, Ascent, HotStaging, Boostback, Coast, LandingBurn13, LandingBurn5, LandingBurn3 };
 		FGuidanceTarget Target;
 		long long Tick = 0;
 		int Flipping = -1; // -1 unset, 0 no, 1 yes
 		EShipFullFlightStage FullFlightStage = EShipFullFlightStage::Ascent;
+		EBoosterFullFlightStage BoosterStage = EBoosterFullFlightStage::Liftoff;
 		long long StageTicks = 0;
 		bool bFlipComplete = false;
 	};
@@ -222,6 +225,26 @@ namespace FlightCore
 	// Full-flight Ship mission (#27): pad launch (6 engines: 3 SL + 3 RVac) -> coast/apogee (0) ->
 	// entry belly-flop near 60 deg (0) -> flip & landing burn (3 -> 2 -> 1 SL) -> pad landing or catch (0).
 	FScenario MakeShipFullFlightScenario(EBody Body, double PadX, double PadZ, bool bPadHasTower, bool bPadShipCatch);
+	// Full-flight Super Heavy Booster mission (#28): 33-engine liftoff with clamp release, QD swing-away & deluge steam ->
+	// ascent -> hot-staging (3 engines) -> boostback (13 engines) -> coast/entry (0) -> landing burn (13 -> 5 -> 3) ->
+	// tower-arm chopsticks catch (0), aligned within <= 2 s of SpaceX Flight 5 webcast timings.
+	FScenario MakeBoosterFullFlightScenario(EBody Body, double PadX, double PadZ, bool bPadHasTower);
+
+	// Launch pad & tower mechanical/deluge state (#28), tracked cleanly in FlightCore and consumed by ATowerKitActor.
+	struct FLaunchPadState
+	{
+		bool bClampReleased = true;       // false during pre-liftoff clamp hold, flips true at liftoff (T+00:02)
+		double ClampReleaseTimeS = -1.0;  // mission time when hold-down clamps released
+		double QdSwingAngleDeg = 75.0;    // 0 deg = connected at mount, 75 deg = fully swung away
+		bool bQdSwungAway = true;         // true once QD arm clears the vehicle (>= 45 deg)
+		double QdSwingTimeS = -1.0;       // mission time when QD swing-away started
+		bool bDelugeActive = false;       // true when water deluge & flame-trench steam are active
+		double DelugeIntensity = 0.0;     // 0..1 deluge/steam intensity
+		double DelugeStartTimeS = -1.0;   // mission time when deluge activated
+		double ChopstickArmClosure = 0.0; // 0 = open (16 deg), 1 = closed on booster pins (3.5 deg)
+		bool bArmsClosed = false;         // true once chopsticks close onto the booster at catch
+		double CatchTimeS = -1.0;         // mission time when EOutcome::Catch occurred
+	};
 
 	enum class EOutcome { Flying, Touchdown, HardImpact, Catch, MissedChopsticks, TimedOut };
 	const char* OutcomeName(EOutcome O);
@@ -240,6 +263,7 @@ namespace FlightCore
 		const FStepInfo& GetLastStep() const { return LastStep; }
 		double GetTime() const { return Time; }
 		EOutcome GetOutcome() const { return Outcome; }
+		const FLaunchPadState& GetPadState() const { return PadState; }
 		FLandingSample Sample(bool bCrashed) const;
 	private:
 		FScenario Scenario;
@@ -252,6 +276,7 @@ namespace FlightCore
 		double Hold = 0;
 		bool bArmedForLanding = true;
 		EOutcome Outcome = EOutcome::Flying;
+		FLaunchPadState PadState{};
 	};
 
 	struct FRunResult { EOutcome Outcome; FLandingScore Score; double Time; };

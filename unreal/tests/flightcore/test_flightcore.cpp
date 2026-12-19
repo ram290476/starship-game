@@ -592,6 +592,148 @@ static void TestIssue27ShipFullFlight()
 	}
 }
 
+
+static void TestIssue28BoosterFullFlight()
+{
+	// Secondary-source SpaceX Starship Flight 5 (Booster 12, Oct 13, 2024) webcast timeline:
+	// https://en.wikipedia.org/wiki/Starship_flight_test_5 (citing SpaceX.com & Jonathan's Space Report No. 838)
+	constexpr double RefLiftoffS = 2.0;          // T+00:00:02
+	constexpr double RefMaxQS = 62.0;            // T+00:01:02
+	constexpr double RefMecoS = 155.0;           // T+00:02:35
+	constexpr double RefHotStageSepS = 160.0;    // T+00:02:40
+	constexpr double RefBoostbackStartS = 165.0; // T+00:02:45
+	constexpr double RefBoostbackEndS = 221.0;   // T+00:03:41
+	constexpr double RefLandingStartS = 390.0;   // T+00:06:30
+	constexpr double RefCatchS = 414.0;          // T+00:06:54
+	constexpr double MaxDeltaS = 2.0;
+
+	struct FCase { const char* Name; double PadX; double PadZ; };
+	const FCase Cases[] = {
+		{ "Starbase Pad A tower catch", 0.0, 0.0 },
+		{ "Offset tower pad catch", 120.0, -45.0 },
+	};
+
+	const std::vector<int> ExpectedEngineSeq = { 33, 3, 13, 0, 13, 5, 3, 0 };
+	const std::vector<std::string> ExpectedPhasePrefix = {
+		"liftoff", "ascent", "hot_staging", "boostback", "coast", "landing_burn_13", "landing_burn_5", "landing_burn_3"
+	};
+
+	for (const FCase& C : Cases)
+	{
+		const FScenario Sc = MakeBoosterFullFlightScenario(EBody::Earth, C.PadX, C.PadZ, true);
+		Check(Sc.MissionMode == EMissionMode::BoosterFullFlight && Sc.bCatch,
+			std::string("issue28 scenario configured for BoosterFullFlight catch: ") + C.Name);
+
+		FFlightSession Session(Sc);
+		const FLaunchPadState& InitPad = Session.GetPadState();
+		Check(!InitPad.bClampReleased && !InitPad.bQdSwungAway && InitPad.bDelugeActive && !InitPad.bArmsClosed,
+			std::string("issue28 initial pad state has clamps engaged, QD connected, deluge active: ") + C.Name);
+
+		const FControl None{};
+		std::vector<int> EngineSeq;
+		std::vector<std::string> PhaseOrder;
+		double PeakAltM = 0.0;
+		double MecoTimeS = -1.0;
+		double BoostbackStartS = -1.0;
+		double BoostbackEndS = -1.0;
+		double LandingStartS = -1.0;
+		double MinAscentThrottle = 2.0;
+		double MinAscentThrottleTimeS = -1.0;
+		bool bSawDelugeAtLiftoff = false;
+		bool bSawDelugeAtCatch = false;
+		int Mismatches = 0;
+		int Frames = 0;
+
+		while (Session.GetTime() < 460.0)
+		{
+			const EOutcome Out = Session.Step(true, None);
+			++Frames;
+			const FTelemetrySnapshot Snap = BuildTelemetrySnapshot(Session, true);
+			const FPlumeFrame Plumes = BuildPlumeFrameFromSession(Session);
+			const FKinematics K = ComputeKinematics(Session.GetState(), Sc.Vehicle.Height);
+			const FLaunchPadState& Pad = Session.GetPadState();
+
+			if (K.Base.Y > PeakAltM) { PeakAltM = K.Base.Y; }
+			if (Session.GetTime() <= 5.0 && Pad.bDelugeActive) { bSawDelugeAtLiftoff = true; }
+			if (Session.GetTime() >= 400.0 && Pad.bDelugeActive) { bSawDelugeAtCatch = true; }
+
+			if (EngineSeq.empty() || EngineSeq.back() != Snap.FiringEngines)
+			{
+				EngineSeq.push_back(Snap.FiringEngines);
+			}
+			if (PhaseOrder.empty() || PhaseOrder.back() != Snap.Phase)
+			{
+				PhaseOrder.push_back(Snap.Phase);
+				if (Snap.Phase == "hot_staging" && MecoTimeS < 0.0) { MecoTimeS = Session.GetTime(); }
+				if (Snap.Phase == "boostback" && BoostbackStartS < 0.0) { BoostbackStartS = Session.GetTime(); }
+				if (Snap.Phase == "coast" && BoostbackEndS < 0.0) { BoostbackEndS = Session.GetTime(); }
+				if (Snap.Phase == "landing_burn_13" && LandingStartS < 0.0) { LandingStartS = Session.GetTime(); }
+			}
+			// Track Max-Q throttle dip during ascent (40..85 s)
+			if (Snap.Phase == "ascent" && Session.GetTime() >= 40.0 && Session.GetTime() <= 85.0 && Snap.Throttle < MinAscentThrottle)
+			{
+				MinAscentThrottle = Snap.Throttle;
+				MinAscentThrottleTimeS = Session.GetTime();
+			}
+
+			if (Plumes.ActivePlumes != Snap.FiringEngines || Plumes.EngineBitmask != Snap.EngineBitmask)
+			{
+				++Mismatches;
+			}
+			const std::vector<FEngineSlot>& Layout = GetEngineLayout(Snap.VehicleId);
+			if (Plumes.Engines.size() != Layout.size())
+			{
+				++Mismatches;
+			}
+			else
+			{
+				for (size_t I = 0; I < Layout.size(); ++I)
+				{
+					const bool bLit = EngineBrightness(Snap.EngineBitmask, Layout[I].Index, Snap.Throttle) > 0.0;
+					if (Plumes.Engines[I].bActive != bLit) { ++Mismatches; }
+				}
+			}
+			if (Out != EOutcome::Flying) { break; }
+		}
+
+		const FLaunchPadState& FinalPad = Session.GetPadState();
+		Check(Session.GetOutcome() == EOutcome::Catch && Session.GetScore().bSuccess && Session.GetScore().Score > 500,
+			std::string("issue28 outcome Catch and score > 500: ") + C.Name);
+		Check(PeakAltM > 60000.0, std::string("issue28 climbs above 60 km staging/apogee: ") + C.Name);
+		Check(EngineSeq == ExpectedEngineSeq, std::string("issue28 exact 33->3->13->0->13->5->3->0 engine sequence: ") + C.Name);
+
+		bool bPhaseOk = PhaseOrder.size() >= ExpectedPhasePrefix.size();
+		for (size_t I = 0; bPhaseOk && I < ExpectedPhasePrefix.size(); ++I)
+		{
+			if (PhaseOrder[I] != ExpectedPhasePrefix[I]) { bPhaseOk = false; }
+		}
+		Check(bPhaseOk, std::string("issue28 ordered phase sequence: ") + C.Name);
+
+		Check(FinalPad.bClampReleased && FinalPad.bQdSwungAway && FinalPad.QdSwingAngleDeg >= 74.0 &&
+			bSawDelugeAtLiftoff && bSawDelugeAtCatch && FinalPad.bArmsClosed && FinalPad.ChopstickArmClosure >= 0.99,
+			std::string("issue28 clamp release, QD swing-away, deluge steam, and chopstick arm closure: ") + C.Name);
+
+		Check(std::fabs(FinalPad.ClampReleaseTimeS - RefLiftoffS) <= MaxDeltaS,
+			std::string("issue28 liftoff/clamp release within 2 s of Flight 5 webcast: ") + C.Name);
+		Check(std::fabs(MinAscentThrottleTimeS - RefMaxQS) <= MaxDeltaS,
+			std::string("issue28 Max-Q throttle dip within 2 s of Flight 5 webcast: ") + C.Name);
+		Check(std::fabs(MecoTimeS - RefMecoS) <= MaxDeltaS,
+			std::string("issue28 MECO/hot-staging start within 2 s of Flight 5 webcast: ") + C.Name);
+		Check(MecoTimeS <= RefHotStageSepS && BoostbackStartS >= RefHotStageSepS,
+			std::string("issue28 hot-staging window spans T+02:40 stage separation: ") + C.Name);
+		Check(std::fabs(BoostbackStartS - RefBoostbackStartS) <= MaxDeltaS,
+			std::string("issue28 boostback start within 2 s of Flight 5 webcast: ") + C.Name);
+		Check(std::fabs(BoostbackEndS - RefBoostbackEndS) <= MaxDeltaS,
+			std::string("issue28 boostback cutoff within 2 s of Flight 5 webcast: ") + C.Name);
+		Check(std::fabs(LandingStartS - RefLandingStartS) <= MaxDeltaS,
+			std::string("issue28 landing burn start within 2 s of Flight 5 webcast: ") + C.Name);
+		Check(std::fabs(FinalPad.CatchTimeS - RefCatchS) <= MaxDeltaS,
+			std::string("issue28 tower-arm catch within 2 s of Flight 5 webcast: ") + C.Name);
+		Check(Frames > 40000 && Mismatches == 0,
+			std::string("issue28 zero plume-vs-telemetry mismatches across all frames: ") + C.Name);
+	}
+}
+
 int main()
 {
 	TestConstants();
@@ -604,6 +746,7 @@ int main()
 	TestIssue25TelemetryAndEngineBitmask();
 	TestIssue26PerEngineRaptorPlumes();
 	TestIssue27ShipFullFlight();
+	TestIssue28BoosterFullFlight();
 	std::printf("%d checks, %d failures\n", GChecks, GFailures);
 	return GFailures == 0 ? 0 : 1;
 }
