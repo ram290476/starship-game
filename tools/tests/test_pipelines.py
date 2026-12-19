@@ -686,6 +686,82 @@ class Kit(unittest.TestCase):
         self.assertIn("SetDelugeOverride", director_cpp)
         self.assertIn("AerialLaunchDirector", gm_cpp)
 
+class ProductionSiteIssue19(unittest.TestCase):
+    """Issue #19: Starbase production site OSM footprints, heights, demolished bays, provenance."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+        cls.x = cls.dims["production_site_osm19"]
+
+    def test_required_osm_ids_present(self):
+        b = self.x["buildings"]
+        self.assertTrue(b["starfactory"]["osm_url"].endswith("/relation/20322867"))
+        self.assertTrue(b["megabay1"]["osm_url"].endswith("/way/984432804"))
+        self.assertTrue(b["megabay2"]["osm_url"].endswith("/way/1174313744"))
+        self.assertTrue(self.x["sanchez_site"]["osm_url"].endswith("/relation/17099726"))
+        self.assertGreaterEqual(len(self.x["sanchez_site"]["polygon_rel_m"]), 20)
+        self.assertGreaterEqual(len(self.x["support_buildings"]), 4)
+        self.assertIn("s20", self.x["rocket_garden_displays"])
+        self.assertIn("b12", self.x["rocket_garden_displays"])
+
+    def test_utm_and_game_frames_recorded(self):
+        for grp in ("buildings", "support_buildings", "rocket_garden_displays"):
+            for k, v in self.x[grp].items():
+                self.assertEqual(len(v["polygon_rel_m"]), len(v["polygon_utm_local_m"]), k)
+        off = self.x["game_to_utm_offset_m"]
+        self.assertAlmostEqual(math.hypot(*off), 43.22, delta=0.1)
+
+    def test_height_100_unit_audit(self):
+        ps = self.dims["production_site"]
+        for k in ("megabay1_height_m", "megabay2_height_m"):
+            self.assertEqual(float(ps[k]["value"]), 100.0)
+            self.assertIn("metres", ps[k]["method"])
+            self.assertIn("Unit audit", ps[k]["method"])
+            self.assertFalse(ps[k]["verified"])
+
+    def test_every_production_dimension_has_provenance(self):
+        for k, e in self.dims["production_site"].items():
+            prov = e.get("provenance", "")
+            self.assertTrue(prov.startswith("source: https://") or prov in ("photo-measured", "game assumption"), k)
+            if not prov.startswith("source: https://"):
+                self.assertTrue(e.get("method", "").strip(), k)
+
+    def test_high_bay_and_mid_bay_not_modelled(self):
+        import re as _re
+        src = (REPO / "tools/kit/build_kit.py").read_text(encoding="utf-8").lower()
+        ids = " ".join(_re.findall(r"(?:def|class)\s+(\w+)", src) + _re.findall(r'"(sm_\w+)"', src))
+        for bad in ("highbay", "high_bay", "midbay", "mid_bay"):
+            self.assertNotIn(bad, ids)
+        demolished = " ".join(self.dims["production_site_layout"]["demolished_not_modelled"])
+        self.assertIn("High Bay", demolished)
+        self.assertIn("Mid Bay", demolished)
+        names = json.dumps(self.x).lower()
+        self.assertNotIn("high bay", names)
+        self.assertNotIn("mid bay", names)
+
+    def test_built_production_site_contains_sanchez_extent(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        import build_kit  # noqa: E402
+        with tempfile.TemporaryDirectory() as d:
+            rep = build_kit.build_all(out_dir=Path(d), only="SM_ProductionSite_Starbase")
+            b = rep["parts"]["SM_ProductionSite_Starbase"]
+            ys = [p[1] for p in self.x["sanchez_site"]["polygon_rel_m"]]
+            # Sanchez perimeter reaches south of the Gigabay; the assembled site must extend to it.
+            self.assertGreaterEqual(b["bounds_max_m"][1], max(ys) - 1.0)
+            xs = [p[0] for p in self.x["sanchez_site"]["polygon_rel_m"]]
+            self.assertLessEqual(b["bounds_min_m"][0], min(xs) + 1.0)
+            self.assertAlmostEqual(b["bounds_max_m"][2], 116.0, delta=0.5)
+
+    def test_verification_report_committed(self):
+        md = REPO / "docs/env-checks/issue19-production-site.md"
+        self.assertTrue(md.exists())
+        txt = md.read_text(encoding="utf-8")
+        for c in ("C1", "C2", "C3", "C4", "C5", "C6", "C7"):
+            self.assertIn(c, txt)
+        self.assertIn("OpenStreetMap", txt)
+
 
 if __name__ == "__main__":
     unittest.main()
