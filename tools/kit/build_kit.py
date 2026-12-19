@@ -2089,6 +2089,148 @@ def build_rollout_corridor_starbase(dims: dict) -> MeshBuilder:
 
     return mb
 
+
+
+# ---------------------------------------------------------------------------
+# Issue #21: Florida pads (KSC LC-39A, CCSFS SLC-37, KSC LC-39B NASA SLS)
+# ---------------------------------------------------------------------------
+
+def _merge_mesh(dst: MeshBuilder, src: MeshBuilder, dx: float = 0.0, dy: float = 0.0, dz: float = 0.0) -> None:
+    """Copy primitives from src into dst with a (dx, dy, dz) translation."""
+    for prim in src.primitives():
+        dslot = dst.slot(prim.material)
+        base = len(dslot.positions)
+        for px, py, pz in prim.positions:
+            dslot.positions.append((px + dx, py + dy, pz + dz))
+        dslot.normals.extend(prim.normals)
+        dslot.indices.extend(i + base for i in prim.indices)
+
+
+def _build_florida_tower_from_t2(dims: dict, variant_key: str, construction: bool = False) -> MeshBuilder:
+    """Assemble a 144.5 m Florida Starship Integration Tower starting from the Starbase Tower 2 kit."""
+    mb = MeshBuilder()
+    v = dims["variants"][variant_key]
+    target_h = float(v["tower_height_m"]["value"])  # 144.5 m from live OSM
+    n_sec = int(val(dims["shared"]["truss_section_count"]))  # 9
+    sec_h = target_h / n_sec
+    truss = build_truss_section(dims)
+    for i in range(n_sec):
+        _merge_mesh(mb, truss, 0.0, 0.0, i * sec_h)
+    _merge_mesh(mb, build_tower_crown(dims), 0.0, 0.0, target_h)
+    _merge_mesh(mb, build_carriage_rails(dims), 0.0, 0.0, 0.0)
+    _merge_mesh(mb, build_elevator_shaft(dims), 0.0, 0.0, 0.0)
+    _merge_mesh(mb, build_elevator_car(dims), 0.0, 0.0, 24.0)
+    carr_z = float(val(dims["shared"]["carriage_rest_altitude_m"]))
+    _merge_mesh(mb, build_carriage(dims), 0.0, 0.0, carr_z)
+    _merge_mesh(mb, build_chopstick(dims, "starbase_t2_asbuilt", "L"), 6.4, -5.75, carr_z)
+    _merge_mesh(mb, build_chopstick(dims, "starbase_t2_asbuilt", "R"), 6.4, 5.75, carr_z)
+    if not construction:
+        _merge_mesh(mb, build_ship_qd(dims, "starbase_t2_asbuilt"), 6.0, 0.0, 92.0)
+    else:
+        # Construction-state tower crane boom atop crown (dated Dec 18, 2026)
+        mb.add_beam((0.0, 0.0, target_h + 2.0), (0.0, 0.0, target_h + 16.0), 1.4, 1.4, "safety_orange")
+        mb.add_beam((0.0, 0.0, target_h + 15.0), (22.0, 0.0, target_h + 15.0), 1.1, 1.1, "safety_orange")
+        mb.add_beam((0.0, 0.0, target_h + 15.0), (-9.0, 0.0, target_h + 15.0), 1.1, 1.1, "safety_orange")
+    return mb
+
+
+def build_tower_lc39a(dims: dict) -> MeshBuilder:
+    """SM_Tower_LC39A: KSC LC-39A Integration Tower 1 (OSM way/1445875980, 144.5 m, Tower 2 variant)."""
+    return _build_florida_tower_from_t2(dims, "lc39a_t1", construction=False)
+
+
+def build_tower_slc37a(dims: dict) -> MeshBuilder:
+    """SM_Tower_SLC37A: CCSFS SLC-37A Launch Tower (OSM way/1533416748, 144.5 m, construction state Dec 2026)."""
+    return _build_florida_tower_from_t2(dims, "slc37a_t1", construction=True)
+
+
+def build_pad_lc39a_starship(dims: dict) -> MeshBuilder:
+    """SM_Pad_LC39A_Starship: LC-39A Starship pad (Pad B OLM + OSM flame trench) and OSM surrounding structures."""
+    mb = MeshBuilder()
+    fl = dims["florida_pads21"]["lc39a"]
+    # 1. Pad B-equivalent Starship OLM & split water-cooled deflector at origin (0, 0)
+    _merge_mesh(mb, build_olm_pad_b(dims), 0.0, 0.0, 0.0)
+    # 2. OSM flame trench (way/1445875982, 70.9x84.0 m) & retaining walls
+    ft_x, ft_y = fl["flame_trench"]["rel_en_m"]
+    mb.add_box((ft_x, ft_y, -0.35), (70.9, 84.0, 0.7), "concrete")
+    mb.add_box((ft_x - 16.0, ft_y, 3.0), (2.2, 68.0, 6.0), "concrete")
+    mb.add_box((ft_x + 16.0, ft_y, 3.0), (2.2, 68.0, 6.0), "concrete")
+    # 3. OSM Starship horizontal propellant tank cluster (ways 1496277651-1496277653, 1535462057-1535462060)
+    tf_x, tf_y = fl["tank_farm"]["rel_en_m"]
+    for i in range(6):
+        tx = tf_x - 12.0 + i * 5.2
+        ty = tf_y + (i - 2.5) * 4.2
+        _add_horizontal_cryo_tank(mb, tx, ty, 3.2, 22.0, 4.4, 38.0, "cryo_white")
+    mb.add_box((tf_x - 12.0, tf_y - 16.0, 3.5), (36.8, 27.5, 7.0), "concrete")
+    # CH4 & LOX spheres from OSM (ways 153125073, 1242558083, 153125071)
+    for key in ("ch4_sphere", "lox_sphere_ne", "lox_sphere_nw"):
+        sp = fl["tank_farm"][key]
+        sx, sy = sp["rel_en_m"]
+        dia = float(sp["diameter_m"])
+        mb.add_capsule((sx, sy, 2.0), (sx, sy, 2.0 + dia), dia * 0.5, "cryo_white", segments=12)
+        mb.add_box((sx, sy, 1.0), (dia * 0.65, dia * 0.65, 2.0), "concrete")
+    # 4. Falcon 9/Heavy Pad 39A (way/568771622), FSS (way/569088673, 100 m), Hardstand (way/1059594148), HIF (way/475501780)
+    hs_x, hs_y = fl["hardstand"]["rel_en_m"]
+    mb.add_box((hs_x, hs_y, 3.5), (180.0, 260.0, 7.0), "concrete")
+    fp_x, fp_y = fl["falcon_pad"]["rel_en_m"]
+    mb.add_box((fp_x, fp_y, 9.0), (35.6, 21.6, 4.0), "steel_dark")
+    # Strongback / Transporter-Erector silhouette on Falcon pad
+    mb.add_beam((fp_x - 6.0, fp_y, 11.0), (fp_x - 6.0, fp_y, 68.0), 3.6, 3.6, "steel_mid")
+    fss_x, fss_y = fl["falcon_fss"]["rel_en_m"]
+    mb.add_box((fss_x, fss_y, 50.0), (13.3, 22.0, 100.0), "steel_dark")
+    hif_x, hif_y = fl["hif"]["rel_en_m"]
+    mb.add_box((hif_x, hif_y, 11.0), (48.0, 94.3, 22.0), "clad_white")
+    # 5. Starship/Super Heavy Landing Zone (way/1293327549, 86.0x85.5 m)
+    lz_x, lz_y = fl["landing_zone"]["rel_en_m"]
+    mb.add_box((lz_x, lz_y, 0.25), (86.0, 85.5, 0.5), "concrete")
+    mb.add_ring((lz_x, lz_y, 0.55), 34.0, 36.5, 0.12, "safety_orange", segments=24)
+    return mb
+
+
+def build_pad_slc37_starship(dims: dict) -> MeshBuilder:
+    """SM_Pad_SLC37_Starship: CCSFS SLC-37A OSM flame trench (way/1533416750) & construction-state mount (Dec 2026)."""
+    mb = MeshBuilder()
+    fl = dims["florida_pads21"]["slc37"]
+    ft_x, ft_y = fl["slc37a_flame_trench"]["rel_en_m"]
+    # Excavated flame trench & concrete apron from OSM way/1533416750 (70.9x84.1 m)
+    mb.add_box((ft_x, ft_y, -0.35), (70.9, 84.1, 0.7), "concrete")
+    mb.add_box((ft_x - 16.0, ft_y, 3.0), (2.2, 69.9, 6.0), "concrete")
+    mb.add_box((ft_x + 16.0, ft_y, 3.0), (2.2, 69.9, 6.0), "concrete")
+    # Construction-state pier stubs & safety barriers
+    for px in (-10.0, 10.0):
+        for py in (-12.0, 12.0):
+            mb.add_box((ft_x + px, ft_y + py, 4.5), (4.5, 4.5, 9.0), "concrete")
+    mb.add_box((ft_x, ft_y - 36.0, 1.2), (42.0, 1.5, 2.4), "safety_orange")
+    mb.add_box((ft_x, ft_y + 36.0, 1.2), (42.0, 1.5, 2.4), "safety_orange")
+    return mb
+
+
+def build_pad_lc39b_sls(dims: dict) -> MeshBuilder:
+    """SM_Pad_LC39B_SLS: KSC LC-39B NASA SLS pad from OSM (hardstand, flame diverter, 3x 183 m lightning towers, SSWS, NO Starship tower)."""
+    mb = MeshBuilder()
+    fl = dims["florida_pads21"]["lc39b"]
+    # 1. LC-39B Hardstand / pad hill (way/1074042259, 247.8x552.1 m)
+    hs_x, hs_y = fl["hardstand"]["rel_en_m"]
+    mb.add_box((hs_x, hs_y, 4.0), (190.0, 260.0, 8.0), "concrete")
+    # Central SLS pad deck apron & flame trench channel
+    mb.add_box((0.0, 0.0, 8.5), (68.0, 84.0, 1.0), "concrete")
+    fd_x, fd_y = fl["flame_diverter"]["rel_en_m"]
+    mb.add_box((fd_x, fd_y, 6.5), (18.3, 28.0, 5.0), "steel_dark")
+    # 2. Three 183 m NASA lightning protection towers (OSM nodes 3281217398, 3281217399, 3281217400)
+    for lt in fl["lightning_towers"]:
+        lx, ly = lt["rel_en_m"]
+        lh = float(lt["height_m"])  # 183.0 m
+        # Tapered concrete/steel lightning mast with fiberglass tip
+        mb.add_tube((lx, ly, 0.0), (lx, ly, 146.4), 2.3, "clad_white", segments=8)
+        mb.add_tube((lx, ly, 146.4), (lx, ly, lh), 0.9, "safety_orange", segments=6)
+        mb.add_box((lx, ly, 2.0), (8.0, 8.0, 4.0), "concrete")
+    # 3. SSWS elevated water tower (OSM node 8651215902, 88 m)
+    wx, wy = fl["ssws_water_tower"]["rel_en_m"]
+    mb.add_tube((wx, wy, 0.0), (wx, wy, 80.5), 1.6, "clad_white", segments=8)
+    mb.add_capsule((wx, wy, 78.0), (wx, wy, 88.0), 6.5, "clad_white", segments=10)
+    return mb
+
+
 BUILDERS = {
     "SM_AxisProbe": build_axis_probe,
     "SM_TrussSection": build_truss_section,
@@ -2120,6 +2262,11 @@ BUILDERS = {
     "SM_SPMT_Booster": build_spmt_booster,
     "SM_SPMT_Ship": build_spmt_ship,
     "SM_RolloutCorridor_Starbase": build_rollout_corridor_starbase,
+    "SM_Tower_LC39A": build_tower_lc39a,
+    "SM_Tower_SLC37A": build_tower_slc37a,
+    "SM_Pad_LC39A_Starship": build_pad_lc39a_starship,
+    "SM_Pad_SLC37_Starship": build_pad_slc37_starship,
+    "SM_Pad_LC39B_SLS": build_pad_lc39b_sls,
 }
 
 

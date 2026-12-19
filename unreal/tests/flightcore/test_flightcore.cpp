@@ -95,7 +95,7 @@ static void TestAutopilotMatrix()
 		{ "starbase/B", -364.0, -73.6, true, true },
 		{ "lc39a/A", 0, 0, true, false },
 		{ "lc39b/B", 0, 0, false, false }, // NASA SLS pad; Starship use is hypothetical, no tower catch
-		{ "slc37/A", -26, 0, true, false },
+		{ "slc37/A", 24.85, 1.15, true, false },
 		{ "slc37/B", -700, -40, true, false },
 		{ "illinois/3", 0, -180, false, false },
 	};
