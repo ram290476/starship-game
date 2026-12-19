@@ -9,10 +9,10 @@ C6b,UE runtime placement of the production site on the EPSG:32614 extension tile
 C7,"Free government data, OSM (ODbL), freely licensed media only; no media committed",0 forbidden tracked files,0,PASS,"USGS 3DEP, USGS/USDA NAIP Plus, OSM ODbL; SpaceX photos local reference only"
 
 feature,osm,wall_to_osm_max_m,osm_to_wall_max_m,max_deviation_m,status,notes
-starfactory,relation/20322867 (outer way/793507091),0.01,0.01,0.01,PASS,52 wall tris
+starfactory,relation/20322867 (outer way/793507091),0.40,0.01,0.40,PASS,68 wall tris
 megabay1,way/984432804,1.40,0.01,1.40,PASS,26 wall tris
 megabay2,way/1174313744,1.40,0.01,1.40,PASS,28 wall tris
-gigabay,way/1413320503,1.10,0.01,1.10,PASS,257 wall tris
+gigabay,way/1413320503,0.85,0.01,0.85,PASS,314 wall tris
 raptor_nest,way/1265276294,0.01,0.01,0.01,PASS,8 wall tris
 inventory_tent,way/1174316205,0.00,0.01,0.01,PASS,8 wall tris
 ground_fabrication,way/1184373172,0.01,0.01,0.01,PASS,16 wall tris

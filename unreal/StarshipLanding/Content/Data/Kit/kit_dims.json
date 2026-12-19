@@ -1736,9 +1736,10 @@
       1156.05
     ],
     "status_checked_date": "2026-12-18",
-    "gigabay_status": "Under construction (OSM way/1413320503 building=construction, height=116 m; exterior shell enclosed; interior fit-out and stacking-cell bridge crane installation ongoing; Ship 40 & Ship 42 inside Dec 16, 2026; Booster 24 rolled out Dec 6, 2026).",
+    "gigabay_status": "Under construction as of 2026-12-18 (OSM way/1413320503 building=construction, construction=industrial, height=116; TDLR TABS2025022205 new construction, completion date 12/31/2026, status Review Complete; Starship Desk 'under construction', Ship 40 & Ship 42 inside, stacking-cell bridge crane delivered and staging outside 17 Dec 2026, final tower crane removed by 26 Nov 2026).",
     "gigabay_status_sources": [
-      "https://www.openstreetmap.org/way/1413320503",
+      "source: https://www.openstreetmap.org/way/1413320503",
+      "https://www.tdlr.texas.gov/TABS/Projects/TABS2025022205",
       "https://starshipdesk.com/s/gigabay-tx/"
     ],
     "demolished_not_modelled": [
@@ -2079,6 +2080,25 @@
         -30.0,
         -25.0,
         48.0
+      ]
+    },
+    "gigabay_status_label": {
+      "label": "Gigabay - under construction (status checked 2026-12-18)",
+      "checked_date": "2026-12-18",
+      "status": "under construction",
+      "sources": [
+        {
+          "source": "source: https://www.openstreetmap.org/way/1413320503 (OSM API, checked 2026-12-18 16:59 PST)",
+          "finding": "way/1413320503 version 4, last edited 2026-11-27T23:31:29Z: building=construction, construction=industrial, height=116, name=Gigabay"
+        },
+        {
+          "source": "https://www.tdlr.texas.gov/TABS/Projects/TABS2025022205 (checked 2026-12-18)",
+          "finding": "TDLR TABS project TABS2025022205 'Gigabay', SPACEX Starbase, new construction, registered 6/27/2025, start 7/1/2025, completion 12/31/2026, 700,000 sq ft, current status 'Review Complete' (plan review status; no completion recorded)"
+        },
+        {
+          "source": "https://starshipdesk.com/s/gigabay-tx/ (updated 18 Dec 2026, 18:03 CST = 16:03 PST)",
+          "finding": "'Next generation integration hall, under construction'. Ship 40 and Ship 42 recorded inside. Latest record 17 Dec 2026: one stacking-cell bridge crane delivered and staging outside the building. Final tower crane removed by 26 Nov 2026."
+        }
       ]
     }
   },
@@ -4498,5 +4518,118 @@
         }
       ]
     }
+  },
+  "gigabay20": {
+    "$comment": "Issue #20 Gigabay detail. Site frame: +u along the long axis (SE, heading ~43.8 deg), +v perpendicular (+v SW toward the parking lot, -v NE toward Starfactory); coordinates relative to the Gigabay centroid in the game frame.",
+    "status_checked_date": "2026-12-18",
+    "status_label": "Gigabay - under construction (status checked 2026-12-18)",
+    "status_sources": [
+      {
+        "source": "source: https://www.openstreetmap.org/way/1413320503 (OSM API, checked 2026-12-18 16:59 PST)",
+        "finding": "way/1413320503 version 4, last edited 2026-11-27T23:31:29Z: building=construction, construction=industrial, height=116, name=Gigabay"
+      },
+      {
+        "source": "https://www.tdlr.texas.gov/TABS/Projects/TABS2025022205 (checked 2026-12-18)",
+        "finding": "TDLR TABS project TABS2025022205 'Gigabay', SPACEX Starbase, new construction, registered 6/27/2025, start 7/1/2025, completion 12/31/2026, 700,000 sq ft, current status 'Review Complete' (plan review status; no completion recorded)"
+      },
+      {
+        "source": "https://starshipdesk.com/s/gigabay-tx/ (updated 18 Dec 2026, 18:03 CST = 16:03 PST)",
+        "finding": "'Next generation integration hall, under construction'. Ship 40 and Ship 42 recorded inside. Latest record 17 Dec 2026: one stacking-cell bridge crane delivered and staging outside the building. Final tower crane removed by 26 Nov 2026."
+      }
+    ],
+    "doors": [
+      {
+        "id": "SE-1",
+        "facade": "SE end facade (TX 4 / Boca Chica Blvd side)",
+        "v_from_m": -30.72,
+        "v_to_m": -11.71,
+        "width_m": 19.01
+      },
+      {
+        "id": "SE-2",
+        "facade": "SE end facade (TX 4 / Boca Chica Blvd side)",
+        "v_from_m": 21.33,
+        "v_to_m": 40.31,
+        "width_m": 18.98
+      },
+      {
+        "id": "NW-1",
+        "facade": "NW end facade (ring yard side)",
+        "v_from_m": -32.25,
+        "v_to_m": -14.28,
+        "width_m": 17.97
+      },
+      {
+        "id": "NW-2",
+        "facade": "NW end facade (ring yard side)",
+        "v_from_m": 19.75,
+        "v_to_m": 37.76,
+        "width_m": 18.01
+      }
+    ],
+    "doors_count": {
+      "value": 4,
+      "unit": "count",
+      "provenance": "source: https://www.openstreetmap.org/way/1413320503",
+      "method": "OSM way/1413320503 has paired intermediate nodes on both end (short-axis) facades: SE facade node pairs spanning 19.01 m and 18.98 m, NW facade node pairs spanning 17.97 m and 18.01 m; consistent with two transfer aisles (Starship Desk 18 Oct 2026: each of the two Gigabay bridge cranes covers one of the Gigabay's two aisles) with front and back doors (Starship Desk 30 Nov 2026: 'front right main Gigabay door' opened, 'the back door remains closed'). The #41 model had two doors on the SW long facade, which has no OSM door nodes.",
+      "verified": true
+    },
+    "door_width_source": {
+      "value": 18.5,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/way/1413320503",
+      "method": "Mean of the four OSM door-node spans (19.01, 18.98, 17.97, 18.01 m). Each modelled door uses its own OSM span.",
+      "verified": true
+    },
+    "door_height_m": {
+      "value": 82.0,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Same as production_site.gigabay_door_height_m: scaled from Gigabay facade door proportions relative to the 116 m roof in public Gigabay photos; clears the 71 m Super Heavy booster.",
+      "verified": false
+    },
+    "door_frame_width_m": {
+      "value": 1.4,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Door jamb/frame width estimated from public Gigabay door photos relative to the ~18-19 m OSM door span.",
+      "verified": false
+    },
+    "door_header_height_m": {
+      "value": 3.2,
+      "unit": "m",
+      "provenance": "photo-measured",
+      "method": "Header beam depth above the door opening estimated from public Gigabay door photos relative to the 116 m facade.",
+      "verified": false
+    },
+    "starfactory_join_length_m": {
+      "value": 134.0,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/relation/20322867",
+      "method": "Gigabay NE facade (nodes 0-1-2 of way/1413320503, 84.31 m + 49.69 m) is coincident with Starfactory outer way/793507091 of relation/20322867: the buildings are physically joined along the full NE wall (Starship Desk 3 Nov 2026 'Starfactory and Gigabay being joined together', 6 Nov 2026 'The Gigabay joined to Starfactory').",
+      "verified": true
+    },
+    "starfactory_join_band_height_m": {
+      "value": 16.3,
+      "unit": "m",
+      "provenance": "source: https://www.openstreetmap.org/relation/20322867",
+      "method": "Join band on the shared NE wall runs from the ground to the Starfactory roof line (OSM relation/20322867 height=16.3).",
+      "verified": true
+    },
+    "exterior_cranes_modelled": {
+      "value": 0,
+      "unit": "count",
+      "provenance": "source: https://starshipdesk.com/s/gigabay-tx/",
+      "method": "Final Gigabay tower crane removed by 26 Nov 2026 (NSF Starship Update via Starship Desk). A stacking-cell bridge crane was delivered 17 Dec 2026 and is 'staging outside the building', but no reference gives its position, so no exterior crane or staging is modelled. The bridge cranes themselves are interior equipment and are not modelled.",
+      "verified": true
+    },
+    "interior_detail_modelled": {
+      "value": 0,
+      "unit": "count",
+      "provenance": "game assumption",
+      "method": "No interior equipment or detail is modelled (issue #20: no invented interior detail). The shell is a closed extruded OSM prism.",
+      "verified": true
+    },
+    "standalone_frame": "SM_Gigabay is authored in the game frame relative to the Gigabay centroid (same orientation as SM_ProductionSite_Starbase), replacing the #41 axis-aligned 134.0 x 114.6 m box."
   }
 }

@@ -763,5 +763,67 @@ class ProductionSiteIssue19(unittest.TestCase):
         self.assertIn("OpenStreetMap", txt)
 
 
+class GigabayIssue20(unittest.TestCase):
+    """Issue #20: Gigabay OSM footprint shell, dated status, doors, Starfactory join, no interior detail."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dims = json.loads((REPO / "unreal/StarshipLanding/Content/Data/Kit/kit_dims.json").read_text(encoding="utf-8"))
+
+    def test_status_dated_and_sourced(self):
+        layout = self.dims["production_site_layout"]
+        g20 = self.dims["gigabay20"]
+        self.assertEqual(layout["status_checked_date"], "2026-12-18")
+        self.assertEqual(g20["status_checked_date"], "2026-12-18")
+        self.assertEqual(layout["gigabay_status_label"]["checked_date"], "2026-12-18")
+        self.assertIn("2026-12-18", layout["gigabay_status_label"]["label"])
+        srcs = " ".join(s["source"] for s in g20["status_sources"])
+        for key in ("openstreetmap.org/way/1413320503", "tdlr.texas.gov", "starshipdesk.com"):
+            self.assertIn(key, srcs)
+
+    def test_gigabay20_provenance(self):
+        n = 0
+        for k, e in self.dims["gigabay20"].items():
+            if isinstance(e, dict) and "value" in e:
+                n += 1
+                prov = e.get("provenance", "")
+                self.assertTrue(prov.startswith("source: https://") or prov in ("photo-measured", "game assumption"), k)
+                if not prov.startswith("source: https://"):
+                    self.assertTrue(e.get("method", "").strip(), k)
+        self.assertGreaterEqual(n, 8)
+        self.assertEqual(len(self.dims["gigabay20"]["doors"]), 4)
+        self.assertEqual(int(self.dims["gigabay20"]["exterior_cranes_modelled"]["value"]), 0)
+        self.assertEqual(int(self.dims["gigabay20"]["interior_detail_modelled"]["value"]), 0)
+
+    def test_standalone_gigabay_matches_site_gigabay_footprint(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools" / "kit"))
+        import build_kit  # noqa: E402
+        G = [tuple(p) for p in self.dims["production_site_osm19"]["buildings"]["gigabay"]["polygon_rel_m"]]
+        with tempfile.TemporaryDirectory() as d:
+            rep = build_kit.build_all(out_dir=Path(d), only="SM_Gigabay")
+            b = rep["parts"]["SM_Gigabay"]
+            # game-frame OSM polygon extents (plus <= 1 m facade projections), not the old axis-aligned box
+            self.assertLessEqual(b["bounds_min_m"][0], min(p[0] for p in G) + 0.01)
+            self.assertGreaterEqual(b["bounds_min_m"][0], min(p[0] for p in G) - 1.0)
+            self.assertGreaterEqual(b["bounds_max_m"][1], max(p[1] for p in G) - 0.01)
+            self.assertLessEqual(b["bounds_max_m"][1], max(p[1] for p in G) + 1.0)
+            self.assertAlmostEqual(b["bounds_max_m"][2], 116.0, delta=0.01)
+            sys.path.insert(0, str(REPO / "tools" / "verify"))
+            from check_production_site import load_glb  # noqa: E402
+            _, mats = load_glb(Path(d) / "SM_Gigabay.glb")
+            self.assertIn("MI_KitHeatStain", set(mats))
+            self.assertIn("MI_KitCryo_LOX", set(mats))
+
+    def test_verification_script_and_report(self):
+        self.assertTrue((REPO / "tools/verify/check_gigabay.py").exists())
+        md = REPO / "docs/env-checks/issue20-gigabay.md"
+        self.assertTrue(md.exists())
+        txt = md.read_text(encoding="utf-8")
+        for c in ("C1", "C2", "C3", "C4", "C5", "C6"):
+            self.assertIn(c, txt)
+        self.assertIn("2026-12-18", txt)
+
+
 if __name__ == "__main__":
     unittest.main()

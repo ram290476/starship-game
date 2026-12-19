@@ -1398,75 +1398,177 @@ def _rot_xy(x: float, y: float, cx: float, cy: float, heading_deg: float) -> Tup
     return (cx + x * c - y * s, cy + x * s + y * c)
 
 
-def _add_gigabay_geometry(mb: MeshBuilder, dims: dict, cx: float, cy: float, heading_deg: float) -> None:
-    """Add Gigabay exterior shell, structural steel pilasters, roof parapet/trusses, beacons, and rollout doors.
+def _gigabay_site_frame(poly: list[tuple[float, float]]):
+    """Site frame of the Gigabay OSM polygon: +u along the long axis (heading ~43.8 deg, SE), +v perpendicular
+    (+v = SW, toward the parking lot; -v = NE, the wall shared with Starfactory)."""
+    best = None
+    n = len(poly)
+    for i in range(n):
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        el = math.hypot(bx - ax, by - ay)
+        if el < 1e-6:
+            continue
+        ux, uy = (bx - ax) / el, (by - ay) / el
+        vx, vy = -uy, ux
+        us = [x * ux + y * uy for x, y in poly]
+        vs = [x * vx + y * vy for x, y in poly]
+        area = (max(us) - min(us)) * (max(vs) - min(vs))
+        if best is None or area < best[0]:
+            best = (area, ux, uy, vx, vy)
+    _, ux, uy, vx, vy = best
+    us = [x * ux + y * uy for x, y in poly]
+    vs = [x * vx + y * vy for x, y in poly]
+    if (max(us) - min(us)) < (max(vs) - min(vs)):
+        ux, uy, vx, vy = vx, vy, -ux, -uy
+    # +u points SE (positive east component in the game frame)
+    if ux < 0.0:
+        ux, uy = -ux, -uy
+    vx, vy = -uy, ux  # +90 deg from +u -> SW
+    return (ux, uy), (vx, vy)
 
-    Local frame: +u along SE (length 134.0 m), +v along SW (width 114.6 m), +Z up (116.0 m).
+
+def _add_gigabay_osm_footprint(mb: MeshBuilder, dims: dict) -> None:
+    """Gigabay exterior shell extruded from its exact OSM way/1413320503 footprint (#19, upgraded for #20).
+
+    Used by both the standalone SM_Gigabay and the assembled SM_ProductionSite_Starbase, in the game frame
+    relative to the Gigabay centroid, so both meshes share one footprint, door layout and Starfactory join.
+
+    Issue #20 facade layout (see kit_dims.json > gigabay20):
+      * Four large doors, two per transfer aisle, on the two end (short-axis) facades: the SE facade
+        (TX 4 / Boca Chica Blvd side) and the NW facade (ring yard side). Their jambs are the paired
+        intermediate nodes of OSM way/1413320503 on those two facades (~18-19 m wide each).
+      * Starfactory join: the NE long facade shared with Starfactory relation/20322867 (OSM segments
+        coincident with Starfactory outer way/793507091), marked by a join band up to the Starfactory roof.
+      * No exterior cranes or staging and no interior detail (final tower crane removed 26 Nov 2026; the
+        stacking-cell bridge crane delivered 17 Dec 2026 is staged outside at an unrecorded position).
+    Facade projections stay <= 0.7 m outside the OSM outline.
     """
     ps = dims["production_site"]
-    L = float(ps["gigabay_length_se_m"]["value"])
-    W = float(ps["gigabay_width_ne_m"]["value"])
+    g20 = dims["gigabay20"]
     H = float(ps["gigabay_height_m"]["value"])
     parapet_h = float(ps["gigabay_parapet_height_m"]["value"])
-    door_w = float(ps["gigabay_door_width_m"]["value"])
     door_h = float(ps["gigabay_door_height_m"]["value"])
+    sf_h = float(ps["starfactory_height_m"]["value"])
+    frame_w = float(g20["door_frame_width_m"]["value"])
+    header_h = float(g20["door_header_height_m"]["value"])
+    join_band_h = float(g20["starfactory_join_band_height_m"]["value"])
     body_h = H - parapet_h
+    poly = _osm19_poly(dims, "buildings", "gigabay")
+    mb.add_polygon_prism(poly, 0.0, body_h, "MI_KitSteel_Painted", "MI_KitSteel_Painted")
+    mb.add_polygon_prism(poly, body_h, H, "MI_KitSteel_Dark", "MI_KitSteel_Dark")
 
-    r = math.radians(heading_deg)
-    ux = (math.cos(r), math.sin(r), 0.0)
-    uy = (-math.sin(r), math.cos(r), 0.0)
-    uz = (0.0, 0.0, 1.0)
+    (ux, uy), (vx, vy) = _gigabay_site_frame(poly)
 
-    def place_box(lu: float, lv: float, lz: float, su: float, sv: float, sz: float, mat: str) -> None:
-        wx, wy = _rot_xy(lu, lv, cx, cy, heading_deg)
-        mb.add_oriented_box((wx, wy, lz), ux, uy, uz, su * 0.5, sv * 0.5, sz * 0.5, mat)
+    def uv(p):
+        return (p[0] * ux + p[1] * uy, p[0] * vx + p[1] * vy)
 
-    # Concrete foundation plinth
-    place_box(0.0, 0.0, 0.6, L + 4.0, W + 4.0, 1.2, "MI_KitConcrete")
-    # Main enclosed steel-cladded shell (up to parapet base)
-    place_box(0.0, 0.0, 1.2 + (body_h - 1.2) * 0.5, L, W, body_h - 1.2, "MI_KitSteel_Painted")
-    # Roof crown parapet walls (perimeter frame up to exact 116.0 m height)
-    pw = 2.4
-    place_box(0.0, W * 0.5 - pw * 0.5, body_h + parapet_h * 0.5, L, pw, parapet_h, "MI_KitSteel_Dark")
-    place_box(0.0, -W * 0.5 + pw * 0.5, body_h + parapet_h * 0.5, L, pw, parapet_h, "MI_KitSteel_Dark")
-    place_box(L * 0.5 - pw * 0.5, 0.0, body_h + parapet_h * 0.5, pw, W - 2.0 * pw, parapet_h, "MI_KitSteel_Dark")
-    place_box(-L * 0.5 + pw * 0.5, 0.0, body_h + parapet_h * 0.5, pw, W - 2.0 * pw, parapet_h, "MI_KitSteel_Dark")
+    n = len(poly)
+    edges = []
+    for i in range(n):
+        a = poly[i]
+        b = poly[(i + 1) % n]
+        el = math.hypot(b[0] - a[0], b[1] - a[1])
+        if el < 1e-6:
+            continue
+        tx, ty = (b[0] - a[0]) / el, (b[1] - a[1]) / el
+        nx, ny = ty, -tx
+        mid = (0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]))
+        if _pip((mid[0] + nx * 0.5, mid[1] + ny * 0.5), poly):
+            nx, ny = -nx, -ny
+        edges.append({"a": a, "b": b, "len": el, "t": (tx, ty), "n": (nx, ny), "mid": mid,
+                      "ua": uv(a), "ub": uv(b), "mid_uv": uv(mid), "n_uv": (nx * ux + ny * uy, nx * vx + ny * vy)})
 
-    # Roof steel bridge-crane truss ribs (reflecting 24-cell integration hall roof grid)
-    for i in range(-3, 4):
-        place_box(i * (L / 7.5), 0.0, body_h + 1.2, 1.8, W - 4.0, 2.2, "MI_KitSteel_Dark")
+    def edge_box(e, s: float, off: float, z: float, st: float, sn: float, sz: float, mat: str) -> None:
+        a = e["a"]
+        tx, ty = e["t"]
+        nx, ny = e["n"]
+        cx = a[0] + tx * s + nx * off
+        cy = a[1] + ty * s + ny * off
+        mb.add_oriented_box((cx, cy, z), (tx, ty, 0.0), (nx, ny, 0.0), (0.0, 0.0, 1.0), st * 0.5, sn * 0.5, sz * 0.5, mat)
 
-    # Exterior vertical structural pilasters along all four facades
-    for i in range(-4, 5):
-        u_pos = i * (L / 9.0)
-        place_box(u_pos, W * 0.5 + 0.45, body_h * 0.5, 1.2, 0.9, body_h, "MI_KitSteel_Dark")
-        place_box(u_pos, -W * 0.5 - 0.45, body_h * 0.5, 1.2, 0.9, body_h, "MI_KitSteel_Dark")
-    for j in range(-3, 4):
-        v_pos = j * (W / 7.0)
-        place_box(L * 0.5 + 0.45, v_pos, body_h * 0.5, 0.9, 1.2, body_h, "MI_KitSteel_Dark")
-        place_box(-L * 0.5 - 0.45, v_pos, body_h * 0.5, 0.9, 1.2, body_h, "MI_KitSteel_Dark")
+    # Facade classification in the site frame
+    end_se = [e for e in edges if e["n_uv"][0] > 0.9]
+    end_nw = [e for e in edges if e["n_uv"][0] < -0.9]
+    join_ne = [e for e in edges if e["n_uv"][1] < -0.9]
+    side_sw = [e for e in edges if e["n_uv"][1] > 0.9]
 
-    # Horizontal structural girt bands every ~22 m up the exterior
-    for z_band in (22.0, 44.0, 66.0, 88.0, body_h - 1.0):
-        place_box(0.0, W * 0.5 + 0.55, z_band, L + 1.2, 0.8, 1.4, "MI_KitSteel_Dark")
-        place_box(0.0, -W * 0.5 - 0.55, z_band, L + 1.2, 0.8, 1.4, "MI_KitSteel_Dark")
-        place_box(L * 0.5 + 0.55, 0.0, z_band, 0.8, W + 1.2, 1.4, "MI_KitSteel_Dark")
-        place_box(-L * 0.5 - 0.55, 0.0, z_band, 0.8, W + 1.2, 1.4, "MI_KitSteel_Dark")
+    # Doors: paired intermediate OSM nodes on each end facade bound one door. Collinear node pairs whose
+    # spacing is 6..25 m are door openings; record them in kit_dims gigabay20.doors and match here.
+    doors = []
+    for side, group in (("SE", end_se), ("NW", end_nw)):
+        nodes = sorted({round(e["ua"][1], 2) for e in group} | {round(e["ub"][1], 2) for e in group})
+        v_lo, v_hi = nodes[0], nodes[-1]
+        inner = [v for v in nodes if v_lo + 0.5 < v < v_hi - 0.5]
+        # Each door is bounded by a pair of jamb nodes with a centre node between them (two ~9 m leaves),
+        # so consecutive inner nodes come in triples: jamb, centre, jamb.
+        for k in range(0, len(inner) - 2, 3):
+            w = inner[k + 2] - inner[k]
+            if 12.0 <= w <= 25.0 and inner[k] < inner[k + 1] < inner[k + 2]:
+                doors.append((side, inner[k], inner[k + 2]))
 
-    # Two tall rollout doors on the SW rollout-apron facade (-u side, facing Mega Bay 1 & Remedios Ave)
-    for v_door in (-26.0, 26.0):
-        place_box(-L * 0.5 - 0.65, v_door, 1.2 + door_h * 0.5, 1.1, door_w, door_h, "MI_KitHeatStain")
-        place_box(-L * 0.5 - 0.95, v_door - door_w * 0.5 - 0.7, 1.2 + door_h * 0.5, 1.4, 1.4, door_h + 2.0, "MI_KitSteel_Dark")
-        place_box(-L * 0.5 - 0.95, v_door + door_w * 0.5 + 0.7, 1.2 + door_h * 0.5, 1.4, 1.4, door_h + 2.0, "MI_KitSteel_Dark")
-        place_box(-L * 0.5 - 1.1, v_door, 1.2 + door_h + 1.6, 1.8, door_w + 4.4, 3.2, "MI_KitSteel_Dark")
+    def door_spans_on(e):
+        out = []
+        for side, va, vb in doors:
+            if (side == "SE" and e in end_se) or (side == "NW" and e in end_nw):
+                out.append((va, vb))
+        return out
 
-    # Starfactory join transfer portal on the NE shared wall (-v side)
-    place_box(0.0, -W * 0.5 - 1.2, 8.15, 42.0, 2.8, 16.3, "MI_KitSteel_Dark")
+    # Pilasters and girt bands on every facade >= 15 m, kept flush (<= 0.7 m proud)
+    for e in edges:
+        el = e["len"]
+        if el < 15.0:
+            continue
+        # parameter s along edge; v coordinate along the edge for end facades
+        count = max(2, int(el / 15.0))
+        for k in range(count + 1):
+            s = el * k / count
+            px = e["a"][0] + e["t"][0] * s
+            py = e["a"][1] + e["t"][1] * s
+            pv = uv((px, py))[1]
+            if any(va - 1.5 <= pv <= vb + 1.5 for va, vb in door_spans_on(e)):
+                continue
+            edge_box(e, s, 0.3, body_h * 0.5, 1.2, 0.6, body_h, "MI_KitSteel_Dark")
+        for z_band in (22.0, 44.0, 66.0, 88.0, body_h - 1.0):
+            edge_box(e, el * 0.5, 0.25, z_band, el, 0.5, 1.4, "MI_KitSteel_Dark")
 
-    # Aviation obstruction beacons on the 4 roof parapet corners
-    for su in (-1.0, 1.0):
-        for sv in (-1.0, 1.0):
-            place_box(su * (L * 0.5 - 1.5), sv * (W * 0.5 - 1.5), H - 0.5, 1.2, 1.2, 1.0, "MI_KitEmissive_Red")
+    # Door panels, jambs and headers
+    for side, va, vb in doors:
+        group = end_se if side == "SE" else end_nw
+        vc = 0.5 * (va + vb)
+        w = vb - va
+        # edge containing the door centre
+        host = None
+        for e in group:
+            lo, hi = sorted((e["ua"][1], e["ub"][1]))
+            if lo - 0.01 <= vc <= hi + 0.01:
+                host = e
+                break
+        if host is None:
+            continue
+        a_v = host["ua"][1]
+        b_v = host["ub"][1]
+        s_c = abs(vc - a_v) / max(abs(b_v - a_v), 1e-9) * host["len"]
+        z0 = 0.3
+        edge_box(host, s_c, 0.15, z0 + door_h * 0.5, w, 0.3, door_h, "MI_KitHeatStain")
+        for sgn in (-1.0, 1.0):
+            edge_box(host, s_c + sgn * (w * 0.5 + frame_w * 0.5), 0.3, z0 + (door_h + header_h) * 0.5,
+                     frame_w, 0.6, door_h + header_h, "MI_KitSteel_Dark")
+        edge_box(host, s_c, 0.3, z0 + door_h + header_h * 0.5, w + 2.0 * frame_w, 0.6, header_h, "MI_KitSteel_Dark")
+
+    # Starfactory join band on the shared NE facade, from the ground to the Starfactory roof line
+    for e in join_ne:
+        edge_box(e, e["len"] * 0.5, 0.2, join_band_h * 0.5, e["len"], 0.4, join_band_h, "MI_KitCryo_LOX")
+        edge_box(e, e["len"] * 0.5, 0.25, sf_h + 0.6, e["len"], 0.5, 1.2, "MI_KitSteel_Dark")
+
+    # Aviation obstruction beacons at the OSM corner vertices (top flush with H)
+    corners = [poly[i] for i in range(n)]
+    us = [uv(p)[0] for p in corners]
+    vs = [uv(p)[1] for p in corners]
+    for p in corners:
+        pu, pv = uv(p)
+        if (abs(pu - min(us)) < 0.5 or abs(pu - max(us)) < 0.5) and (abs(pv - min(vs)) < 0.5 or abs(pv - max(vs)) < 0.5):
+            mb.add_box((p[0] - 0.0, p[1] - 0.0, H - 0.5), (1.2, 1.2, 1.0), "MI_KitEmissive_Red")
 
 
 def _osm19_poly(dims: dict, group: str, key: str) -> list[tuple[float, float]]:
@@ -1557,67 +1659,6 @@ def _pip(pt: tuple[float, float], poly: list[tuple[float, float]]) -> bool:
     return c
 
 
-def _add_gigabay_osm_footprint(mb: MeshBuilder, dims: dict) -> None:
-    """Issue #19: Gigabay in the assembled production site extruded from its exact OSM way/1413320503 footprint.
-
-    The #41 oriented 134.0 x 114.6 m box plus its L+4 / W+4 foundation plinth deviated up to ~5.2 m from the
-    stepped OSM outline. Facade detail from #41 (pilasters, girt bands, two SW rollout doors, roof parapet)
-    is re-applied along the OSM edges; outward projections stay <= 1.0 m.
-    """
-    ps = dims["production_site"]
-    H = float(ps["gigabay_height_m"]["value"])
-    parapet_h = float(ps["gigabay_parapet_height_m"]["value"])
-    door_w = float(ps["gigabay_door_width_m"]["value"])
-    door_h = float(ps["gigabay_door_height_m"]["value"])
-    body_h = H - parapet_h
-    poly = _osm19_poly(dims, "buildings", "gigabay")
-    mb.add_polygon_prism(poly, 0.0, body_h, "MI_KitSteel_Painted", "MI_KitSteel_Painted")
-    mb.add_polygon_prism(poly, body_h, H, "MI_KitSteel_Dark", "MI_KitSteel_Dark")
-
-    n = len(poly)
-    edges = []
-    for i in range(n):
-        a = poly[i]
-        b = poly[(i + 1) % n]
-        el = math.hypot(b[0] - a[0], b[1] - a[1])
-        if el < 1e-6:
-            continue
-        tx, ty = (b[0] - a[0]) / el, (b[1] - a[1]) / el
-        nx, ny = ty, -tx  # candidate normal
-        mid = (0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]))
-        if _pip((mid[0] + nx * 0.5, mid[1] + ny * 0.5), poly):
-            nx, ny = -nx, -ny  # point outward
-        edges.append((a, b, el, (tx, ty), (nx, ny), mid))
-
-    def edge_box(e, s: float, off: float, z: float, st: float, sn: float, sz: float, mat: str) -> None:
-        a, b, el, (tx, ty), (nx, ny), mid = e
-        cx = a[0] + tx * s + nx * off
-        cy = a[1] + ty * s + ny * off
-        mb.add_oriented_box((cx, cy, z), (tx, ty, 0.0), (nx, ny, 0.0), (0.0, 0.0, 1.0), st * 0.5, sn * 0.5, sz * 0.5, mat)
-
-    long_edges = [e for e in edges if e[2] >= 30.0]
-    for e in long_edges:
-        el = e[2]
-        count = max(2, int(el / 15.0))
-        for k in range(count + 1):
-            edge_box(e, el * k / count, 0.45, body_h * 0.5, 1.2, 0.9, body_h, "MI_KitSteel_Dark")
-        for z_band in (22.0, 44.0, 66.0, 88.0, body_h - 1.0):
-            edge_box(e, el * 0.5, 0.4, z_band, el, 0.8, 1.4, "MI_KitSteel_Dark")
-
-    # Two tall rollout doors on the longest SW edge facing the rollout apron (edge midpoint with smallest x+y... use
-    # the 134 m edge whose outward normal points toward the Mega Bay 1 side, i.e. negative x)
-    sw = min((e for e in edges if e[2] > 100.0), key=lambda e: e[4][0])
-    for frac in (0.30, 0.70):
-        s = sw[2] * frac
-        edge_box(sw, s, 0.4, 1.2 + door_h * 0.5, door_w, 0.8, door_h, "MI_KitHeatStain")
-        edge_box(sw, s - door_w * 0.5 - 0.7, 0.6, 1.2 + door_h * 0.5, 1.4, 1.0, door_h + 2.0, "MI_KitSteel_Dark")
-        edge_box(sw, s + door_w * 0.5 + 0.7, 0.6, 1.2 + door_h * 0.5, 1.4, 1.0, door_h + 2.0, "MI_KitSteel_Dark")
-        edge_box(sw, s, 0.6, 1.2 + door_h + 1.6, door_w + 4.4, 1.0, 3.2, "MI_KitSteel_Dark")
-
-    for vx, vy in poly:
-        mb.add_box((vx, vy, H - 0.5), (1.2, 1.2, 1.0), "MI_KitEmissive_Red")
-
-
 def _add_sanchez_and_support(mb: MeshBuilder, dims: dict) -> None:
     """Issue #19: Sanchez site (OSM relation/17099726) perimeter, rocket garden displays, and mapped support buildings."""
     ps = dims["production_site"]
@@ -1704,9 +1745,10 @@ def _add_starfactory_geometry(mb: MeshBuilder, dims: dict) -> None:
 
 
 def build_gigabay(dims: dict) -> MeshBuilder:
-    """Standalone SM_Gigabay centered at origin in local site frame (+X=SE 134.0 m, +Y=SW 114.6 m, +Z=116.0 m)."""
+    """Standalone SM_Gigabay: exact OSM way/1413320503 footprint in the game frame relative to the Gigabay
+    centroid (+Z = 116.0 m), identical to the Gigabay inside SM_ProductionSite_Starbase (issue #20)."""
     mb = MeshBuilder()
-    _add_gigabay_geometry(mb, dims, 0.0, 0.0, 0.0)
+    _add_gigabay_osm_footprint(mb, dims)
     return mb
 
 
