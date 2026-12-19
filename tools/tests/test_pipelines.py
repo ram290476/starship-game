@@ -1355,3 +1355,106 @@ class TestLouisianaAndGigabays(unittest.TestCase):
         self.assertTrue(site("illinois")["fictional"])
         ids = [s["id"] for s in SITES["sites"]]
         self.assertLess(ids.index("louisiana"), ids.index("illinois"))
+
+
+RENDER = json.loads((REPO / "unreal/StarshipLanding/Content/Data/RenderScenarios.json").read_text(encoding="utf-8"))
+SRC = REPO / "unreal/StarshipLanding/Source/StarshipLanding"
+
+
+class TestRenderScenarios(unittest.TestCase):
+    """RenderScenarios.json, the Movie Render Queue runner and the game hooks it relies on."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(REPO / "tools/unreal"))
+        sys.path.insert(0, str(REPO / "tools/verify"))
+        import render_scenarios as rs
+        import scenario_previz as sp
+        cls.rs, cls.sp = rs, sp
+
+    def test_scenarios_use_real_sites_missions_and_levels(self):
+        mission_ids = {m["id"] for m in MISSIONS["missions"]} | {"full", "descent"}
+        ids = [s["id"] for s in RENDER["scenarios"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertGreaterEqual(len(ids), 6)
+        for sc in RENDER["scenarios"]:
+            opts = sc["options"]
+            st = site(opts["Site"])
+            pad = next((p for p in st["pads"] if p["id"] == opts["Pad"]), None)
+            self.assertIsNotNone(pad, sc["id"])
+            self.assertIn(opts["Mission"], mission_ids, sc["id"])
+            self.assertIn(sc["status"], ("flown", "planned", "conceptual"))
+            self.assertEqual(sc["level"], self.rs.expected_level(sc, SITES), sc["id"])
+            if opts["Vehicle"] == "ship" and opts.get("Dest", "earth") == "earth":
+                self.assertTrue(pad.get("shipCatchSource"), f"{sc['id']}: ship catch only at a pad sourced as able to catch")
+            shot_ids = [s["id"] for s in sc["shots"]]
+            self.assertEqual(len(shot_ids), len(set(shot_ids)))
+            for shot in sc["shots"]:
+                self.assertIn(shot["shot"], self.rs.SHOT_PRESETS)
+                self.assertGreater(shot["durationS"], 0)
+                self.assertGreaterEqual(shot["startAtS"], 0)
+                self.assertTrue(0 < shot["fill"] <= 1)
+                self.assertEqual(len(shot["cameraOffsetM"]), 3)
+        for preset in RENDER["presets"].values():
+            self.assertEqual(len(preset["resolution"]), 2)
+            self.assertGreaterEqual(preset["temporalSamples"], 1)
+
+    def test_render_commands_match_the_game_options(self):
+        game_mode = (SRC / "Private/StarshipGameMode.cpp").read_text(encoding="utf-8")
+        pawn = (SRC / "Private/StarshipPawn.cpp").read_text(encoding="utf-8")
+        self.assertIn(f'TEXT("{self.rs.SEQUENCE_PREFIX}")', pawn)
+        self.assertIn('TEXT("StarshipOptions=")', game_mode)
+        for sc in RENDER["scenarios"]:
+            for shot in sc["shots"]:
+                cmd = self.rs.render_command(RENDER, sc, shot, "preview")
+                self.assertIn("-game", cmd)
+                self.assertIn(f"-LevelSequence={self.rs.RENDER_PKG}/LS_Render_{sc['id']}__{shot['id']}", cmd)
+                self.assertIn(f"-MoviePipelineConfig={self.rs.RENDER_PKG}/MRQ_Starship_preview", cmd)
+                opts = self.rs.shot_options(RENDER, sc, shot, "preview")
+                self.assertIn(f"-StarshipOptions={opts}", cmd)
+                for needed in ("?Cam=cine", "?Hud=0", "?Sync=seq", f"?Shot={shot['shot']}", "?CamOffset="):
+                    self.assertIn(needed, opts)
+                for key in re.findall(r"\?(\w+)=", opts):
+                    self.assertTrue(f'TEXT("{key}")' in game_mode, f"AStarshipGameMode does not read ?{key}")
+                self.assertTrue(cmd[2].startswith(self.rs.MAPS_FOLDER + sc["level"] + "?"))
+                # Unbuilt levels fall back to flat ground, as the game's Fly() does.
+                self.assertTrue(self.rs.level_url(RENDER, sc, shot, "preview", set()).startswith(self.rs.FALLBACK_MAP + "?"))
+
+    def test_unreal_hooks_and_setup_script(self):
+        build_cs = (SRC / "StarshipLanding.Build.cs").read_text(encoding="utf-8")
+        for mod in ('"LevelSequence"', '"MovieScene"'):
+            self.assertIn(mod, build_cs)
+        pawn_h = (SRC / "Public/StarshipPawn.h").read_text(encoding="utf-8")
+        self.assertIn("void FastForward(double Seconds);", pawn_h)
+        self.assertIn("void SyncToRenderSequence();", pawn_h)
+        cam = (SRC / "Private/StarshipCinematicCamera.cpp").read_text(encoding="utf-8")
+        self.assertIn("SensorHeight = 14.00f", cam)
+        self.assertAlmostEqual(self.sp.SENSOR_H_MM, 14.00)
+        setup = (REPO / "tools/unreal/setup_render_scenarios.py").read_text(encoding="utf-8")
+        self.assertIn("MoviePipelinePrimaryConfigFactory()", setup)
+        self.assertIn('"game_mode_override", None', setup)
+        self.assertIn('"{sequence_name}/{sequence_name}.{frame_number}"', setup)
+        self.assertIn("Saved/MovieRenders", setup)
+        self.assertTrue((REPO / "tools/mac/render_scenarios.sh").exists())
+
+    def test_every_shot_inside_its_flight_and_framed(self):
+        traces = self.sp.fly_all(RENDER)
+        fps = int(RENDER["fps"])
+        for sc in RENDER["scenarios"]:
+            tr = traces[sc["id"]]
+            end = self.sp.flight_end_s(tr)
+            self.assertIn(tr[-1]["outcome"], ("Caught", "Landed"), sc["id"])
+            for shot in sc["shots"]:
+                self.assertLess(shot["startAtS"], end, f"{sc['id']}/{shot['id']} starts after the flight ends")
+                self.assertLessEqual(shot["startAtS"] + shot["durationS"], end + 3.5,
+                                     f"{sc['id']}/{shot['id']} holds more than 3.5 s after the flight ends")
+                track = self.sp.camera_track(shot, tr, fps)
+                self.assertEqual(len(track), self.rs.frame_count(RENDER, shot))
+                fracs = []
+                for rec, cam in track:
+                    frac, inside = self.sp.vehicle_screen_fraction(rec, cam)
+                    self.assertTrue(inside, f"{sc['id']}/{shot['id']} at T+{rec['t']:.1f}: vehicle leaves the frame")
+                    fracs.append(frac)
+                # Headroom: the vehicle never fills more than 60% of the frame height (at 24 mm the lens cannot widen further).
+                self.assertLessEqual(max(fracs), 0.6, f"{sc['id']}/{shot['id']} too tight")
+                self.assertGreaterEqual(sum(fracs) / len(fracs), shot["fill"] * 0.4, f"{sc['id']}/{shot['id']} too wide")

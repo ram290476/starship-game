@@ -1,6 +1,6 @@
 # Missions
 
-> *(in [PR #63](https://github.com/ram290476/starship-game/pull/63), not merged yet)*. Data: [`Content/Data/Missions.json`](https://github.com/ram290476/starship-game/blob/feat/missions-louisiana-gigabays/unreal/StarshipLanding/Content/Data/Missions.json) · Planner: `FlightCore/MissionCore.{h,cpp}` (plain C++17, no Unreal headers).
+> *([PR #63](https://github.com/ram290476/starship-game/pull/63), merged Dec 19, 2026)*. Data: [`Content/Data/Missions.json`](https://github.com/ram290476/starship-game/blob/main/unreal/StarshipLanding/Content/Data/Missions.json) · Planner: `FlightCore/MissionCore.{h,cpp}` (plain C++17, no Unreal headers).
 
 Every mission plays a **time-warped mission timeline** (about 3 s on screen per phase; **Enter** skips) and then hands over to the part you fly with FlightCore: the landing on the Moon or Mars, the ship's return (pad landing, or tower catch at Starbase Pad B), or the **booster catch** at the launch pad. Pick a mission on the menu's **Mission** row, or start one with the URL option `?Mission=<id>`.
 

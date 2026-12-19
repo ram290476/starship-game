@@ -19,8 +19,8 @@ Realistic launches, flights, landings and tower catches at every Starship site, 
 | **Ship full flight** (`#27`) | 6-engine (3 SL + 3 RVac) ascent → coast → 60° belly-flop → flip → `3 -> 2 -> 1` landing burn → pad landing or tower catch |
 | **Moon** | Lunar gravity (1.62 m/s²), no atmosphere, LOLA south-pole Site 01 terrain — HLS-style human lunar landing vision |
 | **Mars** | Mars gravity (3.73 m/s²), thin CO₂ atmosphere, Jezero crater terrain — human Mars landing vision |
-| **Starbase, Louisiana** | **PLANNED** SpaceX site (announced Aug 25, 2026; Vermilion Parish): 10 pads in five two-tower complexes, a propellant farm per pad and a Gigabay, all schematic *(in [PR #63](https://github.com/ram290476/starship-game/pull/63), not merged yet)* |
-| **Missions** | Starlink V3 (flown), rideshare, Starlab and Vast Haven-2 stations, a NASA observatory to L2, tanker to depot, depot to HLS, crewed and cargo Moon landings, crewed Mars landing; a mission timeline, then the part you fly. See [Missions](Missions) *(in [PR #63](https://github.com/ram290476/starship-game/pull/63), not merged yet)* |
+| **Starbase, Louisiana** | **PLANNED** SpaceX site (announced Aug 25, 2026; Vermilion Parish): 10 pads in five two-tower complexes, a propellant farm per pad and a Gigabay, all schematic *([PR #63](https://github.com/ram290476/starship-game/pull/63), merged Dec 19, 2026)* |
+| **Missions** | Starlink V3 (flown), rideshare, Starlab and Vast Haven-2 stations, a NASA observatory to L2, tanker to depot, depot to HLS, crewed and cargo Moon landings, crewed Mars landing; a mission timeline, then the part you fly. See [Missions](Missions) *([PR #63](https://github.com/ram290476/starship-game/pull/63), merged Dec 19, 2026)* |
 
 Details: [Simulation Vision and Sites](Simulation-Vision-and-Sites)
 
@@ -31,13 +31,15 @@ Details: [Simulation Vision and Sites](Simulation-Vision-and-Sites)
 * **[Missions](Missions)** — the ten missions, how the planner works, and what you fly at the end.
 * **[Architecture and Verification](Architecture-and-Verification)** — FlightCore, `Sites.json`, `kit_dims.json`, the terrain pipeline, test suites and honest provenance/IoU standards.
 * **[Assets and Rendering Pipeline](Assets-and-Rendering-Pipeline)** — every asset used to render the simulation: vehicle models, site kits, terrain data, effects, materials and reference media.
+* **[Render Scenarios](Render-Scenarios)** — the six most common scenarios as Movie Render Queue shots, the one-command render on the Mac mini, and the previz films.
 
-## Current status (main `476542d`, Dec 19, 2026)
+## Current status (Dec 19, 2026)
 
 * Issues `#17`–`#28` merged through PR `#62` (Booster full flight).
-* Open: [PR #63](https://github.com/ram290476/starship-game/pull/63) adds the mission planner and ten missions, Starbase Louisiana (planned) with 10 pads and a Gigabay, the Florida Gigabay, SLC-37 future pads and cinematic camera presets. On the branch: FlightCore 187 checks plus MissionCore 129 checks pass, Python 75/75. Its Unreal-side changes still need a build on the Mac mini.
+* Merged Dec 19, 2026: [PR #63](https://github.com/ram290476/starship-game/pull/63) adds the mission planner and ten missions, Starbase Louisiana (planned) with 10 pads and a Gigabay, the Florida Gigabay, SLC-37 future pads and cinematic camera presets. FlightCore 187 checks plus MissionCore 129 checks pass. Its Unreal-side changes still need a build on the Mac mini.
+* Render scenarios: six common scenarios (liftoff, booster catch, ship catch, tanker booster catch at LC-39A, crewed Moon and Mars landings) set up as 12 Movie Render Queue shots, with previz films from live FlightCore. See [Render Scenarios](Render-Scenarios).
 * FlightCore: **187 checks, 0 failures**, all **42** autopilot runs pass (verified on the Mac mini with Apple clang, `-Werror`).
-* Python pipeline tests: **63/63** pass.
+* Python pipeline tests: **79/79** pass.
 * Still open for single remaining gates: `#17` (Tower 2 `t2_aerial` real-photo IoU `0.8068` vs `0.85`),
   `#19` (shared 43.2 m spherical-vs-UTM frame offset with `#42`/`#43`), `#24` (LC-39A `lc39a_side_2023` IoU `0.8483` vs `0.85`,
   and no CC/public-domain SLC-37A real photos). `#1` is the older Three.js browser simulator.

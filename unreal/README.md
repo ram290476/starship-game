@@ -71,7 +71,8 @@ on the Moon or Mars load `L_Moon` or `L_Mars`; ships that stay in Earth orbit (d
 What the code sets (all cheap, all on by default):
 * **Shot presets** for the tracking camera (`C`): ground telephoto 360 m out for pad landings; tower level (60 m up)
   for catches so the chopsticks share the frame; a low surface camera (2 m up, at most 200 mm) on the Moon and Mars.
-  Super 35 filmback, f/4 (f/5.6 on the surface), and an eased zoom that lags the subject like an operator's.
+  Super 35 filmback cropped to 16:9 (24.89 x 14.00 mm, matching 16:9 renders), f/4 (f/5.6 on the surface), and an
+  eased zoom that lags the subject like an operator's.
 * **Atmosphere:** volumetric fog everywhere with air; a denser humid haze at the Gulf-coast sites (Starbase and
   Louisiana); Moon without sky atmosphere.
 * **Post-process:** histogram auto-exposure, bloom, vignette as before, plus light lens flare (0.35), film grain
@@ -320,6 +321,35 @@ so the plume balloons in vacuum like a real one. Emit along local −Z. Until it
    *Window → Cinematics → Movie Render Queue*: Deferred Rendering, anti-aliasing with 8–16 temporal samples,
    EXR or ProRes output, a console variable `r.MotionBlurQuality 4`.
 4. Plugins needed (already enabled): Movie Render Pipeline, Niagara.
+
+## Rendering the scenarios
+
+Six common scenarios are set up as Movie Render Queue shots in `Content/Data/RenderScenarios.json`: Super Heavy
+liftoff and the booster catch at Starbase Pad B, the ship's belly flop and catch at Pad B, a tanker flight's booster
+catch at LC-39A, and the crewed Moon and Mars landings (12 shots, about 3.6 minutes). One command renders them all:
+
+```
+brew install ffmpeg                                     # once
+zsh tools/mac/render_scenarios.sh                       # preview, 1280x720
+zsh tools/mac/render_scenarios.sh final                 # 1920x1080, H.264 + ProRes 422 HQ
+zsh tools/mac/render_scenarios.sh preview moon_crew_landing,mars_crew_landing
+```
+
+It creates the render sequences and configs in the editor (`tools/unreal/setup_render_scenarios.py`), runs one
+command-line Movie Render Queue job per shot, and encodes the films to
+`/Volumes/backuphome/starship/refs/video/renders/<preset>/`. Each job opens the level with the game's own options,
+for example `/Game/Maps/L_Starbase?Site=starbase?Pad=B?Vehicle=booster?Mission=full?StartAt=398?Shot=tower?CamOffset=-240,265,60?Sync=seq`:
+
+* `?SkipTimeline=1` starts a catalogue mission at its flyable end; `?StartAt=<s>` steps the flight ahead first.
+* `?Shot=ground|tower|surface`, `?CamOffset=<east>,<south>,<up>` (metres from the pad), `?Fill=<0..1>` set the camera.
+* `?Quality=cine` starts in the Cinematic preset; `?Hud=0` hides the HUD.
+* `?Sync=seq` makes the flight follow the clock of the `LS_Render_*` sequence that Movie Render Queue plays, so
+  loading, warm-up frames and temporal samples never shift it. The same options also go on the command line as
+  `-StarshipOptions="?..."`, in case Movie Render Queue reloads the map.
+
+`python3 tools/unreal/render_scenarios.py plan` prints every command. Previz films of the same shots, flown with live
+FlightCore and no Unreal, come from `tools/verify/render_scenario_previews.py`; contact sheets are in
+`docs/render-previews/`. The wiki's *Render Scenarios* page has the details.
 
 ## Licensing — read before publishing anything
 

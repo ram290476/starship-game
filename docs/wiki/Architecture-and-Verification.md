@@ -46,15 +46,18 @@ to git-ignored `unreal/ExternalMedia/kit/`. `tools/unreal/import_kit.py` imports
 
 ## Tests and CI
 
-| Suite | Command | Result on `main` `476542d` |
+| Suite | Command | Result (Dec 19, 2026) |
 |---|---|---|
 | FlightCore C++ | Apple clang `-std=c++17 … -Werror` (see [Local Setup](Local-Setup)) | **187 checks, 0 failures**, 42 autopilot runs |
-| Python pipelines | `python -m unittest discover -s tools/tests -v` | **63/63** pass |
-| MissionCore C++ *(PR #63 branch)* | `ctest` (`missioncore_tests`) | **129 checks, 0 failures** |
-| Python pipelines *(PR #63 branch)* | same | **75/75** pass |
+| MissionCore C++ | `ctest` (`missioncore_tests`) | **129 checks, 0 failures** |
+| Python pipelines | `python -m unittest discover -s tools/tests -v` | **79/79** pass, including 4 render-scenario checks (shot windows and framing flown with live FlightCore) |
 
 CI (`.github/workflows/unreal-ci.yml`) builds FlightCore with warnings as errors on `ubuntu-latest`, `windows-latest` and `macos-latest`,
 runs the Python tests, and rejects files over 50 MB and committed media/raw data.
+
+`tools/verify/dump_scenario_trace.cpp` flies any render scenario (full flight, mission hand-over or descent) on
+autopilot and prints a 30 Hz trace; `scenario_previz.py` and `render_scenario_previews.py` use it for the
+[Render Scenarios](Render-Scenarios) checks and previz films.
 
 Per-issue verification scripts in `tools/verify/` compile small C++ dump programs (`dump_*_flight.cpp`, `dump_flightcore_*.cpp`)
 against live FlightCore and write committed reports to `docs/env-checks/`.

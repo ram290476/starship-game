@@ -3,6 +3,10 @@
 #include "StarshipLanding.h"
 #include "VehicleMeshBuilder.h"
 #include "Camera/CameraComponent.h"
+#include "EngineUtils.h"
+#include "LevelSequence.h"
+#include "LevelSequenceActor.h"
+#include "LevelSequencePlayer.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -170,6 +174,26 @@ void AStarshipPawn::SkipMission()
 	SetActorHiddenInGame(false);
 }
 
+void AStarshipPawn::FastForward(double Seconds)
+{
+	if (!Session || IsMissionTimelineActive() || Seconds <= 0.0) { return; }
+	const double EndTime = Session->GetTime() + Seconds;
+	while (Session->GetOutcome() == FlightCore::EOutcome::Flying && Session->GetTime() < EndTime)
+	{
+		Session->Step(bAutopilot, Manual);
+	}
+	Accumulator = 0.0;
+	ApplyState();
+}
+
+void AStarshipPawn::SyncToRenderSequence()
+{
+	if (!Session) { return; }
+	bSyncToSequence = true;
+	SequenceStartS = Session->GetTime();
+	SyncSequence.Reset();
+}
+
 void AStarshipPawn::RestartFlight()
 {
 	if (MissionSession)
@@ -243,6 +267,32 @@ void AStarshipPawn::Tick(float DeltaSeconds)
 		return;
 	}
 	if (!Session || Session->GetOutcome() != FlightCore::EOutcome::Flying) { return; }
+
+	if (bSyncToSequence)
+	{
+		// Render shots: Movie Render Queue drives the LS_Render_* sequence at a fixed frame rate (warm-up and
+		// temporal samples included), and the flight is stepped to match its clock, so every frame shows the
+		// same moment of the flight on every run.
+		if (!SyncSequence.IsValid())
+		{
+			for (TActorIterator<ALevelSequenceActor> It(GetWorld()); It; ++It)
+			{
+				const ULevelSequence* Seq = It->GetSequence();
+				if (Seq && Seq->GetName().StartsWith(TEXT("LS_Render_"))) { SyncSequence = *It; break; }
+			}
+		}
+		const ULevelSequencePlayer* Player = SyncSequence.IsValid() ? SyncSequence->GetSequencePlayer() : nullptr;
+		if (Player)
+		{
+			const double Target = SequenceStartS + FMath::Max(0.0, Player->GetCurrentTime().AsSeconds());
+			while (Session->GetTime() + 0.5 * FlightCore::FixedDt < Target && Session->GetOutcome() == FlightCore::EOutcome::Flying)
+			{
+				Session->Step(bAutopilot, Manual);
+			}
+		}
+		ApplyState();
+		return;
+	}
 
 	const FlightCore::FVehicleConstants& V = Scenario.Vehicle;
 	Manual.Throttle = FMath::Clamp(Manual.Throttle + ThrottleRate * StarshipPawnPrivate::ThrottleSlewPerS * DeltaSeconds, 0.0, 1.0);

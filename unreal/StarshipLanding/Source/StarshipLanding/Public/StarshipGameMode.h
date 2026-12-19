@@ -1,5 +1,9 @@
 // Reads the flight selection from the level URL options (?Site=starbase?Pad=B?Vehicle=ship?Dest=earth),
 // sets up the site from Sites.json, and spawns the vehicle. With no Site option it runs the setup menu.
+// Render options (used by tools/unreal/render_scenarios.py for Movie Render Queue shots, see unreal/README.md,
+// "Rendering the scenarios"): ?Cam=cine ?SkipTimeline=1 ?StartAt=<s> ?Shot=ground|tower|surface
+// ?CamOffset=<east>,<south>,<up> (metres from the pad) ?Fill=<0..1> ?Quality=cine ?Hud=0
+// ?Sync=seq (the flight follows the LS_Render_* Level Sequence clock that Movie Render Queue drives).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -55,6 +59,10 @@ public:
 	AStarshipCinematicCamera* GetCinematicCamera() const { return CinematicCamera; }
 	ARolloutTransportActor* GetRolloutTransport() const { return RolloutTransport; }
 	AAerialLaunchDirector* GetAerialLaunchDirector() const { return AerialLaunchDirector; }
+	// ?Quality=cine: start in the Cinematic render preset (as if G was pressed).
+	bool WantsCinematicQuality() const { return bStartCinematicQuality; }
+	// ?Hud=0: no telemetry overlay or canvas HUD, for clean captures.
+	bool IsHudHidden() const { return bHideHud; }
 
 	void Fly(const FFlightSelection& InSelection);
 	void ReturnToMenu();
@@ -72,6 +80,16 @@ private:
 	FFlightSelection Selection;
 	bool bMenu = true;
 	bool bStartCinematic = false;
+	// Render options (see the header comment).
+	bool bSkipTimeline = false;
+	double StartAtS = 0.0;
+	FString ShotOverride;
+	bool bHasCamOffset = false;
+	FVector CamOffsetM = FVector::ZeroVector;
+	float FillOverride = 0.f;
+	bool bStartCinematicQuality = false;
+	bool bHideHud = false;
+	bool bSyncToSequence = false;
 	UPROPERTY() TObjectPtr<AStarshipCinematicCamera> CinematicCamera;
 	UPROPERTY() TObjectPtr<ARolloutTransportActor> RolloutTransport;
 	UPROPERTY() TObjectPtr<AAerialLaunchDirector> AerialLaunchDirector;
