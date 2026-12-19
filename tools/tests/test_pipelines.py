@@ -1183,5 +1183,29 @@ class TestIssue25TelemetryOverlay(unittest.TestCase):
         self.assertIn("game assumption", report_md.read_text(encoding="utf-8"))
 
 
+
+    def test_issue28_booster_full_flight_verification(self):
+        sys.path.insert(0, str(REPO / "tools/verify"))
+        import check_booster_full_flight as bf
+        res = bf.verify_all(write_report=False)
+        self.assertTrue(res["all_pass"], f"Issue #28 criteria failed: {res['criteria']}")
+        self.assertEqual(res["suite"]["autopilot_runs"], 42)
+        self.assertEqual(res["suite"]["failures"], 0)
+        self.assertEqual(res["total_mismatches"], 0)
+        self.assertLessEqual(res["max_timing_delta_s"], 2.0)
+        self.assertGreater(res["total_frames"], 80000)
+        for run_id in ("starbase_pad_a", "offset_tower_pad"):
+            r = res["runs"][run_id]
+            self.assertEqual(r["outcome"], "Caught")
+            self.assertEqual(r["engine_seq"], [33, 3, 13, 0, 13, 5, 3, 0])
+            self.assertTrue(r["clamp_released"])
+            self.assertTrue(r["qd_swung_away"])
+            self.assertTrue(r["deluge_liftoff"])
+            self.assertTrue(r["arms_closed"])
+        report_md = REPO / "docs/env-checks/issue28-booster-full-flight.md"
+        self.assertTrue(report_md.exists(), "issue28 verification report missing")
+        self.assertIn("game assumption", report_md.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

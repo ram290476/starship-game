@@ -136,10 +136,15 @@ void AStarshipGameMode::HandleStartingNewPlayer_Implementation(APlayerController
 	double PadX = 0, PadZ = 0;
 	PadToFlightCore(Pad, PadX, PadZ);
 	const FlightCore::EVehicle Vehicle = Selection.Vehicle == TEXT("ship") ? FlightCore::EVehicle::Ship : FlightCore::EVehicle::Booster;
-	const bool bShipFullFlight = (Vehicle == FlightCore::EVehicle::Ship) && (Selection.Mission == TEXT("full"));
-	const FlightCore::FScenario Scenario = bShipFullFlight
-		? FlightCore::MakeShipFullFlightScenario(ParseBody(Selection.Body), PadX, PadZ, Pad && Pad->bHasTower, Pad && Pad->bShipCatch)
-		: FlightCore::MakeScenario(Vehicle, ParseBody(Selection.Body), PadX, PadZ, Pad && Pad->bHasTower, Pad && Pad->bShipCatch);
+	const bool bFullFlight = Selection.Mission == TEXT("full");
+	const FlightCore::EBody DestBody = ParseBody(Selection.Body);
+	const bool bHasTower = Pad && Pad->bHasTower;
+	const bool bShipCatch = Pad && Pad->bShipCatch;
+	const FlightCore::FScenario Scenario = bFullFlight
+		? (Vehicle == FlightCore::EVehicle::Ship
+			? FlightCore::MakeShipFullFlightScenario(DestBody, PadX, PadZ, bHasTower, bShipCatch)
+			: FlightCore::MakeBoosterFullFlightScenario(DestBody, PadX, PadZ, bHasTower))
+		: FlightCore::MakeScenario(Vehicle, DestBody, PadX, PadZ, bHasTower, bShipCatch);
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

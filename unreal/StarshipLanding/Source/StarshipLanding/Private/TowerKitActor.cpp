@@ -386,11 +386,19 @@ void ATowerKitActor::UpdateDelugeEffects(float DeltaSeconds, const AStarshipPawn
 		const FVector VehCm(Kin.Base.X * 100.0, Kin.Base.Z * 100.0, 0.0);
 		const bool bNearPad = FVector::Dist2D(VehCm, PadWorldPosCm) <= DelugePadProximityCm;
 		const bool bLowAlt = Kin.Base.Y < DelugeActiveAltitudeM && Kin.Base.Y > -5.0;
+		const FlightCore::FLaunchPadState& PadState = Session->GetPadState();
 		const bool bPreIgnitionPhase = (Phase == "pre_ignition" || Phase == "deluge_ramp");
-		const bool bStaticFireOrLaunch = (Phase == "static_fire" || Phase == "ignition" || Phase == "launch" || Phase == "ascent");
+		const bool bStaticFireOrLaunch = (Phase == "static_fire" || Phase == "ignition" || Phase == "liftoff" || Phase == "launch" || Phase == "ascent");
 		const bool bFiring = Step.Engines > 0 && Session->GetOutcome() == FlightCore::EOutcome::Flying;
 
-		if (bNearPad && bLowAlt && (bPreIgnitionPhase || bStaticFireOrLaunch || bFiring))
+		if (bNearPad && PadState.bDelugeActive)
+		{
+			const float Intensity = FMath::Clamp(static_cast<float>(PadState.DelugeIntensity), 0.2f, 1.0f);
+			TargetWater = Intensity;
+			TargetSteam = FMath::Clamp(Intensity * (bFiring ? 1.0f : 0.55f), 0.20f, 1.0f);
+			DelugeTailTimerS = DelugePostLiftoffTailS;
+		}
+		else if (bNearPad && bLowAlt && (bPreIgnitionPhase || bStaticFireOrLaunch || bFiring))
 		{
 			const float Prox = FMath::Clamp(static_cast<float>(1.0 - Kin.Base.Y / DelugeActiveAltitudeM), 0.f, 1.f);
 			const float Throttle = bFiring ? static_cast<float>(Step.Throttle) : 0.f;
@@ -511,16 +519,29 @@ void ATowerKitActor::Tick(float DeltaSeconds)
 		Carriage->SetRelativeLocation(FVector(0.0, 0.0, CarriageZCm));
 	}
 
+	// Drive Ship/Booster QD arm swing-away directly from FlightCore::FLaunchPadState (#28).
+	const FlightCore::FLaunchPadState& PadState = Session->GetPadState();
+	if (ShipQDArm && Sc.MissionMode == FlightCore::EMissionMode::BoosterFullFlight)
+	{
+		const float TargetQdAlpha = FMath::Clamp(static_cast<float>(PadState.QdSwingAngleDeg / 75.0), 0.f, 1.f);
+		QdRetractAlpha = FMath::FInterpTo(QdRetractAlpha, TargetQdAlpha, DeltaSeconds, 6.0f);
+		ShipQDArm->SetRelativeRotation(FRotator(0.f, 75.f * QdRetractAlpha, 0.f));
+	}
+
 	// Chopsticks close smoothly during catch phase toward 3.5 deg closed angle; stay open on MissedChopsticks.
 	constexpr float ClosedAngleDeg = 3.5f;
 	float TargetAngleDeg = ArmOpenAngleDeg;
-	if (Outcome == FlightCore::EOutcome::Catch)
+	if (Outcome == FlightCore::EOutcome::Catch || PadState.bArmsClosed)
 	{
 		TargetAngleDeg = ClosedAngleDeg;
 	}
 	else if (Outcome == FlightCore::EOutcome::MissedChopsticks)
 	{
 		TargetAngleDeg = ArmOpenAngleDeg;
+	}
+	else if (Sc.MissionMode == FlightCore::EMissionMode::BoosterFullFlight)
+	{
+		TargetAngleDeg = FMath::Lerp(ArmOpenAngleDeg, ClosedAngleDeg, FMath::Clamp(static_cast<float>(PadState.ChopstickArmClosure), 0.f, 1.f));
 	}
 	else if (Phase == "catch" || HAboveCatch < 45.0)
 	{
