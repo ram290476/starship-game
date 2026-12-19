@@ -71,15 +71,18 @@ class PrimitiveData:
 # Default metallic/roughness PBR hints embedded in the GLB (overridden by M_KitSurface instances in UE).
 DEFAULT_MATERIALS: Dict[str, Tuple[Tuple[float, float, float, float], float, float]] = {
     "MI_KitSteel_Dark": ((0.12, 0.13, 0.15, 1.0), 0.78, 0.42),
-    "MI_KitSteel_Painted": ((0.28, 0.30, 0.33, 1.0), 0.55, 0.48),
-    "MI_KitConcrete": ((0.38, 0.37, 0.35, 1.0), 0.0, 0.90),
-    "MI_KitHeatStain": ((0.06, 0.06, 0.07, 1.0), 0.45, 0.65),
+    "MI_KitSteel_Painted": ((0.26, 0.35, 0.45, 1.0), 0.45, 0.44),
+    "MI_KitSteel_Weathered": ((0.36, 0.21, 0.13, 1.0), 0.65, 0.68),
+    "MI_KitConcrete": ((0.56, 0.54, 0.50, 1.0), 0.0, 0.92),
+    "MI_KitHeatStain": ((0.06, 0.055, 0.055, 1.0), 0.20, 0.82),
     "MI_KitEmissive_Red": ((0.95, 0.12, 0.08, 1.0), 0.0, 0.30),
     "MI_KitEmissive_White": ((0.98, 0.96, 0.90, 1.0), 0.0, 0.25),
     "MI_KitCryo_LOX": ((0.91, 0.93, 0.95, 1.0), 0.12, 0.34),
     "MI_KitCryo_CH4": ((0.84, 0.80, 0.72, 1.0), 0.15, 0.42),
     "MI_KitDeluge_Steel": ((0.46, 0.49, 0.52, 1.0), 0.85, 0.30),
     "MI_KitDeluge_WaterTank": ((0.68, 0.74, 0.78, 1.0), 0.25, 0.38),
+    "MI_KitWater_Pond": ((0.12, 0.26, 0.36, 1.0), 0.05, 0.18),
+    "MI_KitBerm_Earth": ((0.34, 0.31, 0.23, 1.0), 0.0, 0.96),
 }
 
 

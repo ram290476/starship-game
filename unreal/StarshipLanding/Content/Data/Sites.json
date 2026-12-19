@@ -36,7 +36,9 @@
           "status": "Under V3 upgrade (as of Dec 2026); decommissioned Oct 14, 2025 for flame trench, diverter and water-cooled deck",
           "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
           "towerVariant": "starbase_t1_upgrade",
-          "mountVariant": "starbase_olm1_upgrade"
+          "mountVariant": "starbase_olm1_upgrade",
+          "padStyle": "starbase_pad_a_upgrade",
+          "wear": 0.35
         },
         {
           "id": "B",
@@ -59,7 +61,9 @@
           "status": "Active; first launch Flight 12 (May 22, 2026); the only tower described as able to catch a ship",
           "statusSource": "https://en.wikipedia.org/wiki/SpaceX_Starbase",
           "towerVariant": "starbase_t2_asbuilt",
-          "mountVariant": "starbase_olm2_asbuilt"
+          "mountVariant": "starbase_olm2_asbuilt",
+          "padStyle": "starbase_pad_b",
+          "wear": 0.55
         }
       ],
       "tankFarm": {
@@ -121,7 +125,9 @@
             "lat": 28.6082654,
             "lon": -80.6008492,
             "source": "https://www.openstreetmap.org/way/1445875982"
-          }
+          },
+          "padStyle": "florida_starship",
+          "wear": 0.2
         }
       ],
       "tankFarm": {
@@ -191,7 +197,9 @@
           "shipCatchSource": "",
           "status": "Active NASA SLS pad (no Starship tower); Starship use is HYPOTHETICAL (re-checked Dec 18, 2026)",
           "statusSource": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39B",
-          "mountVariant": "lc39b_sls_nasa"
+          "mountVariant": "lc39b_sls_nasa",
+          "padStyle": "lc39b_sls",
+          "wear": 0.65
         }
       ],
       "tankFarm": null,
@@ -276,7 +284,9 @@
           "status": "Under construction; SLC-37A Integration Tower (144.5 m, OSM way/1533416748) & flame trench (way/1533416750) (re-checked Dec 18, 2026)",
           "statusSource": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37",
           "towerVariant": "slc37a_t1",
-          "mountVariant": "slc37a_construction"
+          "mountVariant": "slc37a_construction",
+          "padStyle": "slc37_construction",
+          "wear": 0.12
         },
         {
           "id": "B",
@@ -299,7 +309,9 @@
           "status": "Under construction / renovation; placement is an explicit assumption (re-checked Dec 18, 2026)",
           "statusSource": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_37",
           "towerVariant": "slc37b_assumption",
-          "mountVariant": "slc37b_assumption"
+          "mountVariant": "slc37b_assumption",
+          "padStyle": "slc37_construction",
+          "wear": 0.05
         }
       ],
       "tankFarm": {
@@ -360,7 +372,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.1
         },
         {
           "id": "P1B",
@@ -394,7 +408,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.2
         },
         {
           "id": "P2A",
@@ -428,7 +444,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.3
         },
         {
           "id": "P2B",
@@ -462,7 +480,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.4
         },
         {
           "id": "P3A",
@@ -496,7 +516,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.5
         },
         {
           "id": "P3B",
@@ -530,7 +552,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.58
         },
         {
           "id": "P4A",
@@ -564,7 +588,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.66
         },
         {
           "id": "P4B",
@@ -598,7 +624,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.74
         },
         {
           "id": "P5A",
@@ -632,7 +660,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.8
         },
         {
           "id": "P5B",
@@ -666,7 +696,9 @@
           "statusSource": "",
           "towerVariant": "starbase_t2_asbuilt",
           "mountVariant": "starbase_olm2_asbuilt",
-          "provenance": "fictional_concept_inspired_by_louisiana_renders"
+          "provenance": "fictional_concept_inspired_by_louisiana_renders",
+          "padStyle": "fictional",
+          "wear": 0.88
         }
       ],
       "tankFarm": {
