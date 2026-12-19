@@ -20,6 +20,7 @@ struct FFlightSelection
 	UPROPERTY(BlueprintReadWrite) FString PadId = TEXT("A");
 	UPROPERTY(BlueprintReadWrite) FString Vehicle = TEXT("booster"); // ship | booster
 	UPROPERTY(BlueprintReadWrite) FString Body = TEXT("earth");      // earth | moon | mars
+	UPROPERTY(BlueprintReadWrite) FString Mission = TEXT("descent"); // descent | full (Ship full-flight #27)
 
 	FString ToOptions() const;
 	static FFlightSelection FromOptions(const FString& Options);

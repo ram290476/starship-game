@@ -481,6 +481,117 @@ static void TestIssue26PerEngineRaptorPlumes()
 	}
 }
 
+
+static void TestIssue27ShipFullFlight()
+{
+	struct FCase { const char* Name; double PadX; double PadZ; bool bTower; bool bShipCatch; EOutcome Expected; };
+	const FCase Cases[2] = {
+		{ "Ship full-flight pad landing (Starbase Pad A)", 0.0, 0.0, true, false, EOutcome::Touchdown },
+		{ "Ship full-flight tower catch (Starbase Pad B)", -364.0, -73.6, true, true, EOutcome::Catch },
+	};
+
+	const std::vector<int> ExpectedEngineSeq = { 6, 0, 3, 2, 1, 0 };
+	const std::vector<std::string> ExpectedPhaseOrder = { "ascent", "coast", "belly_flop", "flip", "burn_3", "burn_2", "burn_1" };
+
+	for (const FCase& C : Cases)
+	{
+		const FScenario Sc = MakeShipFullFlightScenario(EBody::Earth, C.PadX, C.PadZ, C.bTower, C.bShipCatch);
+		Check(Sc.MissionMode == EMissionMode::ShipFullFlight, std::string("issue27 mission mode: ") + C.Name);
+		Check(Sc.bCatch == C.bShipCatch, std::string("issue27 catch flag: ") + C.Name);
+		Check(Near(ComputeKinematics(Sc.Initial, Sc.Vehicle.Height).Base.Y, 0.0, 1e-6),
+			std::string("issue27 starts on pad at 0 m: ") + C.Name);
+
+		FFlightSession Session(Sc);
+		FControl None;
+		std::vector<int> EngineSeq;
+		std::vector<std::string> PhaseOrder;
+		double PeakAlt = 0.0;
+		double BellyTiltSum = 0.0;
+		double BellyAoASum = 0.0;
+		int BellyFrames = 0;
+		int AscentSlAndVacFrames = 0;
+		int Mismatches = 0;
+		int Frames = 0;
+
+		while (Session.GetTime() < 180.0)
+		{
+			const EOutcome Out = Session.Step(true, None);
+			const FTelemetrySnapshot Snap = BuildTelemetrySnapshot(Session, true);
+			const FPlumeFrame Plumes = BuildPlumeFrameFromSession(Session);
+			const FKinematics K = ComputeKinematics(Session.GetState(), Sc.Vehicle.Height);
+			++Frames;
+
+			if (K.Base.Y > PeakAlt) { PeakAlt = K.Base.Y; }
+			if (EngineSeq.empty() || EngineSeq.back() != Snap.FiringEngines)
+			{
+				EngineSeq.push_back(Snap.FiringEngines);
+			}
+			if (Out == EOutcome::Flying && (PhaseOrder.empty() || PhaseOrder.back() != Snap.Phase))
+			{
+				PhaseOrder.push_back(Snap.Phase);
+			}
+			if (Snap.Phase == "ascent" && Plumes.SeaLevelActive == 3 && Plumes.VacuumActive == 3 && Snap.FiringEngines == 6)
+			{
+				++AscentSlAndVacFrames;
+			}
+			if (Snap.Phase == "belly_flop")
+			{
+				const double TiltDeg = Deg(K.TiltRad);
+				const double Spd = Length(Session.GetState().V);
+				double AoADeg = TiltDeg;
+				if (Spd > 1e-3)
+				{
+					const FVec3 RelWind = Scale(Session.GetState().V, -1.0 / Spd);
+					AoADeg = Deg(std::acos(Clamp(Dot(K.Nose, RelWind), -1.0, 1.0)));
+				}
+				BellyTiltSum += TiltDeg;
+				BellyAoASum += AoADeg;
+				++BellyFrames;
+			}
+
+			if (Plumes.ActivePlumes != Snap.FiringEngines || Plumes.EngineBitmask != Snap.EngineBitmask)
+			{
+				++Mismatches;
+			}
+			const std::vector<FEngineSlot>& Layout = GetEngineLayout(Snap.VehicleId);
+			if (Plumes.Engines.size() != Layout.size())
+			{
+				++Mismatches;
+			}
+			else
+			{
+				for (size_t I = 0; I < Layout.size(); ++I)
+				{
+					const bool bLit = EngineBrightness(Snap.EngineBitmask, Layout[I].Index, Snap.Throttle) > 0.0;
+					if (Plumes.Engines[I].bActive != bLit) { ++Mismatches; }
+				}
+			}
+
+			if (Out != EOutcome::Flying) { break; }
+		}
+
+		Check(Session.GetOutcome() == C.Expected && Session.GetScore().bSuccess && Session.GetScore().Score > 500,
+			std::string("issue27 outcome and score pass: ") + C.Name);
+		Check(PeakAlt > 3000.0, std::string("issue27 climbs to suborbital apogee > 3 km: ") + C.Name);
+		Check(AscentSlAndVacFrames > 500, std::string("issue27 ascent fires 3 SL + 3 RVac engines: ") + C.Name);
+		Check(EngineSeq == ExpectedEngineSeq, std::string("issue27 exact 6->0->3->2->1->0 engine sequence: ") + C.Name);
+
+		bool bPhaseOrderOk = PhaseOrder.size() >= ExpectedPhaseOrder.size();
+		for (size_t I = 0; bPhaseOrderOk && I < ExpectedPhaseOrder.size(); ++I)
+		{
+			if (PhaseOrder[I] != ExpectedPhaseOrder[I]) { bPhaseOrderOk = false; }
+		}
+		Check(bPhaseOrderOk, std::string("issue27 ordered phase transitions: ") + C.Name);
+
+		const double MeanBellyTilt = BellyFrames > 0 ? BellyTiltSum / BellyFrames : 0.0;
+		const double MeanBellyAoA = BellyFrames > 0 ? BellyAoASum / BellyFrames : 0.0;
+		Check(BellyFrames > 1000 && std::fabs(MeanBellyTilt - 60.0) <= 5.0 && std::fabs(MeanBellyAoA - 60.0) <= 5.0,
+			std::string("issue27 belly-flop pitch & AoA near 60 deg: ") + C.Name);
+		Check(Frames > 5000 && Mismatches == 0,
+			std::string("issue27 zero plume-vs-telemetry mismatches across all frames: ") + C.Name);
+	}
+}
+
 int main()
 {
 	TestConstants();
@@ -492,6 +603,7 @@ int main()
 	TestIssue24TowerCatchCompatibility();
 	TestIssue25TelemetryAndEngineBitmask();
 	TestIssue26PerEngineRaptorPlumes();
+	TestIssue27ShipFullFlight();
 	std::printf("%d checks, %d failures\n", GChecks, GFailures);
 	return GFailures == 0 ? 0 : 1;
 }
