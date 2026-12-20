@@ -29,6 +29,19 @@
       "encode": "h264+prores",
       "note": "Delivery: 16 renders per output frame, motion blur from temporal samples, ProRes 422 HQ master as well as H.264."
     },
+    "film": {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "spatialSamples": 4,
+      "temporalSamples": 16,
+      "engineWarmUpFrames": 128,
+      "renderWarmUpFrames": 32,
+      "quality": "cine",
+      "encode": "h264+prores",
+      "note": "Photoreal look: 64 renders per output frame, high-quality Lumen, volumetric fog and shadows. Several times slower than final; try one scenario first."
+    },
     "uhd": {
       "resolution": [
         3840,

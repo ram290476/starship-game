@@ -605,11 +605,53 @@ def draw_scene(img: Image.Image, cam, w: int, h: int, ctx: dict, rec: dict | Non
     return img
 
 
+def film_finish(img: Image.Image, w: int, h: int, seed: int = 0, grain: float = 0.014) -> Image.Image:
+    """A camera's look on top of the drawn frame, so it reads less like a drawing: bloom and halation around
+    bright lights, supersampled anti-aliasing (img may be larger than w x h), a filmic highlight roll-off,
+    slight lens fringing, vignette and film grain. It cannot add what the previz does not model (real
+    materials, volumetric light, shadows); only an Unreal render shows those."""
+    a = (np.asarray(img, dtype=np.float32) / 255.0) ** 2.2  # display -> linear
+    big_w, big_h = img.size
+    # Bloom: the brightest parts, blurred at two sizes, added back (a lens and sensor do this).
+    lum = a @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    bright = a * np.clip((lum - 0.35) / 0.65, 0.0, 1.0)[..., None]
+    small = Image.fromarray((np.clip(bright, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8), "RGB").resize(
+        (max(1, big_w // 4), max(1, big_h // 4)), Image.BILINEAR)
+    b1 = small.filter(ImageFilter.GaussianBlur(3)).resize((big_w, big_h), Image.BILINEAR)
+    b2 = small.filter(ImageFilter.GaussianBlur(14)).resize((big_w, big_h), Image.BILINEAR)
+    bloom = ((np.asarray(b1, dtype=np.float32) / 255.0) ** 2.2) * 0.45 + ((np.asarray(b2, dtype=np.float32) / 255.0) ** 2.2) * 0.35
+    a = a + bloom
+    # Filmic roll-off: highlights compress instead of clipping flat.
+    a = np.where(a > 0.6, 0.6 + (1.0 - 0.6) * (1.0 - np.exp(-(a - 0.6) / (1.0 - 0.6))), a)
+    out = Image.fromarray((np.clip(a, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8), "RGB")
+    if (big_w, big_h) != (w, h):
+        out = out.resize((w, h), Image.LANCZOS)
+    f = np.asarray(out, dtype=np.float32) / 255.0
+    # Lens fringing: red a touch larger than blue toward the frame edge.
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
+    for ch, k in ((0, 1.0015), (2, 0.9985)):
+        sx = np.clip(cx + (xx - cx) / k, 0, w - 1).astype(np.int32)
+        sy = np.clip(cy + (yy - cy) / k, 0, h - 1).astype(np.int32)
+        f[..., ch] = f[sy, sx, ch]
+    # Vignette and grain.
+    r2 = ((xx - cx) / cx) ** 2 + ((yy - cy) / cy) ** 2
+    f *= (1.0 - 0.22 * np.clip(r2 / 2.0, 0, 1))[..., None]
+    rng = np.random.default_rng(seed)
+    f += rng.normal(0.0, grain, size=(h, w, 1)).astype(np.float32) * (0.6 + 0.4 * (1.0 - f.mean(axis=2, keepdims=True)))
+    return Image.fromarray((np.clip(f, 0, 1) * 255).astype(np.uint8), "RGB")
+
+
+SUPERSAMPLE = 1.5  # previz frames are drawn this much larger, then filtered down (anti-aliasing)
+
+
 def render_frame(args) -> str:
     sc, shot, rec, cam, w, h, path = args
     ctx = scene_context(sc)
-    img = background(cam, w, h, ctx["body"], ctx["pal"], ctx["shore"], ctx["origin"], dress_masks(ctx))
-    img = draw_scene(img, cam, w, h, ctx, rec, rec["t"])
+    bw, bh = int(round(w * SUPERSAMPLE / 2)) * 2, int(round(h * SUPERSAMPLE / 2)) * 2
+    img = background(cam, bw, bh, ctx["body"], ctx["pal"], ctx["shore"], ctx["origin"], dress_masks(ctx))
+    img = draw_scene(img, cam, bw, bh, ctx, rec, rec["t"])
+    img = film_finish(img, w, h, seed=int(rec["t"] * 1000) & 0xFFFF)
     draw_caption(img, sc, shot, rec, cam, w, h)
     img.save(path, "PNG", compress_level=1)
     return path

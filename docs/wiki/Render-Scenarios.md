@@ -42,7 +42,7 @@ The script runs three steps of `tools/unreal/render_scenarios.py` (each can be r
    `UnrealEditor <uproject> "/Game/Maps/L_Starbase?Site=starbase?Pad=B?...?Sync=seq" -game -StarshipOptions=... -LevelSequence=... -MoviePipelineConfig=...`.
    `python3 tools/unreal/render_scenarios.py plan` prints every command.
 3. **encode** turns each shot's PNGs into H.264, joins the shots into one film per scenario, adds a contact sheet
-   and, for `final` and `uhd`, a ProRes 422 HQ master.
+   and, for `final`, `film` and `uhd`, a ProRes 422 HQ master.
 
 Output: `/Volumes/backuphome/starship/refs/video/renders/<preset>/<scenario>.mp4` (set `RENDER_OUT` to change it).
 
@@ -50,6 +50,7 @@ Output: `/Volumes/backuphome/starship/refs/video/renders/<preset>/<scenario>.mp4
 |---|---|---|---|
 | `preview` | 1280x720 | 1 spatial x 4 temporal | first look, timing |
 | `final` | 1920x1080 | 2 x 8 | delivery |
+| `film` | 1920x1080 | 4 x 16 | Photoreal look: high-quality Lumen, fine volumetric fog, 4096 shadows; several times slower than `final`, so try one scenario first |
 | `uhd` | 3840x2160 | 2 x 8 | 4K; check memory first |
 
 ## Game options added for rendering

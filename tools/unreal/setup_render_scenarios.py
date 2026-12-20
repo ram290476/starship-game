@@ -4,7 +4,7 @@ Reads unreal/StarshipLanding/Content/Data/RenderScenarios.json and creates, unde
   * LS_Render_<scenario>__<shot>: one empty Level Sequence per shot, as long as the shot. It has no camera cut
     track, so Movie Render Queue renders the player's view, which the game points at AStarshipCinematicCamera
     (?Cam=cine). AStarshipPawn steps the flight to this sequence's clock (?Sync=seq).
-  * MRQ_Starship_<preset>: one Movie Render Queue config per preset (preview, final, uhd): deferred rendering,
+  * MRQ_Starship_<preset>: one Movie Render Queue config per preset (preview, final, film, uhd): deferred rendering,
     PNG frames, spatial and temporal anti-aliasing samples, warm-up frames, cinematic console variables, and a
     Game Overrides setting with *no* game mode override, so the project's AStarshipGameMode runs the flight.
 It first makes the site look's materials (tools/unreal/build_look_materials.py). It also writes
@@ -33,6 +33,15 @@ CVARS = {
               "r.VolumetricFog.GridSizeZ": 128},
     "uhd": {"r.MotionBlurQuality": 4, "r.DepthOfFieldQuality": 4, "r.VolumetricFog.GridPixelSize": 4,
             "r.VolumetricFog.GridSizeZ": 128},
+    # Photoreal look: finer volumetric fog (sharper light shafts and vapour), higher-quality Lumen lighting and
+    # reflections, sharper shadows, and full view distance. Engine console variables; values are game assumptions.
+    "film": {"r.MotionBlurQuality": 4, "r.DepthOfFieldQuality": 4, "r.BloomQuality": 5, "r.Tonemapper.Quality": 5,
+             "r.VolumetricFog.GridPixelSize": 2, "r.VolumetricFog.GridSizeZ": 256,
+             "r.VolumetricFog.HistoryMissSupersampleCount": 16,
+             "r.Lumen.ScreenProbeGather.DownsampleFactor": 8, "r.Lumen.ScreenProbeGather.TracingOctahedronResolution": 16,
+             "r.Lumen.Reflections.DownsampleFactor": 1, "r.Lumen.Reflections.MaxRoughnessToTrace": 0.6,
+             "r.Shadow.MaxResolution": 4096, "r.Shadow.DistanceScale": 2, "r.Shadow.RadiusThreshold": 0.01,
+             "r.ViewDistanceScale": 3, "r.SkylightIntensityMultiplier": 1, "r.SSR.Quality": 4},
 }
 
 

@@ -15,7 +15,7 @@ Usage (from the repository root):
   python3 tools/unreal/render_scenarios.py render [--preset preview] [--only id,id] [--skip-existing]
   python3 tools/unreal/render_scenarios.py encode [--preset preview] [--only id,id]
   python3 tools/unreal/render_scenarios.py all [--preset preview] [--only id,id]   # setup + render + encode
-Or simply: zsh tools/mac/render_scenarios.sh [preview|final|uhd] [id,id]
+Or simply: zsh tools/mac/render_scenarios.sh [preview|final|film|uhd] [id,id]
 
 Environment: UE_ROOT (default /Volumes/backuphome/EpicGames/UE_5.9), RENDER_OUT (default
 /Volumes/backuphome/starship/refs/video/renders), FFMPEG (default ffmpeg).

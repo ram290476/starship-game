@@ -4,29 +4,138 @@
   "reference": {
     "author": "@The_Serge_Ekofo on X",
     "date": "2026-12-19",
-    "seen": "Three frames of the 36 s video, opened from the link Ram sent; the rest of the video was not watched.",
+    "seen": "Five frames of the 36 s video, watched from the link Ram sent without signing in to X; replies not read.",
     "note": "The artist shows dozens of pads; the game keeps the 10 pads of the announced plan."
   },
   "default": "spaceport_dusk",
   "looks": {
     "spaceport_dusk": {
-      "sun": { "elevationDeg": 5.0, "azimuthDeg": 255.0, "color": [1.0, 0.62, 0.38], "intensity": 3.5 },
-      "sky": { "$note": "zenith and horizon colour only the previz sky; in Unreal the sky atmosphere sets them from the low sun.", "fogDensity": 0.004, "fogInscattering": [0.85, 0.52, 0.36], "zenith": [0.10, 0.12, 0.20], "horizon": [0.96, 0.58, 0.36] },
-      "post": { "exposureBias": 0.7, "bloom": 0.8, "whiteTempK": 5200.0, "saturation": 1.05 },
-      "ground": { "color": [0.30, 0.31, 0.33], "roughness": 0.12, "apronRadiusM": 150.0 },
-      "stacks": { "onEveryPad": true, "skipFlownPad": true, "vapour": true },
+      "sun": {
+        "elevationDeg": 5.0,
+        "azimuthDeg": 255.0,
+        "color": [
+          1.0,
+          0.62,
+          0.38
+        ],
+        "intensity": 3.5
+      },
+      "sky": {
+        "$note": "zenith and horizon colour only the previz sky; in Unreal the sky atmosphere sets them from the low sun.",
+        "fogDensity": 0.004,
+        "fogInscattering": [
+          0.85,
+          0.52,
+          0.36
+        ],
+        "zenith": [
+          0.1,
+          0.12,
+          0.2
+        ],
+        "horizon": [
+          0.96,
+          0.58,
+          0.36
+        ],
+        "volumetricFog": true,
+        "volumetricScattering": 0.6,
+        "volumetricExtinctionScale": 1.5,
+        "volumetricAlbedo": [
+          0.92,
+          0.92,
+          0.95
+        ]
+      },
+      "post": {
+        "exposureBias": 0.7,
+        "bloom": 0.8,
+        "whiteTempK": 5200.0,
+        "saturation": 1.05,
+        "filmGrain": 0.12,
+        "vignette": 0.35,
+        "chromaticAberration": 0.12,
+        "localExposureHighlights": 0.7,
+        "localExposureShadows": 0.85
+      },
+      "ground": {
+        "color": [
+          0.3,
+          0.31,
+          0.33
+        ],
+        "roughness": 0.12,
+        "apronRadiusM": 150.0,
+        "wetness": 0.6,
+        "puddles": 0.35
+      },
+      "stacks": {
+        "onEveryPad": true,
+        "skipFlownPad": true,
+        "vapour": true,
+        "useImportedMeshes": true,
+        "vapourRadiusM": 14.0,
+        "vapourDensity": 1.0
+      },
       "towerLights": {
-        "workColor": [1.0, 0.70, 0.40], "workSpacingM": 30.0, "workIntensityCd": 4000.0, "workRadiusM": 70.0,
-        "beaconColor": [1.0, 0.06, 0.03], "beaconBlinkHz": 0.5, "beaconIntensityCd": 2500.0,
-        "floodIntensityCd": 60000.0, "floodRadiusM": 160.0
+        "workColor": [
+          1.0,
+          0.7,
+          0.4
+        ],
+        "workSpacingM": 30.0,
+        "workIntensityCd": 4000.0,
+        "workRadiusM": 70.0,
+        "beaconColor": [
+          1.0,
+          0.06,
+          0.03
+        ],
+        "beaconBlinkHz": 0.5,
+        "beaconIntensityCd": 2500.0,
+        "floodIntensityCd": 60000.0,
+        "floodRadiusM": 160.0,
+        "volumetricScattering": 3.0,
+        "floodShadows": true
       },
       "avenue": {
-        "offsetM": 110.0, "widthM": 40.0, "overhangM": 150.0,
-        "edgeLightColor": [0.25, 0.50, 1.0], "edgeLightSpacingM": 20.0,
-        "centreLineColor": [1.0, 0.72, 0.18], "centreDashM": 6.0, "centreGapM": 6.0
+        "offsetM": 110.0,
+        "widthM": 40.0,
+        "overhangM": 150.0,
+        "edgeLightColor": [
+          0.25,
+          0.5,
+          1.0
+        ],
+        "edgeLightSpacingM": 20.0,
+        "centreLineColor": [
+          1.0,
+          0.72,
+          0.18
+        ],
+        "centreDashM": 6.0,
+        "centreGapM": 6.0,
+        "wetness": 0.85,
+        "puddles": 0.45
       },
-      "serviceVehicles": { "perPad": 2, "headlightColor": [1.0, 0.96, 0.88] },
-      "transporter": { "enabled": true, "speedMs": 3.0, "lightColor": [1.0, 0.55, 0.15] }
+      "serviceVehicles": {
+        "perPad": 2,
+        "headlightColor": [
+          1.0,
+          0.96,
+          0.88
+        ]
+      },
+      "transporter": {
+        "enabled": true,
+        "speedMs": 3.0,
+        "lightColor": [
+          1.0,
+          0.55,
+          0.15
+        ]
+      },
+      "$photoreal": "Photoreal layer: volumetric fog and lights that scatter in it (glow and light shafts), local fog volumes for the venting vapour, physically based wet concrete, asphalt, stainless and weathered steel (tools/unreal/build_look_materials.py, CC0 textures from tools/media/fetch_look_textures.py), the imported vehicle models on the display stacks when present, and lens grain, vignette and local exposure. Intensities are starting values to tune on the Mac by eye."
     }
   }
 }

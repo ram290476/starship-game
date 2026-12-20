@@ -1541,3 +1541,64 @@ class TestSiteLook(unittest.TestCase):
         for s_ in RENDER["scenarios"]:
             if s_["options"].get("Dest", "earth") == "earth":
                 self.assertEqual(s_["options"].get("Look"), "dusk", s_["id"])
+
+
+class TestPhotorealLook(unittest.TestCase):
+    """The photoreal layer of the site look: CC0 textures, PBR materials, volumetrics and the film preset."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(REPO / "tools/media"))
+        import fetch_look_textures as flt
+        cls.flt = flt
+        cls.spec = flt.load_spec()
+        cls.cpp = (SRC / "Private/SpaceportLook.cpp").read_text(encoding="utf-8")
+        cls.mats = (REPO / "tools/unreal/build_look_materials.py").read_text(encoding="utf-8")
+
+    def test_textures_are_cc0_and_never_committed(self):
+        self.assertEqual(self.spec["source"]["license"], "CC0 1.0")
+        self.assertIn("polyhaven.com", self.spec["source"]["api"])
+        for slot, info in self.spec["slots"].items():
+            self.assertTrue(info["candidates"], slot)
+            self.assertGreater(info["tileM"], 0)
+            for path in self.flt.local_paths(slot).values():
+                self.assertIn("ExternalMedia", str(path), "textures stay out of git")
+        ignore = (REPO / "unreal/.gitignore").read_text(encoding="utf-8")
+        self.assertIn("ExternalMedia", ignore)
+
+    def test_pick_urls_reads_a_poly_haven_answer(self):
+        files = {"Diffuse": {"2k": {"jpg": {"url": "https://dl.polyhaven.org/d.jpg"}}},
+                 "Rough": {"2k": {"jpg": {"url": "https://dl.polyhaven.org/r.jpg"}}},
+                 "nor_dx": {"2k": {"jpg": {"url": "https://dl.polyhaven.org/n.jpg"}}}}
+        urls = self.flt.pick_urls(files, self.spec)
+        self.assertEqual(set(urls), {"diffuse", "roughness", "normal"})
+        del files["nor_dx"]
+        self.assertIsNone(self.flt.pick_urls(files, self.spec), "a set without a DirectX normal map is skipped")
+
+    def test_every_material_is_built_and_used(self):
+        import re as _re
+        slots = set(_re.findall(r'"slot": "(\w+)"', self.mats))
+        self.assertEqual(slots, set(self.spec["slots"]), "every texture slot has a material")
+        for name in ("M_LookWetGround", "M_LookWetAsphalt", "M_LookStainless", "M_LookTowerSteel", "M_LookEmissive"):
+            self.assertIn(f'"{name}"', self.mats)
+            self.assertIn(f'TEXT("{name}")', self.cpp, f"{name} is not used by the look actor")
+        for param in ('"Wetness"', '"PuddleAmount"', '"TileM"', '"Metallic"', "MP_NORMAL"):
+            self.assertIn(param, self.mats)
+            if param in ('"Wetness"', '"PuddleAmount"'):
+                self.assertIn(f"TEXT({param})", self.cpp)
+
+    def test_volumetrics_and_lens_in_the_actor(self):
+        for needle in ("/Script/Engine.LocalFogVolumeComponent", "SetVolumetricFog(Look.bVolumetricFog)",
+                       "SetAtmosphereSunLight(true)", "SetVolumetricScatteringIntensity", "bCastVolumetricShadow",
+                       "/Game/Vehicles/SM_SuperHeavy.SM_SuperHeavy", "/Game/Vehicles/SM_Starship.SM_Starship",
+                       "FilmGrainIntensity", "LocalExposureHighlightContrastScale"):
+            self.assertIn(needle, self.cpp)
+
+    def test_film_preset(self):
+        film = RENDER["presets"]["film"]
+        self.assertGreaterEqual(film["spatialSamples"] * film["temporalSamples"], 64)
+        self.assertEqual(film["resolution"], [1920, 1080])
+        setup = (REPO / "tools/unreal/setup_render_scenarios.py").read_text(encoding="utf-8")
+        self.assertIn('"film": {', setup)
+        self.assertIn('"r.VolumetricFog.GridPixelSize": 2', setup)
+        self.assertIn("fetch_look_textures.py", (REPO / "tools/mac/render_scenarios.sh").read_text(encoding="utf-8"))

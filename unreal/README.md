@@ -91,6 +91,12 @@ lit Gigabays. Values are in `Content/Data/SiteLook.json` (game assumptions); `?L
 come from `tools/unreal/build_look_materials.py` (the render setup runs it). About 3 movable lights per tower: not
 yet measured on the Mac mini. Previz stills: `python3 tools/verify/render_site_look_preview.py`.
 
+**Photoreal layer of the site look:** physically based wet concrete, asphalt, stainless and weathered steel
+(`tools/unreal/build_look_materials.py`), CC0 Poly Haven textures fetched on your Mac (`tools/media/fetch_look_textures.py`,
+run once by `tools/mac/render_scenarios.sh`; never committed), volumetric fog with light shafts, local fog volumes
+for venting vapour, the imported vehicle models on the display stacks when present, and a `film` render preset
+(64 renders a frame). Details and what still needs checking on the Mac: [Site Look](../docs/wiki/Site-Look.md).
+
 Not done in code, because it needs the Unreal Editor: new materials, a Niagara plume asset, imported payload
 meshes (Starlink V3, observatories) and level dressing for Louisiana. The payload models are in the media manifest
 (`fetch_media.py --only model`) ready for import.
