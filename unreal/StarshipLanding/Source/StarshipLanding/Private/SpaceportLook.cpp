@@ -22,6 +22,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "UObject/UnrealType.h"
 
 namespace SpaceportLookPrivate
 {
@@ -55,6 +56,57 @@ namespace SpaceportLookPrivate
 		const TSharedPtr<FJsonObject>* Out = nullptr;
 		return (O.IsValid() && O->TryGetObjectField(Field, Out) && Out) ? *Out : nullptr;
 	}
+
+	// Engine settings that moved or appeared across 5.x releases are set by name through reflection, so this
+	// file compiles on any 5.x engine and a setting the engine lacks is skipped (and logged once).
+	bool SetNumber(const UStruct* Type, void* Container, const TCHAR* Name, double V)
+	{
+		FProperty* P = Type ? Type->FindPropertyByName(Name) : nullptr;
+		if (FFloatProperty* F = CastField<FFloatProperty>(P)) { F->SetPropertyValue_InContainer(Container, static_cast<float>(V)); }
+		else if (FDoubleProperty* D = CastField<FDoubleProperty>(P)) { D->SetPropertyValue_InContainer(Container, V); }
+		else
+		{
+			UE_LOG(LogStarship, Verbose, TEXT("Site look: no setting %s on %s"), Name, Type ? *Type->GetName() : TEXT("?"));
+			return false;
+		}
+		// Post-process settings only apply with their bOverride_ flag set.
+		if (FBoolProperty* B = CastField<FBoolProperty>(Type->FindPropertyByName(*(FString(TEXT("bOverride_")) + Name))))
+		{
+			B->SetPropertyValue_InContainer(Container, true);
+		}
+		return true;
+	}
+
+	bool SetBool(const UStruct* Type, void* Container, const TCHAR* Name, bool V)
+	{
+		FBoolProperty* B = Type ? CastField<FBoolProperty>(Type->FindPropertyByName(Name)) : nullptr;
+		if (!B) { return false; }
+		B->SetPropertyValue_InContainer(Container, V);
+		return true;
+	}
+
+	bool SetColor(const UStruct* Type, void* Container, const TCHAR* Name, const FLinearColor& C)
+	{
+		FStructProperty* P = Type ? CastField<FStructProperty>(Type->FindPropertyByName(Name)) : nullptr;
+		if (!P) { return false; }
+		void* Value = P->ContainerPtrToValuePtr<void>(Container);
+		if (P->Struct == TBaseStructure<FLinearColor>::Get()) { *static_cast<FLinearColor*>(Value) = C; return true; }
+		if (P->Struct == TBaseStructure<FColor>::Get()) { *static_cast<FColor*>(Value) = C.ToFColor(true); return true; }
+		return false;
+	}
+
+	bool SetNumber(UObject* O, const TCHAR* Name, double V) { return O && SetNumber(O->GetClass(), O, Name, V); }
+	bool SetBool(UObject* O, const TCHAR* Name, bool V) { return O && SetBool(O->GetClass(), O, Name, V); }
+	bool SetColor(UObject* O, const TCHAR* Name, const FLinearColor& C) { return O && SetColor(O->GetClass(), O, Name, C); }
+
+	// Lights that glow in the haze (volumetric fog) like the reference's floods and beacons.
+	void Scatter(ULightComponent* L, float Intensity)
+	{
+		if (L) { L->SetVolumetricScatteringIntensity(Intensity); }
+	}
+
+	// A local fog volume is a sphere of this radius at scale 1 (engine assumption; tune VapourRadiusM on the Mac).
+	constexpr double LocalFogUnitRadiusCm = 500.0;
 
 }
 
@@ -94,12 +146,26 @@ FSpaceportLook FSpaceportLook::Load(const FString& Name)
 	L.Bloom = Num(Post, TEXT("bloom"), L.Bloom);
 	L.WhiteTempK = Num(Post, TEXT("whiteTempK"), L.WhiteTempK);
 	L.Saturation = Num(Post, TEXT("saturation"), L.Saturation);
+	L.bVolumetricFog = Flag(Sky, TEXT("volumetricFog"), L.bVolumetricFog);
+	L.VolumetricScattering = Num(Sky, TEXT("volumetricScattering"), L.VolumetricScattering);
+	L.VolumetricExtinctionScale = Num(Sky, TEXT("volumetricExtinctionScale"), L.VolumetricExtinctionScale);
+	L.VolumetricAlbedo = Color(Sky, TEXT("volumetricAlbedo"), L.VolumetricAlbedo);
+	L.FilmGrain = Num(Post, TEXT("filmGrain"), L.FilmGrain);
+	L.Vignette = Num(Post, TEXT("vignette"), L.Vignette);
+	L.ChromaticAberration = Num(Post, TEXT("chromaticAberration"), L.ChromaticAberration);
+	L.LocalExposureHighlights = Num(Post, TEXT("localExposureHighlights"), L.LocalExposureHighlights);
+	L.LocalExposureShadows = Num(Post, TEXT("localExposureShadows"), L.LocalExposureShadows);
 	L.GroundColor = Color(Ground, TEXT("color"), L.GroundColor);
 	L.GroundRoughness = Num(Ground, TEXT("roughness"), L.GroundRoughness);
 	L.ApronRadiusM = Num(Ground, TEXT("apronRadiusM"), L.ApronRadiusM);
+	L.GroundWetness = Num(Ground, TEXT("wetness"), L.GroundWetness);
+	L.GroundPuddles = Num(Ground, TEXT("puddles"), L.GroundPuddles);
 	L.bStacksOnEveryPad = Flag(Stacks, TEXT("onEveryPad"), L.bStacksOnEveryPad);
 	L.bSkipFlownPad = Flag(Stacks, TEXT("skipFlownPad"), L.bSkipFlownPad);
 	L.bVapour = Flag(Stacks, TEXT("vapour"), L.bVapour);
+	L.bUseImportedMeshes = Flag(Stacks, TEXT("useImportedMeshes"), L.bUseImportedMeshes);
+	L.VapourRadiusM = Num(Stacks, TEXT("vapourRadiusM"), L.VapourRadiusM);
+	L.VapourDensity = Num(Stacks, TEXT("vapourDensity"), L.VapourDensity);
 	L.WorkColor = Color(Tl, TEXT("workColor"), L.WorkColor);
 	L.WorkSpacingM = FMath::Max(5.f, Num(Tl, TEXT("workSpacingM"), L.WorkSpacingM));
 	L.WorkIntensityCd = Num(Tl, TEXT("workIntensityCd"), L.WorkIntensityCd);
@@ -109,6 +175,8 @@ FSpaceportLook FSpaceportLook::Load(const FString& Name)
 	L.BeaconIntensityCd = Num(Tl, TEXT("beaconIntensityCd"), L.BeaconIntensityCd);
 	L.FloodIntensityCd = Num(Tl, TEXT("floodIntensityCd"), L.FloodIntensityCd);
 	L.FloodRadiusM = Num(Tl, TEXT("floodRadiusM"), L.FloodRadiusM);
+	L.LightScattering = Num(Tl, TEXT("volumetricScattering"), L.LightScattering);
+	L.bFloodShadows = Flag(Tl, TEXT("floodShadows"), L.bFloodShadows);
 	L.AvenueOffsetM = Num(Av, TEXT("offsetM"), L.AvenueOffsetM);
 	L.AvenueWidthM = Num(Av, TEXT("widthM"), L.AvenueWidthM);
 	L.AvenueOverhangM = Num(Av, TEXT("overhangM"), L.AvenueOverhangM);
@@ -117,6 +185,8 @@ FSpaceportLook FSpaceportLook::Load(const FString& Name)
 	L.CentreLineColor = Color(Av, TEXT("centreLineColor"), L.CentreLineColor);
 	L.CentreDashM = FMath::Max(0.5f, Num(Av, TEXT("centreDashM"), L.CentreDashM));
 	L.CentreGapM = FMath::Max(0.5f, Num(Av, TEXT("centreGapM"), L.CentreGapM));
+	L.AvenueWetness = Num(Av, TEXT("wetness"), L.AvenueWetness);
+	L.AvenuePuddles = Num(Av, TEXT("puddles"), L.AvenuePuddles);
 	L.VehiclesPerPad = FMath::Max(0, static_cast<int32>(Num(Sv, TEXT("perPad"), static_cast<float>(L.VehiclesPerPad))));
 	L.HeadlightColor = Color(Sv, TEXT("headlightColor"), L.HeadlightColor);
 	L.bTransporter = Flag(Tr, TEXT("enabled"), L.bTransporter);
@@ -137,6 +207,12 @@ UMaterialInterface* ASpaceportLookActor::LookMaterial(const TCHAR* Name) const
 	const FString Path = FString(SpaceportLookPrivate::LookMaterialDir) + Name + TEXT(".") + Name;
 	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *Path);
 	return M ? M : LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+}
+
+UMaterialInterface* ASpaceportLookActor::LookMaterialOrNull(const TCHAR* Name) const
+{
+	const FString Path = FString(SpaceportLookPrivate::LookMaterialDir) + Name + TEXT(".") + Name;
+	return LoadObject<UMaterialInterface>(nullptr, *Path);
 }
 
 UMaterialInstanceDynamic* ASpaceportLookActor::Emissive(const FLinearColor& InColor, float Intensity)
@@ -173,46 +249,100 @@ UPointLightComponent* ASpaceportLookActor::AddPointLight(const FVector& LocCm, c
 	L->SetLightColor(InColor);
 	L->SetAttenuationRadius(RadiusM * 100.f);
 	L->SetCastShadows(false);
+	SpaceportLookPrivate::Scatter(L, Look.LightScattering);
 	L->RegisterComponent();
 	return L;
 }
 
+bool ASpaceportLookActor::AddVehicleMesh(USceneComponent* Parent, const FVector& BaseCm, const TCHAR* MeshPath, double HeightM)
+{
+	// The detailed imported model (tools/unreal/import_vehicles.py) scaled to the real height, as the pawn does.
+	UStaticMesh* Mesh = Look.bUseImportedMeshes ? LoadObject<UStaticMesh>(nullptr, MeshPath) : nullptr;
+	if (!Mesh) { return false; }
+	const FBox Box = Mesh->GetBoundingBox();
+	const double ModelH = FMath::Max(1.0, Box.Max.Z - Box.Min.Z);
+	const double S = HeightM * 100.0 / ModelH;
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetupAttachment(Parent);
+	C->SetStaticMesh(Mesh);
+	C->SetRelativeScale3D(FVector(S));
+	C->SetRelativeLocation(BaseCm + FVector(0, 0, -Box.Min.Z * S));
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->RegisterComponent();
+	StackStaticMeshes.Add(C);
+	return true;
+}
+
 void ASpaceportLookActor::AddStack(USceneComponent* Parent, const FVector& BaseCm, bool bVapourHere)
 {
-	// A full stack: Super Heavy with the ship on top, the same procedural meshes the pawn falls back to.
+	// A full stack: Super Heavy with the ship on top. The imported models when present, else the procedural
+	// meshes the pawn falls back to, in the look's stainless steel.
 	const FlightCore::FVehicleConstants& Booster = FlightCore::GetVehicle(FlightCore::EVehicle::Booster);
 	const FlightCore::FVehicleConstants& Ship = FlightCore::GetVehicle(FlightCore::EVehicle::Ship);
-	UProceduralMeshComponent* B = NewObject<UProceduralMeshComponent>(this);
-	B->SetupAttachment(Parent);
-	B->SetRelativeLocation(BaseCm);
-	B->RegisterComponent();
-	VehicleMeshBuilder::BuildSuperHeavy(B, Booster.Height, Booster.Diameter);
-	UProceduralMeshComponent* S = NewObject<UProceduralMeshComponent>(this);
-	S->SetupAttachment(Parent);
-	S->SetRelativeLocation(BaseCm + FVector(0.0, 0.0, Booster.Height * 100.0));
-	S->RegisterComponent();
-	VehicleMeshBuilder::BuildStarship(S, Ship.Height, Ship.Diameter);
-	StackMeshes.Add(B);
-	StackMeshes.Add(S);
+	const FVector ShipBaseCm = BaseCm + FVector(0.0, 0.0, Booster.Height * 100.0);
+	UMaterialInterface* Stainless = LookMaterialOrNull(TEXT("M_LookStainless"));
+	if (!AddVehicleMesh(Parent, BaseCm, TEXT("/Game/Vehicles/SM_SuperHeavy.SM_SuperHeavy"), Booster.Height))
+	{
+		UProceduralMeshComponent* B = NewObject<UProceduralMeshComponent>(this);
+		B->SetupAttachment(Parent);
+		B->SetRelativeLocation(BaseCm);
+		B->RegisterComponent();
+		VehicleMeshBuilder::BuildSuperHeavy(B, Booster.Height, Booster.Diameter);
+		if (Stainless) { B->SetMaterial(0, Stainless); }
+		StackMeshes.Add(B);
+	}
+	if (!AddVehicleMesh(Parent, ShipBaseCm, TEXT("/Game/Vehicles/SM_Starship.SM_Starship"), Ship.Height))
+	{
+		UProceduralMeshComponent* S = NewObject<UProceduralMeshComponent>(this);
+		S->SetupAttachment(Parent);
+		S->SetRelativeLocation(ShipBaseCm);
+		S->RegisterComponent();
+		VehicleMeshBuilder::BuildStarship(S, Ship.Height, Ship.Diameter);
+		if (Stainless) { S->SetMaterial(0, Stainless); }
+		StackMeshes.Add(S);
+	}
+	++StacksBuilt;
 
 	if (!bVapourHere) { return; }
 	// Cryogenic venting at the booster's top and the ship's quick disconnect, as in the reference.
+	for (const double ZM : { Booster.Height - 2.0, Booster.Height + 8.0 })
+	{
+		AddVapour(Parent, BaseCm + FVector(650.0, 0.0, ZM * 100.0));
+	}
+}
+
+void ASpaceportLookActor::AddVapour(USceneComponent* Parent, const FVector& LocCm)
+{
+	using namespace SpaceportLookPrivate;
+	// Real volumetric vapour: a local fog volume (UE 5.3+), lit by the floods and the sun. Created by class name so
+	// this compiles on engines without it; those fall back to a soft translucent puff.
+	if (UClass* FogClass = FindObject<UClass>(nullptr, TEXT("/Script/Engine.LocalFogVolumeComponent")))
+	{
+		USceneComponent* V = NewObject<USceneComponent>(this, FogClass);
+		V->SetupAttachment(Parent);
+		V->SetRelativeLocation(LocCm);
+		V->SetRelativeScale3D(FVector(1.6, 1.0, 1.0) * (Look.VapourRadiusM * 100.0 / LocalFogUnitRadiusCm));
+		SetNumber(V, TEXT("RadialFogExtinction"), Look.VapourDensity);
+		SetNumber(V, TEXT("HeightFogExtinction"), 0.0);
+		SetNumber(V, TEXT("FogPhaseG"), Look.VolumetricScattering);
+		SetColor(V, TEXT("FogAlbedo"), FLinearColor(0.95f, 0.96f, 0.98f));
+		V->RegisterComponent();
+		VapourVolumes.Add(V);
+		return;
+	}
 	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UMaterialInterface* Vapour = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/Look/M_LookVapor.M_LookVapor"));
 	if (!Sphere || !Vapour) { return; }
-	for (const double ZM : { Booster.Height - 2.0, Booster.Height + 8.0 })
-	{
-		UStaticMeshComponent* Puff = NewObject<UStaticMeshComponent>(this);
-		Puff->SetupAttachment(Parent);
-		Puff->SetStaticMesh(Sphere);
-		Puff->SetMaterial(0, Vapour);
-		Puff->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Puff->SetCastShadow(false);
-		Puff->SetRelativeLocation(BaseCm + FVector(650.0, 0.0, ZM * 100.0));
-		Puff->SetRelativeScale3D(FVector(0.12, 0.08, 0.08));
-		Puff->RegisterComponent();
-		VapourPuffs.Add(Puff);
-	}
+	UStaticMeshComponent* Puff = NewObject<UStaticMeshComponent>(this);
+	Puff->SetupAttachment(Parent);
+	Puff->SetStaticMesh(Sphere);
+	Puff->SetMaterial(0, Vapour);
+	Puff->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Puff->SetCastShadow(false);
+	Puff->SetRelativeLocation(LocCm);
+	Puff->SetRelativeScale3D(FVector(0.12, 0.08, 0.08));
+	Puff->RegisterComponent();
+	VapourPuffs.Add(Puff);
 }
 
 void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId, const FSpaceportLook& InLook)
@@ -270,13 +400,27 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 	const FRotator AvenueRot = Dir.Rotation();
 
 	// --- Wet ground: an apron under each pad and the avenue itself.
-	UMaterialInstanceDynamic* Wet = UMaterialInstanceDynamic::Create(LookMaterial(TEXT("M_LookWetGround")), this);
-	if (Wet)
+	// The photoreal materials take Wetness and PuddleAmount; the engine fallback takes a flat Color.
+	auto WetSurface = [this](const TCHAR* Name, float Wetness, float Puddles) -> UMaterialInstanceDynamic*
 	{
-		Wet->SetVectorParameterValue(TEXT("Color"), Look.GroundColor);
-		Wet->SetScalarParameterValue(TEXT("Roughness"), Look.GroundRoughness);
-		Mids.Add(Wet);
-	}
+		UMaterialInterface* Real = LookMaterialOrNull(Name);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Real ? Real : LookMaterial(Name), this);
+		if (!Mid) { return nullptr; }
+		if (Real)
+		{
+			Mid->SetScalarParameterValue(TEXT("Wetness"), Wetness);
+			Mid->SetScalarParameterValue(TEXT("PuddleAmount"), Puddles);
+		}
+		else
+		{
+			Mid->SetVectorParameterValue(TEXT("Color"), Look.GroundColor);
+			Mid->SetScalarParameterValue(TEXT("Roughness"), Look.GroundRoughness);
+		}
+		Mids.Add(Mid);
+		return Mid;
+	};
+	UMaterialInstanceDynamic* Wet = WetSurface(TEXT("M_LookWetGround"), Look.GroundWetness, Look.GroundPuddles);
+	UMaterialInstanceDynamic* Asphalt = WetSurface(TEXT("M_LookWetAsphalt"), Look.AvenueWetness, Look.AvenuePuddles);
 	UInstancedStaticMeshComponent* Aprons = MakeInstanced(Cylinder, Wet);
 	for (const FPadInfo& P : Site.Pads)
 	{
@@ -284,7 +428,7 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 		Aprons->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.LocalM.X, P.LocalM.Y, 0.0) * 100.0 + FVector(0, 0, -45.0),
 			FVector(Look.ApronRadiusM * 2.0, Look.ApronRadiusM * 2.0, 0.1)));
 	}
-	UInstancedStaticMeshComponent* Road = MakeInstanced(Cube, Wet);
+	UInstancedStaticMeshComponent* Road = MakeInstanced(Cube, Asphalt ? Asphalt : Wet);
 	Road->AddInstance(FTransform(AvenueRot, AvenueStartCm + Dir * (AvenueLengthCm * 0.5) + FVector(0, 0, -40.0),
 		FVector(AvenueLengthCm / 100.0, Look.AvenueWidthM, 0.1)));
 
@@ -309,7 +453,7 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 	UInstancedStaticMeshComponent* Work = MakeInstanced(Cube, Emissive(Look.WorkColor, 40.f));
 	BeaconMid = Emissive(Look.BeaconColor, 80.f);
 	UInstancedStaticMeshComponent* Beacons = MakeInstanced(Cube, BeaconMid);
-	UInstancedStaticMeshComponent* Trucks = MakeInstanced(Cube, LookMaterial(TEXT("M_LookWetGround")));
+	UInstancedStaticMeshComponent* Trucks = MakeInstanced(Cube, LookMaterial(TEXT("M_LookTowerSteel")));
 	UInstancedStaticMeshComponent* Headlights = MakeInstanced(Cube, Emissive(Look.HeadlightColor, 30.f));
 	for (const FPadInfo& P : Site.Pads)
 	{
@@ -340,7 +484,10 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 			Flood->SetAttenuationRadius(Look.FloodRadiusM * 100.f);
 			Flood->SetOuterConeAngle(40.f);
 			Flood->SetInnerConeAngle(20.f);
-			Flood->SetCastShadows(false);
+			// Shadows through the haze give the light shafts between towers and stacks seen in the reference.
+			Flood->SetCastShadows(Look.bFloodShadows);
+			SpaceportLookPrivate::SetBool(Flood, TEXT("bCastVolumetricShadow"), Look.bFloodShadows);
+			SpaceportLookPrivate::Scatter(Flood, Look.LightScattering);
 			Flood->RegisterComponent();
 		}
 		for (int32 K = 0; K < Look.VehiclesPerPad; ++K)
@@ -383,7 +530,7 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 		UStaticMeshComponent* Deck = NewObject<UStaticMeshComponent>(this);
 		Deck->SetupAttachment(Transporter);
 		Deck->SetStaticMesh(Cube);
-		Deck->SetMaterial(0, LookMaterial(TEXT("M_LookWetGround")));
+		Deck->SetMaterial(0, LookMaterial(TEXT("M_LookTowerSteel")));
 		Deck->SetRelativeLocation(FVector(0, 0, 150.0));
 		Deck->SetRelativeScale3D(FVector(24.0, 18.0, 3.0));
 		Deck->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -406,10 +553,11 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 		Glow->SetLightColor(Look.TransporterLightColor);
 		Glow->SetAttenuationRadius(4000.f);
 		Glow->SetCastShadows(false);
+		SpaceportLookPrivate::Scatter(Glow, Look.LightScattering);
 		Glow->RegisterComponent();
 	}
-	UE_LOG(LogStarship, Log, TEXT("Site look: %s dressed with %d stacks (transporter included), avenue %.0f m"), *Site.Id,
-		StackMeshes.Num() / 2, AvenueLengthCm / 100.0);
+	UE_LOG(LogStarship, Log, TEXT("Site look: %s dressed with %d stacks (transporter included, %d imported meshes), %d vapour volumes, avenue %.0f m"),
+		*Site.Id, StacksBuilt, StackStaticMeshes.Num(), VapourVolumes.Num(), AvenueLengthCm / 100.0);
 }
 
 void ASpaceportLookActor::Tick(float DeltaSeconds)
@@ -426,6 +574,12 @@ void ASpaceportLookActor::Tick(float DeltaSeconds)
 	{
 		const double S = 0.08 + 0.03 * FMath::Sin(TransporterTimeS * 0.9 + I * 1.7);
 		VapourPuffs[I]->SetRelativeScale3D(FVector(S * 1.6, S, S));
+	}
+	const double VolScale = Look.VapourRadiusM * 100.0 / SpaceportLookPrivate::LocalFogUnitRadiusCm;
+	for (int32 I = 0; I < VapourVolumes.Num(); ++I)
+	{
+		const double S = VolScale * (1.0 + 0.15 * FMath::Sin(TransporterTimeS * 0.9 + I * 1.7));
+		VapourVolumes[I]->SetRelativeScale3D(FVector(S * 1.6, S, S));
 	}
 	// The transporter drives back and forth along the avenue from its middle (same rule as
 	// site_look.transporter_position).
@@ -447,6 +601,9 @@ void ASpaceportLookActor::ApplyLighting(UWorld* World, const FSpaceportLook& Loo
 			Sun->SetMobility(EComponentMobility::Movable);
 			Sun->SetIntensity(Look.SunIntensity);
 			Sun->SetLightColor(Look.SunColor);
+			SpaceportLookPrivate::Scatter(Sun, 1.f);
+			// The sky atmosphere reddens and dims a low sun physically when this light drives it.
+			if (UDirectionalLightComponent* Dir = Cast<UDirectionalLightComponent>(Sun)) { Dir->SetAtmosphereSunLight(true); }
 		}
 		It->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 		It->SetActorRotation(FRotator(-Look.SunElevationDeg, Look.SunAzimuthDeg, 0.f));
@@ -457,6 +614,12 @@ void ASpaceportLookActor::ApplyLighting(UWorld* World, const FSpaceportLook& Loo
 		{
 			Fog->SetFogDensity(Look.FogDensity);
 			Fog->SetFogInscatteringColor(Look.FogInscattering);
+			// Volumetric fog: the haze that makes the floods glow and cast shafts.
+			Fog->SetVolumetricFog(Look.bVolumetricFog);
+			SpaceportLookPrivate::SetNumber(Fog, TEXT("VolumetricFogScatteringDistribution"), Look.VolumetricScattering);
+			SpaceportLookPrivate::SetNumber(Fog, TEXT("VolumetricFogExtinctionScale"), Look.VolumetricExtinctionScale);
+			SpaceportLookPrivate::SetColor(Fog, TEXT("VolumetricFogAlbedo"), Look.VolumetricAlbedo);
+			Fog->MarkRenderStateDirty();
 		}
 	}
 	for (TActorIterator<APostProcessVolume> It(World); It; ++It)
@@ -471,5 +634,12 @@ void ASpaceportLookActor::ApplyLighting(UWorld* World, const FSpaceportLook& Loo
 		S.WhiteTemp = Look.WhiteTempK;
 		S.bOverride_ColorSaturation = true;
 		S.ColorSaturation = FVector4(Look.Saturation, Look.Saturation, Look.Saturation, 1.f);
+		// Lens and film: grain, vignette, slight fringing, and local exposure that holds the lights' detail.
+		UScriptStruct* PPS = FPostProcessSettings::StaticStruct();
+		SpaceportLookPrivate::SetNumber(PPS, &S, TEXT("FilmGrainIntensity"), Look.FilmGrain);
+		SpaceportLookPrivate::SetNumber(PPS, &S, TEXT("VignetteIntensity"), Look.Vignette);
+		SpaceportLookPrivate::SetNumber(PPS, &S, TEXT("SceneFringeIntensity"), Look.ChromaticAberration);
+		SpaceportLookPrivate::SetNumber(PPS, &S, TEXT("LocalExposureHighlightContrastScale"), Look.LocalExposureHighlights);
+		SpaceportLookPrivate::SetNumber(PPS, &S, TEXT("LocalExposureShadowContrastScale"), Look.LocalExposureShadows);
 	}
 }

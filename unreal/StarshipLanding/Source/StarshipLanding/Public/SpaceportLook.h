@@ -33,14 +33,32 @@ struct STARSHIPLANDING_API FSpaceportLook
 	float Bloom = 0.8f;
 	float WhiteTempK = 5200.f;
 	float Saturation = 1.05f;
+	// Volumetric atmosphere: light scatters in the haze, so floods and beacons glow and cast shafts.
+	bool bVolumetricFog = true;
+	float VolumetricScattering = 0.6f;      // Henyey-Greenstein g: forward glow around lights
+	float VolumetricExtinctionScale = 1.5f;
+	FLinearColor VolumetricAlbedo = FLinearColor(0.92f, 0.92f, 0.95f);
+	// Camera and lens, like a real film camera at dusk.
+	float FilmGrain = 0.12f;
+	float Vignette = 0.35f;
+	float ChromaticAberration = 0.12f;
+	float LocalExposureHighlights = 0.7f;   // < 1 holds detail in bright lights
+	float LocalExposureShadows = 0.85f;     // < 1 lifts dark areas a little
 	// Ground.
 	FLinearColor GroundColor = FLinearColor(0.30f, 0.31f, 0.33f);
 	float GroundRoughness = 0.12f;
 	float ApronRadiusM = 150.f;
+	float GroundWetness = 0.6f;
+	float GroundPuddles = 0.35f;
+	float AvenueWetness = 0.85f;
+	float AvenuePuddles = 0.45f;
 	// Stacks.
 	bool bStacksOnEveryPad = true;
 	bool bSkipFlownPad = true;
 	bool bVapour = true;
+	bool bUseImportedMeshes = true;  // /Game/Vehicles/SM_SuperHeavy and SM_Starship when imported
+	float VapourRadiusM = 14.f;
+	float VapourDensity = 1.0f;
 	// Tower lights.
 	FLinearColor WorkColor = FLinearColor(1.f, 0.70f, 0.40f);
 	float WorkSpacingM = 30.f;
@@ -51,6 +69,8 @@ struct STARSHIPLANDING_API FSpaceportLook
 	float BeaconIntensityCd = 2500.f;
 	float FloodIntensityCd = 60000.f;
 	float FloodRadiusM = 160.f;
+	float LightScattering = 3.f;   // volumetric scattering intensity of the look's lights
+	bool bFloodShadows = true;     // floods cast shadows (and light shafts) through the haze
 	// Avenue.
 	float AvenueOffsetM = 110.f;
 	float AvenueWidthM = 40.f;
@@ -89,7 +109,10 @@ private:
 	UMaterialInterface* LookMaterial(const TCHAR* Name) const;
 	UMaterialInstanceDynamic* Emissive(const FLinearColor& Color, float Intensity);
 	UInstancedStaticMeshComponent* MakeInstanced(UStaticMesh* Mesh, UMaterialInterface* Material);
+	UMaterialInterface* LookMaterialOrNull(const TCHAR* Name) const;
 	void AddStack(USceneComponent* Parent, const FVector& BaseCm, bool bVapourHere);
+	bool AddVehicleMesh(USceneComponent* Parent, const FVector& BaseCm, const TCHAR* MeshPath, double HeightM);
+	void AddVapour(USceneComponent* Parent, const FVector& LocCm);
 	UPointLightComponent* AddPointLight(const FVector& LocCm, const FLinearColor& Color, float IntensityCd, float RadiusM);
 
 	FSpaceportLook Look;
@@ -102,5 +125,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BeaconMid;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> VapourPuffs;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> StackMeshes;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> StackStaticMeshes;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> VapourVolumes;
+	int32 StacksBuilt = 0;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mids;
 };

@@ -89,8 +89,10 @@ def render_site(site: dict, out: Path, w: int, h: int, t: float) -> list[Path]:
     ctx = rp.scene_context(sc)
     paths = []
     for name, cam in views(ctx).items():
-        img = rp.background(cam, w, h, "earth", ctx["pal"], ctx["shore"], ctx["origin"], rp.dress_masks(ctx))
-        img = rp.draw_scene(img, cam, w, h, ctx, None, t)
+        bw, bh = w * 2, h * 2  # stills: 2x supersampled
+        img = rp.background(cam, bw, bh, "earth", ctx["pal"], ctx["shore"], ctx["origin"], rp.dress_masks(ctx))
+        img = rp.draw_scene(img, cam, bw, bh, ctx, None, t)
+        img = rp.film_finish(img, w, h, seed=hash((site["id"], name)) & 0xFFFF)
         caption(img, site, name, w, h)
         path = out / f"look_{site['id']}_{name}.jpg"
         img.save(path, "JPEG", quality=88)

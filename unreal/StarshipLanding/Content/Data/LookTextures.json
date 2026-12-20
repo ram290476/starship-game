@@ -1,0 +1,19 @@
+{
+  "$comment": "Surface textures for the site look's photoreal materials (tools/unreal/build_look_materials.py). Fetched on your own machine by tools/media/fetch_look_textures.py into unreal/ExternalMedia/textures/look/ (git-ignored, never committed). Every source here is Poly Haven, CC0 1.0: no attribution is required, and the game credits it anyway. Each slot lists candidate asset ids in order; the fetcher takes the first one the Poly Haven API serves. Without the textures the materials still build, untextured.",
+  "schemaVersion": 1,
+  "source": {
+    "name": "Poly Haven",
+    "site": "https://polyhaven.com",
+    "api": "https://api.polyhaven.com/files/{id}",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://polyhaven.com/license"
+  },
+  "resolution": "2k",
+  "maps": { "diffuse": "Diffuse", "roughness": "Rough", "normal": "nor_dx" },
+  "slots": {
+    "concrete": { "use": "wet pad aprons and ground (M_LookWetGround)", "tileM": 4.0, "candidates": ["concrete_floor_worn_001", "concrete_floor_02", "concrete_pavement"] },
+    "asphalt": { "use": "the avenue (M_LookWetAsphalt)", "tileM": 6.0, "candidates": ["asphalt_02", "asphalt_track", "asphalt_pit_lane"] },
+    "stainless": { "use": "the display stacks' stainless steel (M_LookStainless)", "tileM": 2.0, "candidates": ["metal_plate", "brushed_metal", "metal_plate_02"] },
+    "towerSteel": { "use": "towers, trucks and the transporter (M_LookTowerSteel)", "tileM": 3.0, "candidates": ["rusty_metal_02", "rusty_metal", "metal_grate_rusty"] }
+  }
+}
