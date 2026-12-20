@@ -1,0 +1,32 @@
+{
+  "$comment": "Site look ('spaceport_dusk'): how every Earth launch site is dressed and lit. Modelled on the reference Ram chose for Starbase, Louisiana (an artist's video posted on X by @The_Serge_Ekofo on Dec 19, 2026): a dusk sky, a long row of lit towers each with a full stack standing beside it, venting vapour, wet reflective concrete, a wide avenue with blue edge lights along the row, service vehicles, and a full stack riding a transporter down the avenue. It is an art direction, not a record of what is built: every value here is a game assumption, and site status (PLANNED, FUTURE PAD, HYPOTHETICAL, FICTIONAL) is unchanged. Used by ASpaceportLookActor (C++), tools/verify/site_look.py (the same layout in Python, for previz and tests) and the previz renderers. ?Look=day turns it off.",
+  "schemaVersion": 1,
+  "reference": {
+    "author": "@The_Serge_Ekofo on X",
+    "date": "2026-12-19",
+    "seen": "Three frames of the 36 s video, opened from the link Ram sent; the rest of the video was not watched.",
+    "note": "The artist shows dozens of pads; the game keeps the 10 pads of the announced plan."
+  },
+  "default": "spaceport_dusk",
+  "looks": {
+    "spaceport_dusk": {
+      "sun": { "elevationDeg": 5.0, "azimuthDeg": 255.0, "color": [1.0, 0.62, 0.38], "intensity": 3.5 },
+      "sky": { "$note": "zenith and horizon colour only the previz sky; in Unreal the sky atmosphere sets them from the low sun.", "fogDensity": 0.004, "fogInscattering": [0.85, 0.52, 0.36], "zenith": [0.10, 0.12, 0.20], "horizon": [0.96, 0.58, 0.36] },
+      "post": { "exposureBias": 0.7, "bloom": 0.8, "whiteTempK": 5200.0, "saturation": 1.05 },
+      "ground": { "color": [0.30, 0.31, 0.33], "roughness": 0.12, "apronRadiusM": 150.0 },
+      "stacks": { "onEveryPad": true, "skipFlownPad": true, "vapour": true },
+      "towerLights": {
+        "workColor": [1.0, 0.70, 0.40], "workSpacingM": 30.0, "workIntensityCd": 4000.0, "workRadiusM": 70.0,
+        "beaconColor": [1.0, 0.06, 0.03], "beaconBlinkHz": 0.5, "beaconIntensityCd": 2500.0,
+        "floodIntensityCd": 60000.0, "floodRadiusM": 160.0
+      },
+      "avenue": {
+        "offsetM": 110.0, "widthM": 40.0, "overhangM": 150.0,
+        "edgeLightColor": [0.25, 0.50, 1.0], "edgeLightSpacingM": 20.0,
+        "centreLineColor": [1.0, 0.72, 0.18], "centreDashM": 6.0, "centreGapM": 6.0
+      },
+      "serviceVehicles": { "perPad": 2, "headlightColor": [1.0, 0.96, 0.88] },
+      "transporter": { "enabled": true, "speedMs": 3.0, "lightColor": [1.0, 0.55, 0.15] }
+    }
+  }
+}

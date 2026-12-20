@@ -83,6 +83,14 @@ What the code sets (all cheap, all on by default):
   Cinematic: use it for Movie Render Queue captures or on a strong GPU. These costs are estimates; they have not been
   measured on the Mac mini yet.
 
+**Site look (`?Look=dusk`, the default on Earth):** `ASpaceportLookActor` dresses every launch site like Ram's
+reference for Starbase, Louisiana (an artist's video, Dec 19, 2026): dusk sun and warm fog, a full stack at every pad
+but yours, amber tower lights with a blinking red beacon, a flood on each pad, venting vapour, wet aprons, a 40 m avenue
+along the pads with blue edge lights and an amber centre line, service trucks, a stack riding a lit transporter, and
+lit Gigabays. Values are in `Content/Data/SiteLook.json` (game assumptions); `?Look=day` turns it off. Its materials
+come from `tools/unreal/build_look_materials.py` (the render setup runs it). About 3 movable lights per tower: not
+yet measured on the Mac mini. Previz stills: `python3 tools/verify/render_site_look_preview.py`.
+
 Not done in code, because it needs the Unreal Editor: new materials, a Niagara plume asset, imported payload
 meshes (Starlink V3, observatories) and level dressing for Louisiana. The payload models are in the media manifest
 (`fetch_media.py --only model`) ready for import.
@@ -324,9 +332,10 @@ so the plume balloons in vacuum like a real one. Emit along local −Z. Until it
 
 ## Rendering the scenarios
 
-Six common scenarios are set up as Movie Render Queue shots in `Content/Data/RenderScenarios.json`: Super Heavy
-liftoff and the booster catch at Starbase Pad B, the ship's belly flop and catch at Pad B, a tanker flight's booster
-catch at LC-39A, and the crewed Moon and Mars landings (12 shots, about 3.6 minutes). One command renders them all:
+Seven scenarios are set up as Movie Render Queue shots in `Content/Data/RenderScenarios.json`: Super Heavy
+liftoff and the booster catch at Starbase Pad B, a liftoff down the row of pads at Starbase, Louisiana, the ship's
+belly flop and catch at Pad B, a tanker flight's booster catch at LC-39A, and the crewed Moon and Mars landings
+(14 shots, about 4 minutes; Earth shots use the dusk site look). One command renders them all:
 
 ```
 brew install ffmpeg                                     # once

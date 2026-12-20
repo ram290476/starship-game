@@ -92,9 +92,15 @@ Levels in `Content/Maps/` (generated, git-ignored): `L_Starbase`, `L_LC39A`, `L_
 * Render preset on `G`/`F3`: Performance (High scalability, default) or Cinematic (Epic, motion blur and depth of field quality 4, finer volumetric fog). Cinematic costs roughly half the frame rate (estimate, not yet measured on the Mac mini); use it for Movie Render Queue captures.
 * `AGigabayProp`: uses `/Game/EnvKit/SM_Gigabay` when imported, else a steel shell with two tall end doors sized from `Sites.json`.
 
+### Site look
+
+`SiteLook.json` and `ASpaceportLookActor` dress and light every Earth site like Ram's Louisiana reference: dusk, a
+stack at every pad, lit towers with beacons, venting vapour, wet aprons, a lit avenue, service vehicles and a
+transporter. Materials from `tools/unreal/build_look_materials.py`. Details: [Site Look](Site-Look).
+
 ### Render scenarios
 
-Six common scenarios in `Content/Data/RenderScenarios.json`, 12 shots, rendered with Movie Render Queue by
+Seven scenarios in `Content/Data/RenderScenarios.json` (the six most common plus Louisiana's row), 14 shots, rendered with Movie Render Queue by
 `zsh tools/mac/render_scenarios.sh`; previz films from live FlightCore by `tools/verify/render_scenario_previews.py`.
 Details: [Render Scenarios](Render-Scenarios).
 

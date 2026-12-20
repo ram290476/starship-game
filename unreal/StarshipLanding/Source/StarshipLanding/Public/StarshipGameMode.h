@@ -4,6 +4,8 @@
 // "Rendering the scenarios"): ?Cam=cine ?SkipTimeline=1 ?StartAt=<s> ?Shot=ground|tower|surface
 // ?CamOffset=<east>,<south>,<up> (metres from the pad) ?Fill=<0..1> ?Quality=cine ?Hud=0
 // ?Sync=seq (the flight follows the LS_Render_* Level Sequence clock that Movie Render Queue drives).
+// Site look (Content/Data/SiteLook.json, ASpaceportLookActor): the "spaceport_dusk" look is on by default on Earth;
+// ?Look=day keeps the plain daylight sites, ?Look=<name> picks another look from the file.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -90,6 +92,8 @@ private:
 	bool bStartCinematicQuality = false;
 	bool bHideHud = false;
 	bool bSyncToSequence = false;
+	// Empty: SiteLook.json's default look; "day": none.
+	FString LookName;
 	UPROPERTY() TObjectPtr<AStarshipCinematicCamera> CinematicCamera;
 	UPROPERTY() TObjectPtr<ARolloutTransportActor> RolloutTransport;
 	UPROPERTY() TObjectPtr<AAerialLaunchDirector> AerialLaunchDirector;

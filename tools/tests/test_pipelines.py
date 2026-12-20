@@ -1458,3 +1458,86 @@ class TestRenderScenarios(unittest.TestCase):
                 # Headroom: the vehicle never fills more than 60% of the frame height (at 24 mm the lens cannot widen further).
                 self.assertLessEqual(max(fracs), 0.6, f"{sc['id']}/{shot['id']} too tight")
                 self.assertGreaterEqual(sum(fracs) / len(fracs), shot["fill"] * 0.4, f"{sc['id']}/{shot['id']} too wide")
+
+
+LOOK = json.loads((REPO / "unreal/StarshipLanding/Content/Data/SiteLook.json").read_text(encoding="utf-8"))
+
+
+class TestSiteLook(unittest.TestCase):
+    """SiteLook.json (Ram's Louisiana reference), its layout in Python and C++, and the materials it uses."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(REPO / "tools/verify"))
+        import site_look as sl
+        cls.sl = sl
+        cls.cpp = (SRC / "Private/SpaceportLook.cpp").read_text(encoding="utf-8")
+
+    def test_look_data_and_reference(self):
+        self.assertIn(LOOK["default"], LOOK["looks"])
+        self.assertIn("The_Serge_Ekofo", LOOK["reference"]["author"])
+        self.assertIn("game assumption", LOOK["$comment"])
+        look = LOOK["looks"][LOOK["default"]]
+        for section in ("sun", "sky", "post", "ground", "stacks", "towerLights", "avenue", "serviceVehicles", "transporter"):
+            self.assertIn(section, look)
+
+        def walk(obj):
+            for k, v in obj.items():
+                if isinstance(v, dict):
+                    yield from walk(v)
+                else:
+                    yield k, v
+        previz_only = {"zenith", "horizon"}  # sky colours for the previz; Unreal's sky atmosphere makes its own
+        for key, value in walk(look):
+            # Every other value the file sets is read by FSpaceportLook::Load.
+            if key not in previz_only and not key.startswith("$"):
+                self.assertTrue(f'TEXT("{key}")' in self.cpp, f"SpaceportLook.cpp does not read '{key}'")
+            if key.lower().endswith("color") or key in ("zenith", "horizon", "fogInscattering"):
+                self.assertEqual(len(value), 3)
+                self.assertTrue(all(0.0 <= c <= 1.0 for c in value), key)
+
+    def test_every_site_dressed_and_avenue_clear_of_pads(self):
+        look = self.sl.load_look()
+        for st in SITES["sites"]:
+            lay = self.sl.build_layout(st, look)
+            self.assertEqual(len(lay.stacks), len(st["pads"]), f"{st['id']}: a stack at every pad")
+            towers = [p for p in lay.pads if p.tower]
+            self.assertGreaterEqual(len(lay.beacons), len(towers))
+            for p in lay.pads:
+                d = self.sl.point_segment_distance(p.pos, lay.avenue_a, lay.avenue_b)
+                self.assertGreaterEqual(d, look["avenue"]["offsetM"] - 1e-6, f"{st['id']}/{p.id}: avenue too close")
+                # The avenue runs past every pad along the row.
+                along = (p.pos[0] - lay.avenue_a[0]) * lay.axis[0] + (p.pos[1] - lay.avenue_a[1]) * lay.axis[1]
+                length = math.hypot(lay.avenue_b[0] - lay.avenue_a[0], lay.avenue_b[1] - lay.avenue_a[1])
+                self.assertTrue(0 < along < length, f"{st['id']}/{p.id}")
+            self.assertGreater(len(lay.edge_lights), 10)
+        lou = self.sl.build_layout(site("louisiana"), look, "C3A")
+        self.assertEqual(len(lou.stacks), 9, "the pad you fly from gets no display stack")
+        self.assertEqual(len(lou.pads), 10, "Louisiana keeps the 10 pads of the announced plan")
+
+    def test_cpp_mirrors_python_layout_and_game_wiring(self):
+        for needle in ("0.5 * FMath::Atan2(2.0 * Cxy, Cxx - Cyy)", "MaxAcross + Look.AvenueOffsetM",
+                       "0.5 * AvenueLengthCm + TransporterTimeS", "Look.bSkipFlownPad && P.Id == FlownPadId"):
+            self.assertIn(needle, self.cpp)
+        py = (REPO / "tools/verify/site_look.py").read_text(encoding="utf-8")
+        for needle in ("0.5 * math.atan2(2 * cxy, cxx - cyy)", "max(across) + float(av[\"offsetM\"])", "(0.5 * length + t * speed)"):
+            self.assertIn(needle, py)
+        gm = (SRC / "Private/StarshipGameMode.cpp").read_text(encoding="utf-8")
+        self.assertIn('TEXT("Look")', gm)
+        self.assertIn("ASpaceportLookActor::ApplyLighting", gm)
+        self.assertIn("LookActor->Build(*LookSite, Selection.PadId, Look)", gm)
+        mats = (REPO / "tools/unreal/build_look_materials.py").read_text(encoding="utf-8")
+        for name in ("M_LookEmissive", "M_LookWetGround", "M_LookVapor"):
+            self.assertIn(name, mats)
+            self.assertIn(name, self.cpp)
+        for param in ('"Color"', '"Intensity"', '"Roughness"', '"Opacity"'):
+            self.assertIn(param, mats)
+        self.assertIn("build_look_materials.build(unreal)", (REPO / "tools/unreal/setup_render_scenarios.py").read_text(encoding="utf-8"))
+
+    def test_louisiana_render_scenario_uses_the_look(self):
+        sc = next(s for s in RENDER["scenarios"] if s["id"] == "louisiana_row_liftoff")
+        self.assertEqual(sc["options"]["Site"], "louisiana")
+        self.assertEqual(sc["status"], "planned")
+        for s_ in RENDER["scenarios"]:
+            if s_["options"].get("Dest", "earth") == "earth":
+                self.assertEqual(s_["options"].get("Look"), "dusk", s_["id"])

@@ -31,12 +31,14 @@ Details: [Simulation Vision and Sites](Simulation-Vision-and-Sites)
 * **[Missions](Missions)** — the ten missions, how the planner works, and what you fly at the end.
 * **[Architecture and Verification](Architecture-and-Verification)** — FlightCore, `Sites.json`, `kit_dims.json`, the terrain pipeline, test suites and honest provenance/IoU standards.
 * **[Assets and Rendering Pipeline](Assets-and-Rendering-Pipeline)** — every asset used to render the simulation: vehicle models, site kits, terrain data, effects, materials and reference media.
+* **[Site Look: Spaceport Dusk](Site-Look)** — every launch site dressed and lit like Ram's Louisiana reference: dusk, lit towers with a stack at every pad, wet concrete, a lit avenue and a transporter.
 * **[Render Scenarios](Render-Scenarios)** — the six most common scenarios as Movie Render Queue shots, the one-command render on the Mac mini, and the previz films.
 
 ## Current status (Dec 19, 2026)
 
 * Issues `#17`–`#28` merged through PR `#62` (Booster full flight).
 * Merged Dec 19, 2026: [PR #63](https://github.com/ram290476/starship-game/pull/63) adds the mission planner and ten missions, Starbase Louisiana (planned) with 10 pads and a Gigabay, the Florida Gigabay, SLC-37 future pads and cinematic camera presets. FlightCore 187 checks plus MissionCore 129 checks pass. Its Unreal-side changes still need a build on the Mac mini.
+* Site look (Dec 20, 2026): Starbase, Louisiana and every other site use the "spaceport dusk" look from Ram's reference. See [Site Look](Site-Look).
 * Render scenarios: six common scenarios (liftoff, booster catch, ship catch, tanker booster catch at LC-39A, crewed Moon and Mars landings) set up as 12 Movie Render Queue shots, with previz films from live FlightCore. See [Render Scenarios](Render-Scenarios).
 * FlightCore: **187 checks, 0 failures**, all **42** autopilot runs pass (verified on the Mac mini with Apple clang, `-Werror`).
 * Python pipeline tests: **79/79** pass.

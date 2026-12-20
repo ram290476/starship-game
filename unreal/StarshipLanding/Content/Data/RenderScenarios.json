@@ -4,7 +4,10 @@
   "fps": 30,
   "presets": {
     "preview": {
-      "resolution": [1280, 720],
+      "resolution": [
+        1280,
+        720
+      ],
       "spatialSamples": 1,
       "temporalSamples": 4,
       "engineWarmUpFrames": 32,
@@ -14,7 +17,10 @@
       "note": "Quick look: about 4 renders per output frame."
     },
     "final": {
-      "resolution": [1920, 1080],
+      "resolution": [
+        1920,
+        1080
+      ],
       "spatialSamples": 2,
       "temporalSamples": 8,
       "engineWarmUpFrames": 64,
@@ -24,7 +30,10 @@
       "note": "Delivery: 16 renders per output frame, motion blur from temporal samples, ProRes 422 HQ master as well as H.264."
     },
     "uhd": {
-      "resolution": [3840, 2160],
+      "resolution": [
+        3840,
+        2160
+      ],
       "spatialSamples": 2,
       "temporalSamples": 8,
       "engineWarmUpFrames": 64,
@@ -41,11 +50,84 @@
       "why": "Every Starship flight starts here, and Starlink V3 launches are the most common mission. Pad B (OLP-2) is the active Starbase pad.",
       "status": "flown",
       "level": "L_Starbase",
-      "options": { "Site": "starbase", "Pad": "B", "Vehicle": "booster", "Mission": "full" },
+      "options": {
+        "Site": "starbase",
+        "Pad": "B",
+        "Vehicle": "booster",
+        "Mission": "full",
+        "Look": "dusk"
+      },
       "skipTimeline": false,
       "shots": [
-        { "id": "ignition", "shot": "ground", "startAtS": 0, "durationS": 14, "cameraOffsetM": [-240, 265, 4], "fill": 0.42, "note": "Broadcast ground telephoto: deluge, clamp release, 33-engine liftoff, tower clear." },
-        { "id": "climb", "shot": "ground", "startAtS": 12, "durationS": 14, "cameraOffsetM": [-1800, 2100, 12], "fill": 0.25, "note": "Long-lens tracking from 2.8 km as the vehicle climbs out." }
+        {
+          "id": "ignition",
+          "shot": "ground",
+          "startAtS": 0,
+          "durationS": 14,
+          "cameraOffsetM": [
+            -240,
+            265,
+            4
+          ],
+          "fill": 0.42,
+          "note": "Broadcast ground telephoto: deluge, clamp release, 33-engine liftoff, tower clear."
+        },
+        {
+          "id": "climb",
+          "shot": "ground",
+          "startAtS": 12,
+          "durationS": 14,
+          "cameraOffsetM": [
+            -1800,
+            2100,
+            12
+          ],
+          "fill": 0.25,
+          "note": "Long-lens tracking from 2.8 km as the vehicle climbs out."
+        }
+      ]
+    },
+    {
+      "id": "louisiana_row_liftoff",
+      "title": "Liftoff down the row of pads, Starbase Louisiana",
+      "why": "Ram's reference for Louisiana: a long row of lit towers, each with a stack, seen from the avenue at dusk. The site is PLANNED and its layout schematic.",
+      "status": "planned",
+      "level": "L_StarbaseLouisiana",
+      "options": {
+        "Site": "louisiana",
+        "Pad": "C3A",
+        "Vehicle": "booster",
+        "Mission": "full",
+        "Look": "dusk"
+      },
+      "skipTimeline": false,
+      "shots": [
+        {
+          "id": "avenue",
+          "shot": "ground",
+          "startAtS": 0,
+          "durationS": 16,
+          "cameraOffsetM": [
+            600,
+            110,
+            6
+          ],
+          "fill": 0.22,
+          "note": "From the avenue, looking west down the row: the stacks at C3B, C2 and C1 line up behind the launch."
+        },
+        {
+          "id": "across_the_water",
+          "shot": "ground",
+          "startAtS": 2,
+          "durationS": 14,
+          "cameraOffsetM": [
+            400,
+            1600,
+            3
+          ],
+          "fill": 0.1,
+          "note": "Low across the marsh to the south: the lit row on the shore as the stack lifts off."
+        }
       ]
     },
     {
@@ -54,11 +136,41 @@
       "why": "Booster catches return Super Heavy on most flights since Flight 5, so this is the signature recovery shot.",
       "status": "flown",
       "level": "L_Starbase",
-      "options": { "Site": "starbase", "Pad": "B", "Vehicle": "booster", "Mission": "full" },
+      "options": {
+        "Site": "starbase",
+        "Pad": "B",
+        "Vehicle": "booster",
+        "Mission": "full",
+        "Look": "dusk"
+      },
       "skipTimeline": false,
       "shots": [
-        { "id": "landing_burn", "shot": "ground", "startAtS": 386, "durationS": 12, "cameraOffsetM": [-900, 1100, 6], "fill": 0.3, "note": "Re-light of 13 engines, then 5, on the way down to the tower." },
-        { "id": "catch", "shot": "tower", "startAtS": 398, "durationS": 20, "cameraOffsetM": [-240, 265, 60], "fill": 0.42, "note": "Chopstick level: last 3 engines, arms close, hold on the caught booster." }
+        {
+          "id": "landing_burn",
+          "shot": "ground",
+          "startAtS": 386,
+          "durationS": 12,
+          "cameraOffsetM": [
+            -900,
+            1100,
+            6
+          ],
+          "fill": 0.3,
+          "note": "Re-light of 13 engines, then 5, on the way down to the tower."
+        },
+        {
+          "id": "catch",
+          "shot": "tower",
+          "startAtS": 398,
+          "durationS": 20,
+          "cameraOffsetM": [
+            -240,
+            265,
+            60
+          ],
+          "fill": 0.42,
+          "note": "Chopstick level: last 3 engines, arms close, hold on the caught booster."
+        }
       ]
     },
     {
@@ -67,11 +179,41 @@
       "why": "Ships that return to Earth (Starlink, tankers) are meant to be caught; Pad B is the only tower described as able to catch a ship.",
       "status": "planned",
       "level": "L_Starbase",
-      "options": { "Site": "starbase", "Pad": "B", "Vehicle": "ship", "Mission": "full" },
+      "options": {
+        "Site": "starbase",
+        "Pad": "B",
+        "Vehicle": "ship",
+        "Mission": "full",
+        "Look": "dusk"
+      },
       "skipTimeline": false,
       "shots": [
-        { "id": "belly_flop", "shot": "ground", "startAtS": 68, "durationS": 18, "cameraOffsetM": [-700, 800, 4], "fill": 0.3, "note": "Belly-flop fall, then the flip and landing-burn ignition at about T+82 s." },
-        { "id": "catch", "shot": "tower", "startAtS": 104, "durationS": 23, "cameraOffsetM": [-240, 265, 60], "fill": 0.42, "note": "Single-engine approach to the arms and the catch at about T+123 s." }
+        {
+          "id": "belly_flop",
+          "shot": "ground",
+          "startAtS": 68,
+          "durationS": 18,
+          "cameraOffsetM": [
+            -700,
+            800,
+            4
+          ],
+          "fill": 0.3,
+          "note": "Belly-flop fall, then the flip and landing-burn ignition at about T+82 s."
+        },
+        {
+          "id": "catch",
+          "shot": "tower",
+          "startAtS": 104,
+          "durationS": 23,
+          "cameraOffsetM": [
+            -240,
+            265,
+            60
+          ],
+          "fill": 0.42,
+          "note": "Single-engine approach to the arms and the catch at about T+123 s."
+        }
       ]
     },
     {
@@ -80,11 +222,41 @@
       "why": "Refuelling flights are the most numerous launches of a Moon campaign (the planner flies 12 for a crewed landing). The depot transfer itself plays as a timeline panel in the game, so the render shows the part that has a 3D scene: the booster coming home to LC-39A.",
       "status": "planned",
       "level": "L_LC39A",
-      "options": { "Site": "lc39a", "Pad": "A", "Vehicle": "booster", "Mission": "tanker_to_depot" },
+      "options": {
+        "Site": "lc39a",
+        "Pad": "A",
+        "Vehicle": "booster",
+        "Mission": "tanker_to_depot",
+        "Look": "dusk"
+      },
       "skipTimeline": true,
       "shots": [
-        { "id": "descent", "shot": "ground", "startAtS": 0, "durationS": 14, "cameraOffsetM": [-500, 600, 4], "fill": 0.3, "note": "Divert and coast toward Integration Tower 1." },
-        { "id": "catch", "shot": "tower", "startAtS": 14, "durationS": 17, "cameraOffsetM": [-240, 265, 60], "fill": 0.42, "note": "Landing burn and catch at about T+28 s." }
+        {
+          "id": "descent",
+          "shot": "ground",
+          "startAtS": 0,
+          "durationS": 14,
+          "cameraOffsetM": [
+            -500,
+            600,
+            4
+          ],
+          "fill": 0.3,
+          "note": "Divert and coast toward Integration Tower 1."
+        },
+        {
+          "id": "catch",
+          "shot": "tower",
+          "startAtS": 14,
+          "durationS": 17,
+          "cameraOffsetM": [
+            -240,
+            265,
+            60
+          ],
+          "fill": 0.42,
+          "note": "Landing burn and catch at about T+28 s."
+        }
       ]
     },
     {
@@ -93,11 +265,41 @@
       "why": "The crewed lunar landing is the mission Starship HLS is contracted for.",
       "status": "planned",
       "level": "L_Moon",
-      "options": { "Site": "starbase", "Pad": "B", "Vehicle": "ship", "Mission": "moon_crew", "Dest": "moon" },
+      "options": {
+        "Site": "starbase",
+        "Pad": "B",
+        "Vehicle": "ship",
+        "Mission": "moon_crew",
+        "Dest": "moon"
+      },
       "skipTimeline": true,
       "shots": [
-        { "id": "descent", "shot": "surface", "startAtS": 0, "durationS": 26, "cameraOffsetM": [-900, 1000, 2], "fill": 0.2, "note": "Wide low view of the descent against the black sky." },
-        { "id": "touchdown", "shot": "surface", "startAtS": 34, "durationS": 20, "cameraOffsetM": [-170, 180, 2], "fill": 0.28, "note": "Final burn, flare and touchdown at about T+51 s." }
+        {
+          "id": "descent",
+          "shot": "surface",
+          "startAtS": 0,
+          "durationS": 26,
+          "cameraOffsetM": [
+            -900,
+            1000,
+            2
+          ],
+          "fill": 0.2,
+          "note": "Wide low view of the descent against the black sky."
+        },
+        {
+          "id": "touchdown",
+          "shot": "surface",
+          "startAtS": 34,
+          "durationS": 20,
+          "cameraOffsetM": [
+            -170,
+            180,
+            2
+          ],
+          "fill": 0.28,
+          "note": "Final burn, flare and touchdown at about T+51 s."
+        }
       ]
     },
     {
@@ -106,11 +308,41 @@
       "why": "The long-term goal of the programme and the game's farthest destination.",
       "status": "conceptual",
       "level": "L_Mars",
-      "options": { "Site": "starbase", "Pad": "B", "Vehicle": "ship", "Mission": "mars_crew", "Dest": "mars" },
+      "options": {
+        "Site": "starbase",
+        "Pad": "B",
+        "Vehicle": "ship",
+        "Mission": "mars_crew",
+        "Dest": "mars"
+      },
       "skipTimeline": true,
       "shots": [
-        { "id": "descent", "shot": "surface", "startAtS": 0, "durationS": 20, "cameraOffsetM": [-900, 1000, 2], "fill": 0.2, "note": "Descent through the dusty sky." },
-        { "id": "touchdown", "shot": "surface", "startAtS": 26, "durationS": 20, "cameraOffsetM": [-170, 180, 2], "fill": 0.28, "note": "Landing burn and touchdown at about T+43 s." }
+        {
+          "id": "descent",
+          "shot": "surface",
+          "startAtS": 0,
+          "durationS": 20,
+          "cameraOffsetM": [
+            -900,
+            1000,
+            2
+          ],
+          "fill": 0.2,
+          "note": "Descent through the dusty sky."
+        },
+        {
+          "id": "touchdown",
+          "shot": "surface",
+          "startAtS": 26,
+          "durationS": 20,
+          "cameraOffsetM": [
+            -170,
+            180,
+            2
+          ],
+          "fill": 0.28,
+          "note": "Landing burn and touchdown at about T+43 s."
+        }
       ]
     }
   ]

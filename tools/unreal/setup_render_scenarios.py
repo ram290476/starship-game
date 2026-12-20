@@ -7,7 +7,8 @@ Reads unreal/StarshipLanding/Content/Data/RenderScenarios.json and creates, unde
   * MRQ_Starship_<preset>: one Movie Render Queue config per preset (preview, final, uhd): deferred rendering,
     PNG frames, spatial and temporal anti-aliasing samples, warm-up frames, cinematic console variables, and a
     Game Overrides setting with *no* game mode override, so the project's AStarshipGameMode runs the flight.
-It also writes Saved/RenderScenarios/levels.json, listing which levels are built (render_scenarios.py falls back
+It first makes the site look's materials (tools/unreal/build_look_materials.py). It also writes
+Saved/RenderScenarios/levels.json, listing which levels are built (render_scenarios.py falls back
 to flat ground for the others).
 
 Run by `python3 tools/unreal/render_scenarios.py setup`, or directly:
@@ -22,6 +23,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import build_look_materials  # noqa: E402
 import render_scenarios as rs  # noqa: E402
 
 # Cinematic console variables per preset (same intent as the in-game Cinematic preset on G; game assumptions).
@@ -123,6 +125,8 @@ def run_in_unreal() -> None:
     import unreal  # type: ignore
 
     spec = rs.load_spec()
+    # The site look's materials (lights, wet ground, vapour); the game falls back to plain ones without them.
+    build_look_materials.build(unreal)
     ensure_dir(unreal, rs.RENDER_PKG)
     for preset_id, preset in spec["presets"].items():
         make_config(unreal, spec, preset_id, preset)

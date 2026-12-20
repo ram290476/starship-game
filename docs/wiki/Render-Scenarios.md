@@ -1,6 +1,6 @@
 # Render Scenarios
 
-Cinematic renders of the six most common Starship scenarios, as Movie Render Queue shots driven by the game
+Cinematic renders of the most common Starship scenarios, plus Louisiana's row of pads, as Movie Render Queue shots driven by the game
 itself. Data: [`Content/Data/RenderScenarios.json`](https://github.com/ram290476/starship-game/blob/main/unreal/StarshipLanding/Content/Data/RenderScenarios.json).
 
 ## The scenarios
@@ -8,6 +8,7 @@ itself. Data: [`Content/Data/RenderScenarios.json`](https://github.com/ram290476
 | Scenario | Level | Shots | Status | Why it is here |
 |---|---|---|---|---|
 | `liftoff_starbase_pad_b` | `L_Starbase` | ignition (ground, 360 m), climb (ground, 2.8 km) | flown | Every flight starts here; Starlink V3 launches are the most common mission |
+| `louisiana_row_liftoff` | `L_StarbaseLouisiana` | avenue (looking down the row), across the water (from the marsh) | planned | Ram's reference for Louisiana: the lit row of stacked pads at dusk |
 | `booster_catch_starbase_pad_b` | `L_Starbase` | landing burn (ground, 1.4 km), catch (tower level) | flown | Booster catches on most flights since Flight 5 |
 | `ship_catch_starbase_pad_b` | `L_Starbase` | belly flop (ground, 1.1 km), catch (tower level) | planned | Pad B is the only tower described as able to catch a ship |
 | `tanker_booster_catch_lc39a` | `L_LC39A` | descent (ground), catch (tower level) | planned | Tanker flights are the most numerous launches of a Moon campaign |
@@ -63,6 +64,7 @@ Output: `/Volumes/backuphome/starship/refs/video/renders/<preset>/<scenario>.mp4
 | `?Quality=cine` | starts in the Cinematic render preset (as `G`) |
 | `?Hud=0` | no telemetry overlay or HUD |
 | `?Sync=seq` | the flight follows the clock of the `LS_Render_*` sequence Movie Render Queue plays, so loading, warm-up and temporal samples never shift it |
+| `?Look=dusk\|day` | site look (default `dusk`, see [Site Look](Site-Look)); every Earth scenario renders with `dusk` |
 | `-StarshipOptions="?..."` | the same options on the command line, in case Movie Render Queue reloads the map |
 
 The cinematic camera's filmback is now Super 35 cropped to 16:9 (24.89 x 14.00 mm), so 16:9 renders are neither
