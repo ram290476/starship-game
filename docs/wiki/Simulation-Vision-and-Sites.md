@@ -39,6 +39,10 @@ The most detailed site. Realism work covers:
 
 SpaceX announced Starbase, Louisiana on Aug 25, 2026: Vermilion Parish near Pecan Island, 10 pads in five complexes of two towers, each pad with its own propellant farm, construction from 2027 and a first launch targeted for 2029 ([Wikipedia](https://en.wikipedia.org/wiki/SpaceX_Starbase,_Louisiana), [Space.com](https://www.space.com/space-exploration/private-spaceflight/spacex-announces-enormous-usd100-billion-starbase-louisiana-starship-launch-site)). Wikipedia's infobox says 12 planned pads; the game follows the announced 10. Nothing is built, so the game places the pads schematically on the real site (five complexes 800 m apart, towers 360 m apart like Starbase), adds a Gigabay sized like Florida's (no Louisiana Gigabay is announced; added as a game assumption) and labels the site **PLANNED**. Booster catches only. Terrain: `build_terrain.py --tiles louisiana`.
 
+**Look (Dec 20, 2026):** Ram picked an artist's video of Starbase, Louisiana as the reference for how it should look:
+a dusk row of lit towers, each with a full stack beside it, wet concrete, a lit avenue along the row and a stack on a
+transporter. The game builds that look at Louisiana and carries it to every other site. See [Site Look](Site-Look).
+
 ### 10-pad high-cadence concept
 
 SpaceX published concept renders of a **Starbase, Louisiana** site with **10 launch pads**, aimed at high-cadence

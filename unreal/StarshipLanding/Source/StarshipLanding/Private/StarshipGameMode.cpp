@@ -8,6 +8,7 @@
 #include "StarshipLanding.h"
 #include "StarshipPawn.h"
 #include "StarshipPlayerController.h"
+#include "SpaceportLook.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -121,6 +122,8 @@ void AStarshipGameMode::InitGame(const FString& MapName, const FString& InOption
 	}
 	FillOverride = FMath::Clamp(FCString::Atof(*UGameplayStatics::ParseOption(Options, TEXT("Fill"))), 0.f, 1.f);
 	bStartCinematicQuality = UGameplayStatics::ParseOption(Options, TEXT("Quality")).Equals(TEXT("cine"), ESearchCase::IgnoreCase);
+	LookName = UGameplayStatics::ParseOption(Options, TEXT("Look")).ToLower();
+	if (LookName == TEXT("dusk")) { LookName = TEXT("spaceport_dusk"); }
 	bSyncToSequence = UGameplayStatics::ParseOption(Options, TEXT("Sync")).Equals(TEXT("seq"), ESearchCase::IgnoreCase);
 	bHideHud = UGameplayStatics::HasOption(Options, TEXT("Hud")) && UGameplayStatics::ParseOption(Options, TEXT("Hud")) == TEXT("0");
 	Selection = FFlightSelection::FromOptions(Options);
@@ -184,6 +187,23 @@ void AStarshipGameMode::HandleStartingNewPlayer_Implementation(APlayerController
 		return;
 	}
 	SpawnSiteProps();
+	// Site look: dress and light every Earth site like Ram's Starbase, Louisiana reference (SiteLook.json).
+	if (Selection.Body == TEXT("earth") && LookName != TEXT("day"))
+	{
+		const FSpaceportLook Look = FSpaceportLook::Load(LookName);
+		const FSiteInfo* LookSite = GetSite();
+		if (Look.bValid && LookSite)
+		{
+			ASpaceportLookActor::ApplyLighting(GetWorld(), Look);
+			FActorSpawnParameters LookParams;
+			LookParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (ASpaceportLookActor* LookActor = GetWorld()->SpawnActor<ASpaceportLookActor>(ASpaceportLookActor::StaticClass(),
+				FTransform::Identity, LookParams))
+			{
+				LookActor->Build(*LookSite, Selection.PadId, Look);
+			}
+		}
+	}
 
 	using namespace StarshipGameModePrivate;
 	const FPadInfo* Pad = GetPad();
