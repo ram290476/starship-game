@@ -1,0 +1,830 @@
+"""Blender (4.x) scene builder for photoreal Starship stills: Super Heavy with its 33 Raptors, Starship with
+3 sea-level and 3 vacuum Raptors, the catch tower with chopsticks, the launch mount, the plume, launch steam and a
+physical sky. Shots follow Ram's two reference videos (X posts by @farzyness and @Prograde_Space, Dec 20, 2026).
+
+Run headless (Cycles, CPU is fine):
+  blender -b -P tools/blender/starship_scene.py -- --shot all --out docs/render-previews/blender
+  blender -b -P tools/blender/starship_scene.py -- --shot ignition --samples 256 --res 1920x1080
+  blender -b -P tools/blender/starship_scene.py -- --export unreal/ExternalMedia/blender   # GLBs for Unreal
+
+Every dimension is a published figure or a game assumption (see VEHICLE and the notes beside each value); the
+engine counts and rings follow FlightCore's engine layout (3 + 10 + 20 on the booster, 3 SL + 3 RVac on the ship).
+Exported GLBs: SM_SuperHeavy.glb and SM_Starship.glb, +Z up, base (nozzle exits) at Z = 0, centred, metres;
+tools/unreal/import_vehicles.py imports them when the Sketchfab models are absent.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+# --- Dimensions (metres) ------------------------------------------------------------------------------------------
+VEHICLE = {
+    "diameter": 9.0,          # published Starship / Super Heavy diameter
+    "booster_h": 72.0,        # FlightCore booster height (game assumption for V3)
+    "ship_h": 52.0,           # FlightCore ship height
+    "sl_exit_r": 0.65,        # Raptor sea-level nozzle exit ~1.3 m diameter (FlightCore plume note)
+    "rvac_exit_r": 1.15,      # Raptor Vacuum nozzle exit ~2.3 m diameter
+    "raptor_len": 3.1,        # Raptor 3 overall length ~3.1 m (published approx.)
+    "rvac_len": 4.6,          # RVac overall length, game assumption
+    "booster_drop": 1.3,      # how far the bells hang below the aft skirt, game assumption from photos
+}
+MOUNT_H = 20.0                # launch mount ring height (Pad B), game assumption
+TOWER = {"h": 145.0, "w": 12.0, "pos": (0.0, 35.0), "arm_len": 29.0}   # kit_dims: 12 m wide, ~143-145 m tall
+
+
+# --- Materials -------------------------------------------------------------------------------------------------------
+def _nodes(mat):
+    mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    return nt, out
+
+
+def mat_metal(name, color, rough=0.3, metallic=1.0, rough_var=0.12, streak=False):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt, out = _nodes(m)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Metallic"].default_value = metallic
+    # Roughness varies across the surface (stains, streaks), so nothing reads as one flat value.
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.0, 1.0, 0.08) if streak else (1.0, 1.0, 1.0)
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 0.6
+    noise.inputs["Detail"].default_value = 8.0
+    ramp = nt.nodes.new("ShaderNodeMapRange")
+    ramp.inputs["To Min"].default_value = rough - rough_var
+    ramp.inputs["To Max"].default_value = rough + rough_var
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Value"])
+    nt.links.new(ramp.outputs["Result"], bsdf.inputs["Roughness"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.08
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return m
+
+
+def mat_tiles(name="Heatshield"):
+    """Hexagonal black heat-shield tiles: Voronoi cells give the tile seams."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt, out = _nodes(m)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = (0.025, 0.025, 0.028, 1)
+    bsdf.inputs["Roughness"].default_value = 0.65
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.feature = "DISTANCE_TO_EDGE"
+    vor.inputs["Scale"].default_value = 3.0
+    nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.4
+    nt.links.new(vor.outputs["Distance"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return m
+
+
+def mat_bell(name="RaptorBell"):
+    """Raptor nozzle: dark steel with a bronze-blue heat tint toward the exit."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt, out = _nodes(m)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Metallic"].default_value = 0.95
+    bsdf.inputs["Roughness"].default_value = 0.32
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.62, 0.40, 0.24, 1)   # exit: heat-tinted bronze
+    ramp.color_ramp.elements[1].color = (0.66, 0.66, 0.70, 1)   # throat: bare steel
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return m
+
+
+def mat_emit(name, color, strength, soft=0.0):
+    """Emission; soft > 0 fades the edges (facing) so a mesh shell reads like a glowing gas."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt, out = _nodes(m)
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*color, 1)
+    em.inputs["Strength"].default_value = strength
+    if soft <= 0:
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        return m
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = soft
+    pw = nt.nodes.new("ShaderNodeMath")
+    pw.operation = "POWER"
+    pw.inputs[1].default_value = 2.0
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    nt.links.new(lw.outputs["Facing"], inv.inputs[1])
+    nt.links.new(inv.outputs["Value"], pw.inputs[0])
+    # Fade along the plume's length too (Generated Z: 0 at the nozzle end, 1 at the far end).
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    along = nt.nodes.new("ShaderNodeMath")
+    along.operation = "POWER"
+    along.inputs[1].default_value = 1.6
+    nt.links.new(sep.outputs["Z"], along.inputs[0])
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    nt.links.new(pw.outputs["Value"], mul.inputs[0])
+    nt.links.new(along.outputs["Value"], mul.inputs[1])
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(mul.outputs["Value"], mix.inputs["Fac"])
+    nt.links.new(tr.outputs["BSDF"], mix.inputs[1])
+    nt.links.new(em.outputs["Emission"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    m.blend_method = "BLEND"
+    return m
+
+
+def mat_volume(name, density, color=(0.95, 0.95, 0.97), scale=0.06, anisotropy=0.35, emission=None):
+    """Billowing steam or cloud: noise-shaped density inside the mesh."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt, out = _nodes(m)
+    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (*color, 1)
+    vol.inputs["Anisotropy"].default_value = anisotropy
+    if emission:
+        vol.inputs["Emission Color"].default_value = (*emission[0], 1)
+        vol.inputs["Emission Strength"].default_value = emission[1]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = scale * 100.0
+    noise.inputs["Detail"].default_value = 8.0
+    noise.inputs["Roughness"].default_value = 0.6
+    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+    # Fade to nothing toward the mesh boundary so the volume has no hard edge.
+    grad = nt.nodes.new("ShaderNodeTexGradient")
+    grad.gradient_type = "SPHERICAL"
+    nt.links.new(tc.outputs["Object"], grad.inputs["Vector"])
+    rng = nt.nodes.new("ShaderNodeMapRange")
+    rng.inputs["From Min"].default_value = 0.45
+    rng.inputs["From Max"].default_value = 0.75
+    rng.inputs["To Min"].default_value = 0.0
+    rng.inputs["To Max"].default_value = density
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    nt.links.new(noise.outputs["Fac"], rng.inputs["Value"])
+    nt.links.new(rng.outputs["Result"], mul.inputs[0])
+    nt.links.new(grad.outputs["Fac"], mul.inputs[1])
+    nt.links.new(mul.outputs["Value"], vol.inputs["Density"])
+    nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
+    return m
+
+
+def mat_ground(name, color, rough, wet=0.0):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt, out = _nodes(m)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 0.08
+    noise.inputs["Detail"].default_value = 10.0
+    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+    col = nt.nodes.new("ShaderNodeValToRGB")
+    col.color_ramp.elements[0].color = (*(c * 0.75 for c in color), 1)
+    col.color_ramp.elements[1].color = (*(min(1.0, c * 1.2) for c in color), 1)
+    nt.links.new(noise.outputs["Fac"], col.inputs["Fac"])
+    nt.links.new(col.outputs["Color"], bsdf.inputs["Base Color"])
+    # Puddles: where the noise is high the surface turns to a mirror.
+    pud = nt.nodes.new("ShaderNodeMapRange")
+    pud.inputs["From Min"].default_value = 0.55 - 0.15 * wet
+    pud.inputs["From Max"].default_value = 0.6 - 0.15 * wet
+    pud.inputs["To Min"].default_value = rough
+    pud.inputs["To Max"].default_value = 0.03 if wet > 0 else rough
+    nt.links.new(noise.outputs["Fac"], pud.inputs["Value"])
+    nt.links.new(pud.outputs["Result"], bsdf.inputs["Roughness"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return m
+
+
+# --- Geometry helpers ------------------------------------------------------------------------------------------------
+def new_obj(name, bm, mat=None, smooth=True):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    if smooth:
+        for p in me.polygons:
+            p.use_smooth = True
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    if mat:
+        ob.data.materials.append(mat)
+    return ob
+
+
+def lathe(bm, profile, center=(0, 0, 0), segs=48, cap_bottom=False, cap_top=False):
+    """Revolve [(radius, z), ...] around Z at center. Returns the rings of verts."""
+    cx, cy, cz = center
+    rings = []
+    for r, z in profile:
+        ring = []
+        for i in range(segs):
+            a = 2 * math.pi * i / segs
+            ring.append(bm.verts.new((cx + r * math.cos(a), cy + r * math.sin(a), cz + z)))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for i in range(segs):
+            j = (i + 1) % segs
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    if cap_bottom:
+        bm.faces.new(list(reversed(rings[0])))
+    if cap_top:
+        bm.faces.new(rings[-1])
+    return rings
+
+
+def box(bm, center, size, rot: Matrix | None = None):
+    m = Matrix.Translation(Vector(center))
+    if rot is not None:
+        m = m @ rot.to_4x4()
+    m = m @ Matrix.Diagonal((*size, 1.0))
+    bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+
+
+def beam(bm, a, b, w):
+    """A square steel member of width w from point a to point b."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    length = d.length
+    if length < 1e-6:
+        return
+    rot = d.normalized().to_track_quat("Z", "Y").to_matrix()
+    box(bm, (a + b) / 2, (w, w, length), rot)
+
+
+# --- Raptor engines -----------------------------------------------------------------------------------------------------
+def raptor(bm_bell, bm_hw, x, y, z0, exit_r, length, vac=False, segs=28):
+    """One Raptor at (x, y): bell exit at z0, throat, chamber, then the powerhead with two turbopumps and
+    manifolds, as on Raptor 3 (no heat-shield shroud). Bells into bm_bell, hardware into bm_hw."""
+    bell_len = length * (0.62 if not vac else 0.74)
+    throat_r = exit_r * (0.33 if not vac else 0.2)
+    prof = []
+    for k in range(12):  # bell contour: radius falls from the exit to the throat along a parabola
+        u = k / 11
+        r = throat_r + (exit_r - throat_r) * (1 - u) ** 1.8
+        prof.append((r, u * bell_len))
+    prof.insert(0, (exit_r + 0.035, -0.02))                               # rolled exit lip
+    lathe(bm_bell, prof, (x, y, z0), segs)
+    ch_r = throat_r * 1.55
+    top = z0 + bell_len
+    lathe(bm_hw, [(throat_r, 0.0), (ch_r, 0.18), (ch_r, 0.55), (ch_r * 1.25, 0.62)], (x, y, top), segs // 2,
+          cap_top=True)
+    ph = top + 0.62
+    hw = length - bell_len - 0.62
+    # Powerhead: main injector dome, two turbopumps beside it, hot-gas manifolds.
+    lathe(bm_hw, [(ch_r * 1.25, 0.0), (ch_r * 1.2, hw * 0.45), (ch_r * 0.7, hw * 0.75), (0.05, hw)],
+          (x, y, ph), segs // 2)
+    for s in (-1, 1):
+        px, py = x + s * ch_r * 1.35, y + s * ch_r * 0.4
+        lathe(bm_hw, [(ch_r * 0.55, 0.0), (ch_r * 0.6, hw * 0.6), (ch_r * 0.35, hw * 0.85)], (px, py, ph - 0.2),
+              12, cap_top=True)
+        beam(bm_hw, (px, py, ph + hw * 0.3), (x, y, ph + hw * 0.2), ch_r * 0.35)          # manifold to injector
+        beam(bm_hw, (px, py, ph - 0.15), (x + s * 0.1, y, top + 0.2), ch_r * 0.22)          # feed line
+    # Gimbal actuators: two struts from the thrust structure to the powerhead.
+    for s in (-1, 1):
+        beam(bm_hw, (x + s * 0.5, y - 0.4, ph + hw + 0.4), (x + s * 0.15, y, ph + hw * 0.4), 0.07)
+
+
+def booster_layout():
+    """33 Raptors: 3 centre (gimballed), 10 middle (gimballed), 20 outer (fixed), as FlightCore's layout."""
+    out = []
+    for count, rad, phase in ((3, 0.95, 0.0), (10, 2.35, 0.15), (20, 3.85, 0.0)):
+        for i in range(count):
+            a = phase + 2 * math.pi * i / count
+            out.append((rad * math.cos(a), rad * math.sin(a), count))
+    return out
+
+
+def ship_layout():
+    sl = [(1.15 * math.cos(2 * math.pi * i / 3), 1.15 * math.sin(2 * math.pi * i / 3), False) for i in range(3)]
+    vac = [(2.75 * math.cos(2 * math.pi * i / 3 + math.pi / 3), 2.75 * math.sin(2 * math.pi * i / 3 + math.pi / 3), True)
+           for i in range(3)]
+    return sl + vac
+
+
+# --- Vehicles --------------------------------------------------------------------------------------------------------
+def hull_rings(bm, r, z0, z1, ring_every=1.8, segs=96):
+    lathe(bm, [(r, z0), (r, z1)], (0, 0, 0), segs)
+    z = z0 + ring_every
+    while z < z1 - 0.2:  # weld seams between the 1.8 m steel rings
+        lathe(bm, [(r + 0.012, z - 0.025), (r + 0.012, z + 0.025)], (0, 0, 0), segs)
+        z += ring_every
+
+
+def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False):
+    r = VEHICLE["diameter"] / 2
+    h = VEHICLE["booster_h"]
+    drop = VEHICLE["booster_drop"]
+    steel, dark, bells, hw = (bmesh.new() for _ in range(4))
+    hull_rings(steel, r, drop, h - 3.0)
+    # Aft skirt edge and thrust puck: the plate the engines hang from, seen from below.
+    lathe(dark, [(r, drop), (r - 0.25, drop + 0.05), (r - 0.25, drop + 0.4)], (0, 0, 0), 96)
+    lathe(dark, [(r - 0.25, 2.9), (0.0, 2.9)], (0, 0, 0), 64)
+    # Hot-staging ring: dark vented band at the top.
+    lathe(dark, [(r, h - 3.0), (r, h)], (0, 0, 0), 96, cap_top=True)
+    for i in range(24):
+        a = 2 * math.pi * i / 24
+        box(steel, (r * math.cos(a), r * math.sin(a), h - 1.5), (0.35, 0.35, 2.2),
+            Matrix.Rotation(a, 3, "Z"))
+    # Grid fins, catch pins, chines.
+    for i in range(4):
+        a = math.pi / 4 + math.pi / 2 * i
+        c = Vector(((r + 1.9) * math.cos(a), (r + 1.9) * math.sin(a), h - 5.0))
+        rot = Matrix.Rotation(a, 3, "Z")
+        box(dark, c, (3.2, 0.25, 3.6), rot @ Matrix.Rotation(math.pi / 2, 3, "Z"))
+        for k in range(-3, 4):
+            box(dark, c + rot @ Vector((0, k * 0.45, 0)), (3.2, 0.05, 3.6))
+    for s in (-1, 1):
+        box(steel, (0, s * (r + 0.6), h - 4.0), (0.9, 1.2, 0.65))
+        box(steel, (s * (r + 0.25), 0, h * 0.3), (0.5, 1.1, h * 0.5))
+    for (x, y, ring) in booster_layout():
+        raptor(bells, hw, x, y, 0.0, VEHICLE["sl_exit_r"], VEHICLE["raptor_len"])
+    obs = [new_obj(name + "_Steel", steel, mat_metal("Stainless", (0.78, 0.78, 0.80), 0.22, streak=True)),
+           new_obj(name + "_Dark", dark, mat_metal("DarkSteel", (0.08, 0.08, 0.09), 0.5, 0.6)),
+           new_obj(name + "_Bells", bells, mat_bell()),
+           new_obj(name + "_Engines", hw, mat_metal("EngineHardware", (0.36, 0.35, 0.33), 0.35, 0.9))]
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    for o in obs:
+        o.parent = root
+    root.location = base
+    return root
+
+
+def ogive_r(z, r, h, z_start):
+    if z <= z_start:
+        return r
+    length = h - z_start
+    x = min(z - z_start, length)
+    rho = (r * r + length * length) / (2 * r)
+    return max(0.06, math.sqrt(max(0.0, rho * rho - x * x)) + r - rho)
+
+
+def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
+    r = VEHICLE["diameter"] / 2
+    h = VEHICLE["ship_h"]
+    z_skirt = 0.9                         # sea-level bells hang ~0.9 m below the aft skirt
+    z_og = h * 0.68
+    steel, tiles, bells, hw = (bmesh.new() for _ in range(4))
+    zs = [z_skirt] + [z_og + (h - z_og) * k / 24 for k in range(25)]
+    prof = [(ogive_r(z, r, h, z_og), z) for z in zs]
+    # Leeward half stainless, windward half tiled: build both halves as half-lathes.
+    for half, bm in ((0, steel), (1, tiles)):
+        segs = 48
+        rings = []
+        for rr, z in prof:
+            ring = []
+            for i in range(segs + 1):
+                a = math.pi * (half + i / segs) + math.pi / 2
+                ring.append(bm.verts.new((rr * math.cos(a), rr * math.sin(a), z)))
+            rings.append(ring)
+        for a_, b_ in zip(rings, rings[1:]):
+            for i in range(segs):
+                if a_[i].co != a_[i + 1].co or b_[i].co != b_[i + 1].co:
+                    bm.faces.new((a_[i], a_[i + 1], b_[i + 1], b_[i]))
+    z = z_skirt + 1.8
+    while z < z_og:
+        lathe(steel, [(r + 0.012, z - 0.025), (r + 0.012, z + 0.025)], (0, 0, 0), 96)
+        z += 1.8
+    lathe(tiles, [(r - 0.2, 2.6), (0.0, 2.6)], (0, 0, 0), 64)   # aft dome / engine bay floor
+    # Flaps: two aft, two forward, on the windward (tiled) side's edges.
+    for s in (-1, 1):
+        box(tiles, (0.0, s * (r + 1.9), 7.5), (0.6, 3.8, 12.0))
+        box(tiles, (-0.6, s * (r + 0.9), h - 9.0), (0.45, 2.0, 6.5))
+        box(steel, (0.6, s * (r + 0.35), h - 4.0), (0.8, 0.9, 0.6))     # catch pins
+    for (x, y, vac) in ship_layout():
+        raptor(bells, hw, x, y, 0.0, VEHICLE["rvac_exit_r"] if vac else VEHICLE["sl_exit_r"],
+               VEHICLE["rvac_len"] if vac else VEHICLE["raptor_len"], vac=vac)
+    obs = [new_obj(name + "_Steel", steel, mat_metal("Stainless", (0.78, 0.78, 0.80), 0.22, streak=True)),
+           new_obj(name + "_Tiles", tiles, mat_tiles()),
+           new_obj(name + "_Bells", bells, mat_bell()),
+           new_obj(name + "_Engines", hw, mat_metal("EngineHardware", (0.36, 0.35, 0.33), 0.35, 0.9))]
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    for o in obs:
+        o.parent = root
+    root.location = base
+    root.rotation_euler = (0, 0, yaw)
+    return root
+
+
+# --- Tower, mount, ground ------------------------------------------------------------------------------------------
+def build_tower(arm_z=100.0, closure=0.0, lights_day=True):
+    tx, ty = TOWER["pos"]
+    w, h = TOWER["w"], TOWER["h"]
+    st = bmesh.new()
+    hw = w / 2
+    corners = [(tx - hw, ty - hw), (tx + hw, ty - hw), (tx + hw, ty + hw), (tx - hw, ty + hw)]
+    for (x, y) in corners:
+        beam(st, (x, y, 0), (x, y, h), 1.1)
+    level = 9.0
+    z = 0.0
+    while z < h - 0.1:
+        z1 = min(h, z + level)
+        for i in range(4):
+            (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 4]
+            beam(st, (x0, y0, z1), (x1, y1, z1), 0.7)
+            beam(st, (x0, y0, z), (x1, y1, z1), 0.35)       # X bracing on every face
+            beam(st, (x1, y1, z), (x0, y0, z1), 0.35)
+            for k in (1, 2):                                # secondary verticals
+                f = k / 3
+                beam(st, (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, z), (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, z1), 0.3)
+        box(st, (tx, ty, z1), (w - 1.0, w - 1.0, 0.25))     # deck
+        z = z1
+    # Crown and lightning mast, elevator and stair tower on the back face.
+    box(st, (tx, ty, h + 3.0), (w + 1.0, w + 1.0, 6.0))
+    beam(st, (tx, ty, h + 6), (tx, ty, h + 22), 0.6)
+    beam(st, (tx, ty + hw + 2.0, 0), (tx, ty + hw + 2.0, h), 3.0)
+    # Carriage and chopsticks reaching toward the pad (south, -Y).
+    arms = bmesh.new()
+    box(arms, (tx, ty - hw - 1.2, arm_z + 2.0), (w + 3.0, 2.4, 8.0))
+    spread = math.radians(16.0 + (3.5 - 16.0) * closure)
+    for s in (-1, 1):
+        root = Vector((tx + s * 3.5, ty - hw - 2.0, arm_z))
+        d = Vector((s * math.sin(spread), -math.cos(spread), 0.0))
+        tip = root + d * TOWER["arm_len"]
+        for dz in (0.0, 3.2):
+            beam(arms, root + Vector((0, 0, dz)), tip + Vector((0, 0, dz)), 0.9)
+        n = 9
+        for k in range(n):
+            a = root + d * (TOWER["arm_len"] * k / n)
+            b = root + d * (TOWER["arm_len"] * (k + 1) / n)
+            beam(arms, a, b + Vector((0, 0, 3.2)), 0.25)
+            beam(arms, b, b + Vector((0, 0, 3.2)), 0.25)
+        box(arms, tip + Vector((0, 0, 1.6)) - d * 6.0 - Vector((s * 0.9, 0, 0)), (0.6, 8.0, 2.0),
+            Matrix.Rotation(-s * spread, 3, "Z"))            # catch rail
+    steel = mat_metal("TowerSteel", (0.11, 0.115, 0.12), 0.45, 0.7)
+    obs = [new_obj("Tower", st, steel, smooth=False), new_obj("Chopsticks", arms, steel, smooth=False)]
+    # Corner lights every 30 m and red beacons every 40 m (Ram's catch reference).
+    lb, rb = bmesh.new(), bmesh.new()
+    zl = 20.0
+    while zl < h - 5:
+        for (x, y) in corners:
+            box(lb, (x, y - 0.6, zl), (0.5, 0.3, 0.3))
+        zl += 30.0
+    zb = 40.0
+    while zb < h:
+        for (x, y) in corners:
+            box(rb, (x + 0.6, y, zb), (0.4, 0.4, 0.4))
+        zb += 40.0
+    box(rb, (tx, ty, h + 22.5), (0.6, 0.6, 0.6))
+    obs.append(new_obj("TowerLights", lb, mat_emit("WorkLight", (1.0, 0.95, 0.85), 8 if lights_day else 40), False))
+    obs.append(new_obj("Beacons", rb, mat_emit("Beacon", (1.0, 0.05, 0.02), 20 if lights_day else 60), False))
+    return obs
+
+
+def build_mount():
+    bm = bmesh.new()
+    lathe(bm, [(5.2, MOUNT_H - 3.0), (9.5, MOUNT_H - 3.0), (9.5, MOUNT_H), (5.2, MOUNT_H)], (0, 0, 0), 64,
+          cap_bottom=False)
+    lathe(bm, [(5.2, MOUNT_H), (5.2, MOUNT_H - 3.0)], (0, 0, 0), 64)
+    for i in range(6):
+        a = 2 * math.pi * i / 6 + math.pi / 6
+        x, y = 8.0 * math.cos(a), 8.0 * math.sin(a)
+        box(bm, (x, y, (MOUNT_H - 3.0) / 2), (3.0, 3.0, MOUNT_H - 3.0), Matrix.Rotation(a, 3, "Z"))
+    for i in range(20):  # hold-down clamps around the ring
+        a = 2 * math.pi * i / 20
+        box(bm, (5.6 * math.cos(a), 5.6 * math.sin(a), MOUNT_H + 0.5), (0.5, 0.5, 1.0), Matrix.Rotation(a, 3, "Z"))
+    lathe(bm, [(0.0, 1.0), (10.0, 0.4), (12.0, 0.0)], (0, 0, 0), 64)    # flame deflector
+    m = new_obj("Mount", bm, mat_metal("MountSteel", (0.17, 0.17, 0.18), 0.5, 0.6), smooth=False)
+    # Base ramp and concrete apron.
+    return [m]
+
+
+def build_ground(wet=0.6):
+    objs = []
+    for name, size, z, mat in (("Pad", 260.0, 0.0, mat_ground("WetConcrete", (0.32, 0.32, 0.31), 0.35, wet)),
+                               ("Land", 6000.0, -0.05, mat_ground("Flats", (0.20, 0.19, 0.13), 0.85)),):
+        bm = bmesh.new()
+        bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=size / 2)
+        ob = new_obj(name, bm, mat, smooth=False)
+        ob.location.z = z
+        objs.append(ob)
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=6000)
+    sea = new_obj("Sea", bm, mat_metal("Water", (0.02, 0.05, 0.07), 0.05, 0.0, 0.03), smooth=False)
+    sea.location = (8000.0, 0.0, -0.3)      # the Gulf to the east of Starbase
+    objs.append(sea)
+    # Tank farm and a few low buildings so the ground reads at scale.
+    bm = bmesh.new()
+    for i in range(8):
+        lathe(bm, [(2.5, 0), (2.5, 22), (2.2, 23)], (-120 + 7 * i, 170, 0), 24, cap_top=True)
+    for (x, y, sx, sy, sz) in ((180, 140, 40, 30, 18), (220, 60, 25, 60, 12), (-200, 120, 60, 25, 40)):
+        box(bm, (x, y, sz / 2), (sx, sy, sz))
+    objs.append(new_obj("Site", bm, mat_metal("SiteSteel", (0.38, 0.38, 0.37), 0.75, 0.1), smooth=False))
+    return objs
+
+
+def build_world(sun_el, sun_az, strength=1.0, clouds=True):
+    strength *= 0.35                          # Nishita radiance is physical; this keeps AgX exposure near 0
+    w = bpy.data.worlds.get("World") or bpy.data.worlds.new("World")
+    bpy.context.scene.world = w
+    w.use_nodes = True
+    nt = w.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    sky = nt.nodes.new("ShaderNodeTexSky")
+    sky.sky_type = "NISHITA"
+    sky.sun_elevation = math.radians(sun_el)
+    sky.sun_rotation = math.radians(sun_az)
+    sky.air_density = 1.0
+    sky.dust_density = 0.7
+    sky.sun_size = math.radians(0.8)
+    sky.sun_disc = False                    # the sun lamp below lights the scene; a disc in the sky would double it
+    bg = nt.nodes.new("ShaderNodeBackground")
+    bg.inputs["Strength"].default_value = strength
+    nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
+    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    # Sun lamp matching the sky's sun.
+    sun = bpy.data.objects.get("Sun")
+    if not sun:
+        sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+        bpy.context.collection.objects.link(sun)
+    sun.data.angle = math.radians(0.6)
+    sun.data.energy = 3.0 * max(0.25, math.sin(math.radians(max(sun_el, 1.0))) * 3)
+    sun.data.color = (1.0, 0.78 + 0.2 * min(1, sun_el / 30), 0.6 + 0.35 * min(1, sun_el / 30))
+    sun.rotation_euler = (math.radians(90 - sun_el), 0, math.radians(sun_az + 90))
+    if clouds:
+        # Two banks of cumulus: noise-shaped volumes high up, lit by the sun.
+        for i, (x, y, z, sx, sy, sz) in enumerate(((1500, 2600, 1600, 2600, 900, 350),
+                                                  (-2200, 3200, 2000, 2200, 800, 400),
+                                                  (600, -2800, 1800, 2400, 800, 300))):
+            bm = bmesh.new()
+            bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
+            ob = new_obj(f"Cloud{i}", bm, mat_volume("Cloud", 0.004, (1, 1, 1), scale=0.0015, anisotropy=0.6), False)
+            ob.location = (x, y, z)
+            ob.scale = (sx, sy, sz)
+    return sun
+
+
+# --- Plume and steam ----------------------------------------------------------------------------------------------------
+def build_plume(vehicle_base, engines, length, throttle=1.0, sea_level=True):
+    """Per-engine white-hot cores with Mach diamonds, inside an orange cluster envelope that fades with length."""
+    bx, by, bz = vehicle_base
+    core_bm, diamond_bm, env_bm = bmesh.new(), bmesh.new(), bmesh.new()
+    for (x, y, *_ ) in engines:
+        lathe(core_bm, [(0.55, 0.0), (0.45, -2.0), (0.32, -5.0), (0.05, -8.5)], (bx + x, by + y, bz), 16)
+        if sea_level:
+            for k in range(4):
+                c = (bx + x, by + y, bz - 1.4 - k * 1.7)
+                bmesh.ops.create_uvsphere(diamond_bm, u_segments=12, v_segments=6, radius=0.3,
+                                          matrix=Matrix.Translation(c) @ Matrix.Diagonal((1.0, 1.0, 1.6, 1.0)))
+    cluster_r = max(math.hypot(e[0], e[1]) for e in engines) + 0.7
+    lathe(env_bm, [(cluster_r, 0.0), (cluster_r * 1.35, -length * 0.15), (cluster_r * 2.1, -length * 0.5),
+                   (cluster_r * 3.2, -length)], (bx, by, bz), 48, cap_bottom=True)
+    # Inner white-hot column where the 33 cores merge, before the flame turns orange.
+    lathe(env_bm2 := bmesh.new(), [(cluster_r * 0.95, 0.0), (cluster_r * 1.1, -length * 0.12),
+                                   (cluster_r * 1.2, -length * 0.35), (cluster_r * 0.6, -length * 0.55)],
+          (bx, by, bz), 40, cap_bottom=True)
+    objs = [new_obj("PlumeCores", core_bm, mat_emit("PlumeCore", (1.0, 0.93, 0.80), 120 * throttle, soft=0.35)),
+            new_obj("PlumeEnvelope", env_bm, mat_emit("PlumeEnv", (1.0, 0.45, 0.12), 55 * throttle, soft=0.45)),
+            new_obj("PlumeInner", env_bm2, mat_emit("PlumeInner", (1.0, 0.86, 0.66), 90 * throttle, soft=0.4))]
+    if sea_level:
+        objs.append(new_obj("MachDiamonds", diamond_bm, mat_emit("Diamond", (1.0, 0.85, 0.6), 160 * throttle)))
+    # The plume lights everything around it.
+    lamp = bpy.data.objects.new("PlumeLight", bpy.data.lights.new("PlumeLight", "POINT"))
+    lamp.data.energy = 4.0e6 * throttle
+    lamp.data.color = (1.0, 0.6, 0.3)
+    lamp.data.shadow_soft_size = cluster_r
+    lamp.location = (bx, by, bz - 6.0)
+    bpy.context.collection.objects.link(lamp)
+    objs.append(lamp)
+    return objs
+
+
+def build_steam(center, puffs, seed=3, density=0.35, lit_from_below=0.0):
+    """Billowing steam from the deluge: noise-shaped volume ellipsoids around the mount."""
+    import random
+    rnd = random.Random(seed)
+    cx, cy, cz = center
+    objs = []
+    mat = mat_volume("Steam", density, (0.97, 0.97, 0.98), scale=0.05, anisotropy=0.3,
+                     emission=((1.0, 0.55, 0.25), 0.02 * lit_from_below) if lit_from_below else None)
+    for i in range(puffs):
+        a = rnd.uniform(0, 2 * math.pi)
+        d = rnd.uniform(15, 70)
+        rr = rnd.uniform(18, 38)
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
+        ob = new_obj(f"Steam{i}", bm, mat, False)
+        ob.location = (cx + d * math.cos(a), cy + d * math.sin(a), cz + rr * 0.45)
+        ob.scale = (rr * 1.3, rr * 1.3, rr * 0.8)
+        objs.append(ob)
+    return objs
+
+
+# --- Camera and render ---------------------------------------------------------------------------------------------------
+def camera(pos, target, lens, fstop=0.0, focus=None):
+    cam = bpy.data.objects.get("Camera")
+    if not cam:
+        cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+        bpy.context.collection.objects.link(cam)
+    cam.location = pos
+    d = Vector(target) - Vector(pos)
+    cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = lens
+    cam.data.sensor_width = 24.89          # Super 35 cropped to 16:9, as AStarshipCinematicCamera
+    cam.data.clip_end = 20000
+    if fstop > 0:
+        cam.data.dof.use_dof = True
+        cam.data.dof.aperture_fstop = fstop
+        cam.data.dof.focus_distance = focus or d.length
+    bpy.context.scene.camera = cam
+    return cam
+
+
+def setup_render(res=(1280, 720), samples=128):
+    s = bpy.context.scene
+    s.render.engine = "CYCLES"
+    s.cycles.device = "CPU"
+    s.cycles.samples = samples
+    s.cycles.use_denoising = False         # denoised afterwards (tools/blender/finish_stills.py) where the build lacks OIDN
+    s.cycles.use_adaptive_sampling = True
+    s.cycles.max_bounces = 6
+    s.cycles.volume_bounces = 1
+    s.cycles.transparent_max_bounces = 16
+    s.cycles.volume_step_rate = 4.0
+    s.cycles.sample_clamp_indirect = 8.0
+    s.render.resolution_x, s.render.resolution_y = res
+    s.render.film_transparent = False
+    s.view_settings.view_transform = "AgX"
+    s.view_settings.exposure = -0.4
+    s.view_settings.look = "AgX - Punchy" if "AgX - Punchy" in [i.identifier for i in s.view_settings.bl_rna.properties["look"].enum_items] else "None"
+    s.render.image_settings.file_format = "PNG"
+
+
+def clear():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+# --- Shots ----------------------------------------------------------------------------------------------------------------
+def shot_engines():
+    """Looking up into the 33 cold Raptors from inside the launch mount (reference: opening close-ups)."""
+    build_world(10, 140, 0.8, clouds=False)
+    build_mount()
+    build_booster(base=(0, 0, MOUNT_H + 0.6))
+    build_ground()
+    for (x, y, e) in ((6, 4, 1.0e6), (-6, -3, 8e5), (0, -7, 6e5)):   # work lights under the mount
+        L = bpy.data.objects.new("Work", bpy.data.lights.new("Work", "POINT"))
+        L.data.energy = e
+        L.data.color = (0.75, 0.85, 1.0)
+        L.location = (x, y, MOUNT_H - 6)
+        bpy.context.collection.objects.link(L)
+    camera((2.0, -2.8, MOUNT_H - 4.5), (0.0, 0.6, MOUNT_H + 2.0), 18, 4.0)
+
+
+def shot_ship_engines():
+    """Starship's aft end: 3 sea-level Raptors in the middle, 3 vacuum Raptors around them."""
+    build_world(14, 200, 1.0, clouds=True)
+    build_ground()
+    build_ship(base=(0, 0, 14.0))
+    bm = bmesh.new()
+    for k in range(6):                       # open stand: six legs to a ring under the skirt, Raptors in plain view
+        a = k * math.pi / 3 + math.pi / 6
+        beam(bm, (6.5 * math.cos(a), 6.5 * math.sin(a), 0), (4.6 * math.cos(a), 4.6 * math.sin(a), 14.0), 0.5)
+    lathe(bm, [(4.95, 13.6), (4.95, 14.0), (4.5, 14.0), (4.5, 13.6)], (0, 0, 0), 64, cap_bottom=False)
+    new_obj("Stand", bm, mat_metal("MountSteel", (0.17, 0.17, 0.18), 0.5, 0.6), smooth=False)
+    camera((-11.0, -13.0, 6.0), (0.0, 0.0, 13.5), 28, 5.6)
+
+
+def shot_booster_aft():
+    """Super Heavy on its transport stand: the 33 Raptors hanging below the aft skirt, seen from beside it."""
+    build_world(14, 200, 1.0, clouds=True)
+    build_ground()
+    build_booster(base=(0, 0, 14.0))
+    bm = bmesh.new()
+    for k in range(6):
+        a = k * math.pi / 3 + math.pi / 6
+        beam(bm, (6.8 * math.cos(a), 6.8 * math.sin(a), 0), (4.7 * math.cos(a), 4.7 * math.sin(a), 15.3), 0.5)
+    lathe(bm, [(4.95, 15.0), (4.95, 15.4), (4.5, 15.4), (4.5, 15.0)], (0, 0, 0), 64)
+    new_obj("Stand", bm, mat_metal("MountSteel", (0.17, 0.17, 0.18), 0.5, 0.6), smooth=False)
+    camera((-12.0, -14.0, 9.0), (0.0, 0.0, 15.5), 24, 5.6)
+
+
+def shot_ignition():
+    """Low across the wet pad as the engines light, steam rolling out (reference: water cannons, low sun)."""
+    build_world(10, 40, 1.0)
+    build_ground(wet=1.0)
+    build_tower(arm_z=MOUNT_H + 80)
+    build_mount()
+    base = (0, 0, MOUNT_H + 0.6)
+    build_booster(base=base)
+    build_ship(base=(0, 0, base[2] + VEHICLE["booster_h"]))
+    build_plume(base, booster_layout(), 22.0, 0.8)
+    build_steam((0, 0, 0), 14, density=0.4, lit_from_below=1.5)
+    camera((-110, -125, 1.6), (0, 0, 55), 35)
+
+
+def shot_rise():
+    """Beside the booster as it clears the mount, plume blazing into the steam."""
+    build_world(7, 40, 1.0)
+    build_ground(wet=1.0)
+    build_tower(arm_z=MOUNT_H + 80)
+    build_mount()
+    base = (0, 0, MOUNT_H + 34)
+    build_booster(base=base)
+    build_ship(base=(0, 0, base[2] + VEHICLE["booster_h"]))
+    build_plume(base, booster_layout(), 60.0, 1.0)
+    build_steam((0, 0, 0), 18, seed=5, density=0.5, lit_from_below=1.2)
+    camera((-150, -125, 14.0), (0, 0, base[2] + 18), 35)
+
+
+def shot_clear_tower():
+    """Low three-quarter view as the stack clears the tower against a blue sky (the launch reference's thumbnail)."""
+    build_world(14, 40, 1.0)
+    build_ground(wet=1.0)
+    build_tower(arm_z=MOUNT_H + 80)
+    build_mount()
+    base = (0, 0, 150.0)
+    build_booster(base=base)
+    build_ship(base=(0, 0, base[2] + VEHICLE["booster_h"]))
+    build_plume(base, booster_layout(), 120.0, 1.0)
+    build_steam((0, 0, 0), 20, seed=9, density=0.45, lit_from_below=0.4)
+    camera((-170, -150, 3.0), (0, 10, 150), 35)
+
+
+def shot_booster_catch():
+    """Booster held in the chopsticks, seen from beside the tower near the top (the catch reference)."""
+    build_world(28, 210, 1.0)
+    build_ground(wet=0.3)
+    arm_z = 100.0
+    build_tower(arm_z=arm_z, closure=1.0)
+    build_mount()
+    base = (0, 0, arm_z - VEHICLE["booster_h"] + 4.0)
+    build_booster(base=base)
+    camera((-105, -55, 118), (0, 4, 74), 24)
+
+
+def shot_ship_catch():
+    """Looking down from above the tower at the ship coming in between the arms (the catch reference)."""
+    build_world(35, 120, 1.0)
+    build_ground(wet=0.3)
+    arm_z = 100.0
+    build_tower(arm_z=arm_z, closure=0.3)
+    build_mount()
+    base = (0, 0, arm_z - 4.0 + 18.0)
+    build_ship(base=base, yaw=math.pi / 2)
+    build_plume(base, [(x, y) for (x, y, v) in ship_layout() if not v], 10.0, 0.6)
+    camera((-20, 40, 250), (0, 0, base[2] + 20), 28)
+
+
+SHOTS = {"engines": shot_engines, "booster_aft": shot_booster_aft, "ship_engines": shot_ship_engines, "ignition": shot_ignition, "rise": shot_rise,
+         "clear_tower": shot_clear_tower, "booster_catch": shot_booster_catch, "ship_catch": shot_ship_catch}
+
+
+def export_vehicles(out_dir: Path):
+    """GLBs for Unreal: +Z up, base at Z=0, metres (tools/unreal/import_vehicles.py)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, build in (("SM_SuperHeavy", lambda: build_booster("SuperHeavy")), ("SM_Starship", lambda: build_ship("Starship"))):
+        clear()
+        build()
+        bpy.ops.export_scene.gltf(filepath=str(out_dir / f"{name}.glb"), export_format="GLB", export_yup=True)
+        print(f"= {out_dir / (name + '.glb')}")
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--shot", default="all")
+    ap.add_argument("--out", type=Path, default=Path("docs/render-previews/blender"))
+    ap.add_argument("--samples", type=int, default=128)
+    ap.add_argument("--res", default="1280x720")
+    ap.add_argument("--export", type=Path, default=None)
+    a = ap.parse_args(argv)
+    if a.export:
+        export_vehicles(a.export)
+        return
+    res = tuple(int(v) for v in a.res.split("x"))
+    a.out.mkdir(parents=True, exist_ok=True)
+    for name in (SHOTS if a.shot == "all" else a.shot.split(",")):
+        clear()
+        SHOTS[name]()
+        setup_render(res, a.samples)
+        bpy.context.scene.render.filepath = str((a.out / f"{name}.png").resolve())
+        bpy.ops.render.render(write_still=True)
+        print(f"= {a.out / (name + '.png')}", flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])

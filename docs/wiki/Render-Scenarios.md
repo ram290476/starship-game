@@ -124,6 +124,34 @@ Contact sheets are committed in `docs/render-previews/`. The CI test `TestRender
 fails if a shot starts after its flight ends, if the vehicle leaves the frame, or if a render command uses an
 option the game does not read.
 
+## Blender stills (realistic previews and the engine model)
+
+The previz above is a schematic for timing and framing. For a realistic look without Unreal,
+`tools/blender/starship_scene.py` builds the scenes in Blender and renders them with Cycles (path traced):
+
+- **Engines:** 33 Raptors on Super Heavy (3 centre, 10 middle, 20 outer) and 6 on Starship (3 sea-level in the
+  middle, 3 vacuum bells around them). Each has a parabolic bell with a rolled lip, throat, combustion chamber,
+  powerhead, two turbopumps with manifolds and feed lines, and gimbal actuators. The bells hang about 1.3 m (booster)
+  and 0.9 m (ship) below the aft skirt, above a thrust puck and a hot-staging ring.
+- **Plume:** a white-hot core per engine with Mach diamonds, a white inner column where they merge, and an orange
+  envelope that widens with length; it lights the pad.
+- **Scene:** the 145 m lattice tower with truss chopsticks, work lights and beacons, the launch mount with 20 clamps,
+  wet concrete, the sea, a physical sky (Nishita) with volumetric clouds, and billowing deluge steam.
+
+```zsh
+blender -b -P tools/blender/starship_scene.py -- --shot all --out /tmp/stills --samples 128 --res 1920x1080
+python3 tools/blender/finish_stills.py /tmp/stills docs/render-previews/blender   # denoise and grade
+blender -b -P tools/blender/starship_scene.py -- --export unreal/ExternalMedia/blender   # GLBs for Unreal
+```
+
+Shots: `engines`, `ship_engines`, `ignition`, `rise`, `clear_tower`, `booster_catch`, `ship_catch`. The committed
+stills in `docs/render-previews/blender/` were rendered in the cloud at 960x540 with 48 samples (no GPU, no
+OpenImageDenoise), so they are noisier than a Mac render. `tools/unreal/import_vehicles.py` imports the exported GLBs
+as `/Game/Vehicles/SM_SuperHeavy` and `SM_Starship` when the Sketchfab models aren't there.
+
+The Unreal procedural vehicles (`VehicleMeshBuilder`) now hang the same Raptors below the skirt too, with the
+bells in their own mesh section (`M_RaptorBell`, bronze-tinted steel) and the powerheads in a fourth section.
+
 ## Not verified yet
 
 The Unreal side (C++ changes, the setup script and the Movie Render Queue runs) has not been built or run: the

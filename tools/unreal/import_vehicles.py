@@ -9,6 +9,10 @@ unreal/ExternalMedia/sketchfab/). Generated .uasset files stay local and are git
 The pawn loads those two paths if they exist and otherwise draws the procedural placeholder. It scales
 the mesh by its bounding-box height to the sourced height (52 m ship, 72 m booster) and puts the base
 at the pivot, which matches these GLBs (+Z up after import, base at Z=0, centred horizontally).
+
+Where a Sketchfab GLB isn't there, the Blender model takes its place: tools/blender/starship_scene.py --export
+writes SM_Starship.glb and SM_SuperHeavy.glb (33 and 3 + 3 Raptors hanging below the skirt, with their
+powerheads) to git-ignored unreal/ExternalMedia/blender/, with the same base and axes.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ import unreal
 
 REPO = Path(__file__).resolve().parents[2]
 MEDIA = REPO / "unreal" / "ExternalMedia" / "sketchfab"
+BLENDER = REPO / "unreal" / "ExternalMedia" / "blender"
 
 VEHICLES = [
     # prepared GLB, folder that keeps its materials and textures, destination asset
@@ -33,9 +38,20 @@ def log(msg: str) -> None:
     unreal.log("[VehicleImport] " + msg)
 
 
+def source_for(src: Path, target: str) -> Path:
+    """The Sketchfab GLB when it's there, otherwise the Blender model of the same name."""
+    if src.exists():
+        return src
+    fallback = BLENDER / (target.rsplit("/", 1)[1] + ".glb")
+    if fallback.exists():
+        log("using the Blender model %s" % fallback.name)
+        return fallback
+    raise SystemExit("[VehicleImport] missing %s; run tools/media/fetch_media.py --only model, or "
+                     "tools/blender/starship_scene.py --export %s, first" % (src, BLENDER))
+
+
 def import_vehicle(src: Path, folder: str, target: str) -> None:
-    if not src.exists():
-        raise SystemExit("[VehicleImport] missing %s; run tools/media/fetch_media.py --only model first" % src)
+    src = source_for(src, target)
     name = target.rsplit("/", 1)[1]
     for d in (folder,):
         if EAL.does_directory_exist(d):

@@ -5,6 +5,7 @@ Photoreal surfaces (physically based: real base colours, metallic, roughness and
   /Game/Materials/Look/M_LookWetAsphalt  the avenue: darker, wetter asphalt with puddles
   /Game/Materials/Look/M_LookStainless   the display stacks: stainless steel with streaks
   /Game/Materials/Look/M_LookTowerSteel  towers, trucks and the transporter deck: weathered, rust-streaked steel
+  /Game/Materials/Look/M_RaptorBell      Raptor engine bells: heat-tinted bronze steel
 Lights and fallbacks:
   /Game/Materials/Look/M_LookEmissive    lights: emissive = Color x Intensity (vector and scalar parameters)
   /Game/Materials/Look/M_LookVapor       venting vapour when the engine has no local fog volumes
@@ -43,6 +44,9 @@ SURFACES = {
                         "wetness": 0.0, "puddles": 0.0, "puddleScaleM": 3.0, "vertical": True},
     "M_LookTowerSteel": {"slot": "towerSteel", "tint": (0.48, 0.47, 0.46), "metallic": 0.6, "roughScale": 1.0,
                          "wetness": 0.2, "puddles": 0.0, "puddleScaleM": 3.0, "vertical": True},
+    # Raptor bells (VehicleMeshBuilder's bell section): heat-tinted bronze steel, as on flown engines.
+    "M_RaptorBell": {"slot": "stainless", "tint": (0.58, 0.40, 0.26), "metallic": 1.0, "roughScale": 0.6,
+                     "wetness": 0.0, "puddles": 0.0, "puddleScaleM": 1.0, "vertical": True},
 }
 MATERIALS = list(SURFACES) + ["M_LookEmissive", "M_LookVapor"]
 
