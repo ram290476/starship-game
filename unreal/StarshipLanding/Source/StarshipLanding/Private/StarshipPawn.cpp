@@ -284,7 +284,7 @@ void AStarshipPawn::Tick(float DeltaSeconds)
 		const ULevelSequencePlayer* Player = SyncSequence.IsValid() ? SyncSequence->GetSequencePlayer() : nullptr;
 		if (Player)
 		{
-			const double Target = SequenceStartS + FMath::Max(0.0, Player->GetCurrentTime().AsSeconds());
+			const double Target = SequenceStartS + SyncTimeScale * FMath::Max(0.0, Player->GetCurrentTime().AsSeconds());
 			while (Session->GetTime() + 0.5 * FlightCore::FixedDt < Target && Session->GetOutcome() == FlightCore::EOutcome::Flying)
 			{
 				Session->Step(bAutopilot, Manual);

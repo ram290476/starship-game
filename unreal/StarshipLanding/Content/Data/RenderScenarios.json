@@ -1,5 +1,5 @@
 {
-  "$comment": "Render set for the most common Starship scenarios. Each scenario is a few shots; each shot is one Movie Render Queue run that opens the level with the game's own URL options (see AStarshipGameMode), starts the flight at startAtS seconds of simulation time and follows the vehicle with the AStarshipCinematicCamera preset named in 'shot'. cameraOffsetM is metres from the pad or landing site in Unreal axes (east, south, up). Rendered with tools/mac/render_scenarios.sh on the Mac mini; previz frames from the same data come from tools/verify/render_scenario_previews.py. Shot times were checked against FlightCore traces (dump_scenario_trace.cpp) on 2026-12-19: every window lies inside its flight.",
+  "$comment": "Render set for the most common Starship scenarios. Each scenario is a few shots; each shot is one Movie Render Queue run that opens the level with the game's own URL options (see AStarshipGameMode), starts the flight at startAtS seconds of simulation time and follows the vehicle with the AStarshipCinematicCamera preset named in 'shot'. cameraOffsetM is metres from the pad or landing site in Unreal axes (east, south, up). Rendered with tools/mac/render_scenarios.sh on the Mac mini; previz frames from the same data come from tools/verify/render_scenario_previews.py. Shot times were checked against FlightCore traces (dump_scenario_trace.cpp) on 2026-12-19: every window lies inside its flight. Launch and catch shots follow Ram's references (Dec 21, 2026): optional shot fields aim (base, center, nose), focalMm (a fixed lens), dollyMs (camera drift, m/s east, south, up), fStop, shake, slowmo (flight seconds per screen second) and clock (mission clock overlay).",
   "schemaVersion": 1,
   "fps": 30,
   "presets": {
@@ -68,35 +68,93 @@
         "Pad": "B",
         "Vehicle": "booster",
         "Mission": "full",
-        "Look": "dusk"
+        "Look": "golden"
       },
       "skipTimeline": false,
       "shots": [
         {
-          "id": "ignition",
+          "id": "engines",
           "shot": "ground",
           "startAtS": 0,
-          "durationS": 14,
+          "durationS": 3,
           "cameraOffsetM": [
-            -240,
-            265,
-            4
+            7,
+            -5,
+            1.5
+          ],
+          "fill": 0.5,
+          "aim": "base",
+          "focalMm": 24,
+          "dollyMs": [
+            -0.6,
+            0.4,
+            0.15
+          ],
+          "fStop": 2.8,
+          "slowmo": 0.25,
+          "note": "Close on the engine bells as they light, a slow push in at quarter speed, like the opening close-ups of Ram's launch reference (X post by @farzyness, Dec 20, 2026). The flight starts at ignition, so the bells are never seen cold."
+        },
+        {
+          "id": "ignition",
+          "shot": "ground",
+          "startAtS": 0.5,
+          "durationS": 4.5,
+          "cameraOffsetM": [
+            -110,
+            120,
+            1.2
           ],
           "fill": 0.42,
-          "note": "Broadcast ground telephoto: deluge, clamp release, 33-engine liftoff, tower clear."
+          "focalMm": 35,
+          "shake": 0.5,
+          "slowmo": 0.5,
+          "note": "Low across the wet pad into the low sun as the deluge turns to steam and rolls out both sides, half speed (Ram's launch reference (X post by @farzyness, Dec 20, 2026))."
+        },
+        {
+          "id": "rise",
+          "shot": "ground",
+          "startAtS": 2.3,
+          "durationS": 5,
+          "cameraOffsetM": [
+            -38,
+            28,
+            1.5
+          ],
+          "fill": 0.5,
+          "aim": "base",
+          "focalMm": 24,
+          "shake": 0.8,
+          "slowmo": 0.5,
+          "note": "Close beside the booster, panning up with the engines as it lifts off through the steam, half speed (Ram's launch reference (X post by @farzyness, Dec 20, 2026))."
+        },
+        {
+          "id": "clear_tower",
+          "shot": "ground",
+          "startAtS": 5,
+          "durationS": 6,
+          "cameraOffsetM": [
+            -190,
+            140,
+            3
+          ],
+          "fill": 0.45,
+          "shake": 0.3,
+          "slowmo": 0.5,
+          "note": "Low three-quarter view from beside the tower as the stack clears it against the sky, half speed: the thumbnail of Ram's launch reference (X post by @farzyness, Dec 20, 2026)."
         },
         {
           "id": "climb",
           "shot": "ground",
-          "startAtS": 12,
-          "durationS": 14,
+          "startAtS": 9,
+          "durationS": 10,
           "cameraOffsetM": [
             -1800,
             2100,
             12
           ],
           "fill": 0.25,
-          "note": "Long-lens tracking from 2.8 km as the vehicle climbs out."
+          "clock": true,
+          "note": "Long lens from across the flats as it climbs away, with the mission clock."
         }
       ]
     },
@@ -116,10 +174,43 @@
       "skipTimeline": false,
       "shots": [
         {
+          "id": "ignition",
+          "shot": "ground",
+          "startAtS": 0.5,
+          "durationS": 4.5,
+          "cameraOffsetM": [
+            -110,
+            120,
+            1.2
+          ],
+          "fill": 0.42,
+          "focalMm": 35,
+          "shake": 0.5,
+          "slowmo": 0.5,
+          "note": "Low across the wet apron as the steam rolls out, half speed, framed like Ram's launch reference (X post by @farzyness, Dec 20, 2026), in the Louisiana dusk look."
+        },
+        {
+          "id": "rise",
+          "shot": "ground",
+          "startAtS": 2.3,
+          "durationS": 5,
+          "cameraOffsetM": [
+            -38,
+            28,
+            1.5
+          ],
+          "fill": 0.5,
+          "aim": "base",
+          "focalMm": 24,
+          "shake": 0.8,
+          "slowmo": 0.5,
+          "note": "Close beside the booster as it lifts through the steam, half speed (Ram's launch reference (X post by @farzyness, Dec 20, 2026))."
+        },
+        {
           "id": "avenue",
           "shot": "ground",
-          "startAtS": 0,
-          "durationS": 16,
+          "startAtS": 5,
+          "durationS": 11,
           "cameraOffsetM": [
             600,
             110,
@@ -131,8 +222,8 @@
         {
           "id": "across_the_water",
           "shot": "ground",
-          "startAtS": 2,
-          "durationS": 14,
+          "startAtS": 8,
+          "durationS": 12,
           "cameraOffsetM": [
             400,
             1600,
@@ -154,7 +245,7 @@
         "Pad": "B",
         "Vehicle": "booster",
         "Mission": "full",
-        "Look": "dusk"
+        "Look": "golden"
       },
       "skipTimeline": false,
       "shots": [
@@ -162,27 +253,60 @@
           "id": "landing_burn",
           "shot": "ground",
           "startAtS": 386,
-          "durationS": 12,
+          "durationS": 8,
           "cameraOffsetM": [
             -900,
             1100,
             6
           ],
           "fill": 0.3,
-          "note": "Re-light of 13 engines, then 5, on the way down to the tower."
+          "note": "Re-light of 13 engines, then 5, on the way down to the tower.",
+          "clock": true
+        },
+        {
+          "id": "from_the_tower",
+          "shot": "tower",
+          "startAtS": 400,
+          "durationS": 7,
+          "cameraOffsetM": [
+            -12,
+            -48,
+            150
+          ],
+          "fill": 0.42,
+          "aim": "base",
+          "focalMm": 24,
+          "clock": true,
+          "note": "From the top of the tower looking down as the booster comes in over the pad, like Ram's catch reference (X post by @Prograde_Space, Dec 20, 2026)."
         },
         {
           "id": "catch",
           "shot": "tower",
-          "startAtS": 398,
-          "durationS": 20,
+          "startAtS": 408,
+          "durationS": 10,
           "cameraOffsetM": [
-            -240,
-            265,
-            60
+            -200,
+            -70,
+            100
           ],
-          "fill": 0.42,
-          "note": "Chopstick level: last 3 engines, arms close, hold on the caught booster."
+          "fill": 0.55,
+          "slowmo": 0.6,
+          "clock": true,
+          "note": "Level with the arms, from the tower's side, as they close on the booster, slow motion (Ram's catch reference, X post by @Prograde_Space, Dec 20, 2026)."
+        },
+        {
+          "id": "held",
+          "shot": "tower",
+          "startAtS": 414.5,
+          "durationS": 4,
+          "cameraOffsetM": [
+            -200,
+            70,
+            95
+          ],
+          "fill": 0.55,
+          "clock": true,
+          "note": "The booster held in the arms, engines still glowing (the hold shot of Ram's catch reference (X post by @Prograde_Space, Dec 20, 2026))."
         }
       ]
     },
@@ -197,7 +321,7 @@
         "Pad": "B",
         "Vehicle": "ship",
         "Mission": "full",
-        "Look": "dusk"
+        "Look": "golden"
       },
       "skipTimeline": false,
       "shots": [
@@ -205,27 +329,47 @@
           "id": "belly_flop",
           "shot": "ground",
           "startAtS": 68,
-          "durationS": 18,
+          "durationS": 12,
           "cameraOffsetM": [
             -700,
             800,
             4
           ],
           "fill": 0.3,
-          "note": "Belly-flop fall, then the flip and landing-burn ignition at about T+82 s."
+          "note": "Belly-flop fall, then the flip and landing-burn ignition at about T+82 s.",
+          "clock": true
         },
         {
-          "id": "catch",
+          "id": "from_the_tower",
           "shot": "tower",
-          "startAtS": 104,
-          "durationS": 23,
+          "startAtS": 110,
+          "durationS": 6,
           "cameraOffsetM": [
-            -240,
-            265,
-            60
+            -15,
+            -50,
+            175
           ],
           "fill": 0.42,
-          "note": "Single-engine approach to the arms and the catch at about T+123 s."
+          "focalMm": 24,
+          "clock": true,
+          "note": "From the top of the tower looking down at the ship coming in, like Ram's catch reference (X post by @Prograde_Space, Dec 20, 2026)."
+        },
+        {
+          "id": "catch_from_above",
+          "shot": "tower",
+          "startAtS": 116,
+          "durationS": 9,
+          "cameraOffsetM": [
+            -20,
+            -20,
+            230
+          ],
+          "fill": 0.42,
+          "aim": "nose",
+          "focalMm": 28,
+          "slowmo": 0.7,
+          "clock": true,
+          "note": "From above the tower straight down at the ship between the arms, slow motion (Ram's catch reference (X post by @Prograde_Space, Dec 20, 2026))."
         }
       ]
     },
@@ -255,7 +399,8 @@
             4
           ],
           "fill": 0.3,
-          "note": "Divert and coast toward Integration Tower 1."
+          "note": "Divert and coast toward Integration Tower 1.",
+          "clock": true
         },
         {
           "id": "catch",
@@ -268,7 +413,8 @@
             60
           ],
           "fill": 0.42,
-          "note": "Landing burn and catch at about T+28 s."
+          "note": "Landing burn and catch at about T+28 s.",
+          "clock": true
         }
       ]
     },

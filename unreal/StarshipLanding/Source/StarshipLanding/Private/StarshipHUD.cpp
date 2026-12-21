@@ -60,7 +60,23 @@ void AStarshipHUD::DrawHUD()
 	const AStarshipGameMode* Mode = GetWorld()->GetAuthGameMode<AStarshipGameMode>();
 	if (PC && PC->bShowCredits) { SetUmgVisible(false); DrawCredits(); return; }
 	if (!Mode || Mode->IsMenu()) { SetUmgVisible(false); DrawMenu(); return; }
-	if (Mode->IsHudHidden()) { SetUmgVisible(false); return; }
+	if (Mode->IsHudHidden())
+	{
+		SetUmgVisible(false);
+		// Render shots may keep just the mission clock in the corner, as launch broadcasts and Ram's references do.
+		const AStarshipPawn* Clocked = PlayerOwner ? Cast<AStarshipPawn>(PlayerOwner->GetPawn()) : nullptr;
+		if (Mode->ShowsClock() && Clocked && Clocked->GetSession() && Canvas)
+		{
+			const int32 T = FMath::Max(0, FMath::FloorToInt(Clocked->GetSession()->GetTime()));
+			const FString Clock = FString::Printf(TEXT("T+%02d:%02d:%02d"), T / 3600, (T / 60) % 60, T % 60);
+			const float Scale = Canvas->ClipY / 540.f;
+			float W = 0.f, H = 0.f;
+			UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+			GetTextSize(Clock, W, H, Font, Scale);
+			DrawText(Clock, FLinearColor::White, Canvas->ClipX - W - 40.f * Scale, 30.f * Scale, Font, Scale);
+		}
+		return;
+	}
 
 	const AStarshipPawn* Vessel = PlayerOwner ? Cast<AStarshipPawn>(PlayerOwner->GetPawn()) : nullptr;
 	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;

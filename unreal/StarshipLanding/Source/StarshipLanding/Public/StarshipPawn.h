@@ -39,6 +39,9 @@ public:
 	// (LS_Render_*) that Movie Render Queue plays, starting from the current flight time. Until that sequence
 	// exists the flight holds still, so loading, shader compiling and warm-up frames never move it.
 	void SyncToRenderSequence();
+	// Slow motion for synced render shots: the flight advances TimeScale seconds per second of the sequence
+	// (0.5 = half speed). 1 by default.
+	void SetSyncTimeScale(double InTimeScale) { SyncTimeScale = FMath::Clamp(InTimeScale, 0.05, 4.0); }
 	bool IsMissionTimelineActive() const { return MissionSession && !MissionSession->IsAtTerminal(); }
 	const FlightCore::FMissionSession* GetMissionSession() const { return MissionSession.Get(); }
 	void RestartFlight();
@@ -96,6 +99,7 @@ private:
 	double Accumulator = 0.0;
 	bool bSyncToSequence = false;
 	double SequenceStartS = 0.0;
+	double SyncTimeScale = 1.0;
 	TWeakObjectPtr<ALevelSequenceActor> SyncSequence;
 	bool bAutopilot = true;
 	bool bHasCustomMesh = false;

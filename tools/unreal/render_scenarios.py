@@ -125,6 +125,21 @@ def shot_options(spec: dict, scenario: dict, shot: dict, preset: str) -> str:
     opts["CamOffset"] = ",".join(fmt_num(v) for v in shot["cameraOffsetM"])
     if shot.get("fill"):
         opts["Fill"] = fmt_num(shot["fill"])
+    # Camera options from Ram's launch and catch references (read by AStarshipGameMode::InitGame).
+    if shot.get("aim") and shot["aim"] != "center":
+        opts["Aim"] = str(shot["aim"])
+    if shot.get("focalMm"):
+        opts["Focal"] = fmt_num(shot["focalMm"])
+    if shot.get("dollyMs"):
+        opts["Dolly"] = ",".join(fmt_num(v) for v in shot["dollyMs"])
+    if shot.get("fStop"):
+        opts["FStop"] = fmt_num(shot["fStop"])
+    if shot.get("shake"):
+        opts["Shake"] = fmt_num(shot["shake"])
+    if shot.get("slowmo") and float(shot["slowmo"]) != 1.0:
+        opts["Slowmo"] = fmt_num(shot["slowmo"])
+    if shot.get("clock"):
+        opts["Clock"] = "1"
     return "".join(f"?{k}={v}" for k, v in opts.items())
 
 

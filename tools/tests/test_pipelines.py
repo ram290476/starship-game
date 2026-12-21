@@ -1446,10 +1446,18 @@ class TestRenderScenarios(unittest.TestCase):
             self.assertIn(tr[-1]["outcome"], ("Caught", "Landed"), sc["id"])
             for shot in sc["shots"]:
                 self.assertLess(shot["startAtS"], end, f"{sc['id']}/{shot['id']} starts after the flight ends")
-                self.assertLessEqual(shot["startAtS"] + shot["durationS"], end + 3.5,
+                flight_s = shot["durationS"] * float(shot.get("slowmo", 1.0))
+                self.assertLessEqual(shot["startAtS"] + flight_s, end + 3.5,
                                      f"{sc['id']}/{shot['id']} holds more than 3.5 s after the flight ends")
                 track = self.sp.camera_track(shot, tr, fps)
                 self.assertEqual(len(track), self.rs.frame_count(RENDER, shot))
+                if shot.get("focalMm"):
+                    # A fixed lens close to the vehicle (Ram's references): the vehicle may overfill the frame, but
+                    # the point the camera aims at stays in it.
+                    for rec, cam in track:
+                        p = cam.project(self.sp.aim_point(shot, rec), 1920, 1080)
+                        self.assertTrue(p and 0 <= p[0] <= 1920 and 0 <= p[1] <= 1080, f"{sc['id']}/{shot['id']}")
+                    continue
                 fracs = []
                 for rec, cam in track:
                     frac, inside = self.sp.vehicle_screen_fraction(rec, cam)
@@ -1477,9 +1485,10 @@ class TestSiteLook(unittest.TestCase):
         self.assertIn(LOOK["default"], LOOK["looks"])
         self.assertIn("The_Serge_Ekofo", LOOK["reference"]["author"])
         self.assertIn("game assumption", LOOK["$comment"])
-        look = LOOK["looks"][LOOK["default"]]
-        for section in ("sun", "sky", "post", "ground", "stacks", "towerLights", "avenue", "serviceVehicles", "transporter"):
-            self.assertIn(section, look)
+        for look in LOOK["looks"].values():
+            for section in ("sun", "sky", "post", "ground", "stacks", "towerLights", "avenue", "serviceVehicles", "transporter"):
+                self.assertIn(section, look)
+        look = {"all": LOOK["looks"]}
 
         def walk(obj):
             for k, v in obj.items():
@@ -1487,12 +1496,12 @@ class TestSiteLook(unittest.TestCase):
                     yield from walk(v)
                 else:
                     yield k, v
-        previz_only = {"zenith", "horizon"}  # sky colours for the previz; Unreal's sky atmosphere makes its own
+        previz_only = {"zenith", "horizon", "spaceport_dusk", "launch_golden"}  # sky colours for the previz; Unreal's sky atmosphere makes its own
         for key, value in walk(look):
             # Every other value the file sets is read by FSpaceportLook::Load.
             if key not in previz_only and not key.startswith("$"):
                 self.assertTrue(f'TEXT("{key}")' in self.cpp, f"SpaceportLook.cpp does not read '{key}'")
-            if key.lower().endswith("color") or key in ("zenith", "horizon", "fogInscattering"):
+            if key.lower().endswith("color") or key in ("zenith", "horizon", "fogInscattering", "volumetricAlbedo"):
                 self.assertEqual(len(value), 3)
                 self.assertTrue(all(0.0 <= c <= 1.0 for c in value), key)
 
@@ -1540,7 +1549,64 @@ class TestSiteLook(unittest.TestCase):
         self.assertEqual(sc["status"], "planned")
         for s_ in RENDER["scenarios"]:
             if s_["options"].get("Dest", "earth") == "earth":
-                self.assertEqual(s_["options"].get("Look"), "dusk", s_["id"])
+                # Starbase launches and catches in daylight like Ram's references; Louisiana and LC-39A at dusk.
+                want = "golden" if s_["id"] in ("liftoff_starbase_pad_b", "booster_catch_starbase_pad_b", "ship_catch_starbase_pad_b") else "dusk"
+                self.assertEqual(s_["options"].get("Look"), want, s_["id"])
+
+
+class TestLaunchReferences(unittest.TestCase):
+    """Launch and catch shots matched to Ram's two reference videos (Dec 21, 2026)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(REPO / "tools/unreal"))
+        sys.path.insert(0, str(REPO / "tools/verify"))
+        import render_scenarios as rs
+        import scenario_previz as sp
+        cls.rs, cls.sp = rs, sp
+        cls.gm = (SRC / "Private/StarshipGameMode.cpp").read_text(encoding="utf-8")
+        cls.cam = (SRC / "Private/StarshipCinematicCamera.cpp").read_text(encoding="utf-8")
+        cls.look_cpp = (SRC / "Private/SpaceportLook.cpp").read_text(encoding="utf-8")
+
+    def test_liftoff_follows_the_launch_reference(self):
+        sc = next(s for s in RENDER["scenarios"] if s["id"] == "liftoff_starbase_pad_b")
+        self.assertEqual([s["id"] for s in sc["shots"]], ["engines", "ignition", "rise", "clear_tower", "climb"])
+        self.assertEqual(sc["options"]["Look"], "golden")
+        self.assertIn("launch_golden", LOOK["looks"])
+        self.assertTrue(LOOK["looks"]["launch_golden"]["launchSteam"]["enabled"])
+        self.assertFalse(LOOK["looks"]["launch_golden"]["avenue"]["enabled"])
+        slow = [s for s in sc["shots"] if float(s.get("slowmo", 1)) < 1]
+        self.assertGreaterEqual(len(slow), 3, "liftoff in slow motion")
+        opts = self.rs.shot_options(RENDER, sc, sc["shots"][0], "preview")
+        for key in ("Aim=base", "Focal=24", "Dolly=", "FStop=2.8", "Slowmo=0.25"):
+            self.assertIn(key, opts)
+
+    def test_catches_follow_the_catch_reference(self):
+        for sid in ("booster_catch_starbase_pad_b", "ship_catch_starbase_pad_b"):
+            sc = next(s for s in RENDER["scenarios"] if s["id"] == sid)
+            self.assertTrue(all(s.get("clock") for s in sc["shots"]), sid)
+            self.assertTrue(any(s["cameraOffsetM"][2] >= 145 for s in sc["shots"]), f"{sid}: a shot from atop the tower")
+
+    def test_game_reads_every_shot_option(self):
+        for key in ("Aim", "Focal", "Dolly", "Shake", "FStop", "Slowmo", "Clock"):
+            self.assertIn(f'TEXT("{key}")', self.gm)
+        self.assertIn("SetSyncTimeScale(Slowmo)", self.gm)
+        self.assertIn('LookName == TEXT("golden")', self.gm)
+        for needle in ("FixedFocalMm", "DollyCmPerS", "ShakeAmount", "AimAlong"):
+            self.assertIn(needle, self.cam)
+        self.assertIn("SyncTimeScale * FMath::Max(0.0, Player->GetCurrentTime().AsSeconds())",
+                      (SRC / "Private/StarshipPawn.cpp").read_text(encoding="utf-8"))
+        self.assertIn("Pad.DelugeStartTimeS", self.look_cpp)
+        self.assertIn("ShowsClock()", (SRC / "Private/StarshipHUD.cpp").read_text(encoding="utf-8"))
+
+    def test_slow_motion_and_dolly_in_the_previz_camera(self):
+        tr = self.sp.fly_all(RENDER)["liftoff_starbase_pad_b"]
+        shot = {"id": "t", "shot": "ground", "startAtS": 1.0, "durationS": 2.0, "cameraOffsetM": [10, 0, 2], "fill": 0.4,
+                "slowmo": 0.5, "dollyMs": [1.0, 0.0, 0.0], "focalMm": 35}
+        track = self.sp.camera_track(shot, tr, 30)
+        self.assertAlmostEqual(track[-1][0]["t"], 1.0 + 59 / 30 * 0.5, places=2)
+        self.assertAlmostEqual(track[-1][1].pos[0] - track[0][1].pos[0], 59 / 30, places=3)
+        self.assertEqual(track[10][1].focal_mm, 35)
 
 
 class TestPhotorealLook(unittest.TestCase):

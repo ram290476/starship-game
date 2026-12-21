@@ -100,7 +100,7 @@ transporter. Materials from `tools/unreal/build_look_materials.py`. Details: [Si
 
 ### Render scenarios
 
-Seven scenarios in `Content/Data/RenderScenarios.json` (the six most common plus Louisiana's row), 14 shots, rendered with Movie Render Queue by
+Seven scenarios in `Content/Data/RenderScenarios.json` (the six most common plus Louisiana's row), 22 shots, rendered with Movie Render Queue by
 `zsh tools/mac/render_scenarios.sh`; previz films from live FlightCore by `tools/verify/render_scenario_previews.py`.
 Details: [Render Scenarios](Render-Scenarios).
 

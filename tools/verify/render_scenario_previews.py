@@ -67,6 +67,8 @@ def palette_for(body: str, look: dict | None) -> dict:
                    fog_density=1 / 4500.0, sun=_sun_from_look(look), sun_col=tuple(look["sun"]["color"]),
                    ground=(0.22, 0.24, 0.22), ground2=(0.16, 0.18, 0.15), dusk=True,
                    wet=tuple(look["ground"]["color"]), wet_rough=float(look["ground"]["roughness"]))
+        # A blue zenith means daylight (launch_golden): white sunlit clouds instead of dark dusk banks.
+        pal["golden"] = sky["zenith"][2] > 0.4
     return pal
 
 
@@ -114,12 +116,13 @@ def sky_color(d: np.ndarray, pal: dict, body: str) -> np.ndarray:
             + value_noise(cx_ - 2000, cz_ + 9000, 180.0) * 0.15
         cloud = np.clip((n - 0.42) * 3.2, 0, 1) * (dy > 0.015) * np.clip(dy * 12.0, 0, 1)
         lit = 0.15 + 0.85 * side ** 4
-        cloud_col = (np.array((0.13, 0.13, 0.17), np.float32)[None, None, :] * (1 - lit[..., None])
-                     + np.array((1.0, 0.55, 0.30), np.float32)[None, None, :] * lit[..., None] * 0.85)
+        shade_c, lit_c = ((0.55, 0.60, 0.70), (1.0, 0.86, 0.66)) if pal.get("golden") else ((0.13, 0.13, 0.17), (1.0, 0.55, 0.30))
+        cloud_col = (np.array(shade_c, np.float32)[None, None, :] * (1 - lit[..., None])
+                     + np.array(lit_c, np.float32)[None, None, :] * lit[..., None] * 0.85)
         sky = sky * (1 - cloud[..., None] * 0.8) + cloud_col * cloud[..., None] * 0.8
         az = np.arctan2(d[..., 2], d[..., 0])
         rays = (np.clip(np.sin(az * 38.0) * 0.5 + 0.5, 0, 1) ** 6) * side ** 10 * (dy > 0) * np.clip(0.6 - dy, 0, 1) * 0.25
-        sky += rays[..., None] * sun_col
+        sky += rays[..., None] * sun_col * (0.0 if pal.get("golden") else 1.0)
     glow = (np.clip(cos_sun, 0, 1) ** 2000) * (0.6 if body != "moon" else 0.0) + (cos_sun > 0.99999) * 2.0
     sky += glow[..., None] * sun_col
     if body == "moon":
@@ -223,7 +226,7 @@ def draw_tower(dr, cam, w, h, tower_xz, pad_xz, ht: float, closure: float, arm_y
     """Lattice tower at tower_xz with chopsticks toward the pad at pad_xz (FlightCore x, z), and the pad's mount ring."""
     tx, tz = tower_xz
     px, pz = pad_xz
-    half = 10.0
+    half = 6.0  # 12 m wide (kit_dims tower_width_m)
     legs = [(tx - half, tz - half), (tx + half, tz - half), (tx + half, tz + half), (tx - half, tz + half)]
     steel = (58, 60, 64) if not dusk else (34, 34, 38)
     brace = (70, 72, 76) if not dusk else (44, 43, 46)
@@ -369,7 +372,7 @@ def draw_effects(img: Image.Image, cam, w, h, rec: dict, body: str) -> Image.Ima
         pb, pt = proj(cam, base, lw, lh), proj(cam, tip, lw, lh)
         if pb and pt:
             fpx = cam.focal_px(lw)
-            rb = max(1.0, fpx * width / pb[2])
+            rb = min(lw * 0.08, max(1.0, fpx * width / max(pb[2], 1.0)))  # a plume right by the lens stays in frame
             core = (255, 248, 225) if body != "moon" else (170, 190, 255)
             outer = (255, 150, 60) if body == "earth" else ((255, 170, 90) if body == "mars" else (90, 120, 255))
             for k in range(10):
@@ -387,18 +390,22 @@ def draw_effects(img: Image.Image, cam, w, h, rec: dict, body: str) -> Image.Ima
     # Deluge steam at liftoff, dust kicked up near the ground.
     steam = float(rec.get("deluge", 0.0))
     near_ground = engines > 0 and alt < 60.0 and body != "earth"
-    if steam > 0.02 or (body == "earth" and engines > 0 and alt < 60.0):
-        amount = max(steam, 0.0 if alt > 60 else (1 - alt / 60.0) * 0.5)
+    if steam > 0.02:  # only the launch deluge makes steam; a catch has none
+        amount = steam
         rng = np.random.default_rng(11)
-        for k in range(60):
+        # Steam rolls out across the pad and climbs (Ram's launch reference): many overlapping puffs, larger and
+        # higher the further out they are, lit warmer on top.
+        for k in range(150):
             a = rng.uniform(0, 2 * math.pi)
-            r = rng.uniform(10, 30 + 90 * amount)
-            y = rng.uniform(4, 10 + 40 * amount)
+            r = rng.uniform(10, 30 + 140 * amount)
+            y = rng.uniform(3, 8 + (25 + r * 0.35) * amount)
             p = proj(cam, (r * math.cos(a), y, r * math.sin(a)), lw, lh)
-            if p:
-                rr = cam.focal_px(lw) * rng.uniform(8, 14 + 16 * amount) / p[2]
-                shade = int(rng.uniform(205, 245))
-                ds.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr], fill=(shade, shade, shade - 2, int(90 * amount)))
+            if p and p[2] > 25.0:  # puffs right by the lens would fill the frame with one flat disc
+                rr = min(lw * 0.12, cam.focal_px(lw) * rng.uniform(8, 16 + 26 * amount) / p[2])
+                shade = int(rng.uniform(200, 248))
+                warm = int(min(12, y / 6))
+                ds.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr],
+                           fill=(min(255, shade + warm), shade, max(0, shade - 4 - warm), int(110 * amount)))
     if near_ground:
         dust = (1 - alt / 60.0)
         tint = (150, 110, 80) if body == "mars" else (150, 150, 152)
@@ -448,7 +455,8 @@ def scene_context(sc: dict) -> dict:
     if sc["id"] in _SCENES:
         return _SCENES[sc["id"]]
     body = sp.body_of(sc)
-    look = sl.load_look() if body == "earth" and sc["options"].get("Look", "dusk") != "day" else None
+    look_name = sc["options"].get("Look", "dusk")
+    look = sl.load_look(look_name) if body == "earth" and look_name != "day" else None
     ctx = {"body": body, "look": look, "pal": palette_for(body, look), "shore": None, "origin": (0.0, 0.0),
            "layout": None, "pads": [], "flown": None}
     if body == "earth":
@@ -481,7 +489,7 @@ def dress_masks(ctx: dict) -> dict | None:
     pads = [(to_fc(ctx, p.pos)[0], to_fc(ctx, p.pos)[2]) for p in ctx["pads"]]
     a, b = to_fc(ctx, lay.avenue_a), to_fc(ctx, lay.avenue_b)
     return {"pads": pads, "apron_r": float(ctx["look"]["ground"]["apronRadiusM"]),
-            "avenue": ((a[0], a[2]), (b[0], b[2]), lay.avenue_width)}
+            "avenue": ((a[0], a[2]), (b[0], b[2]), lay.avenue_width) if ctx["look"]["avenue"].get("enabled", True) else None}
 
 
 def stack_recs(base_fc) -> list[dict]:
@@ -499,16 +507,17 @@ def collect_lights(ctx: dict, t: float) -> list[tuple]:
         return []
     out = []
     av, tl = look["avenue"], look["towerLights"]
+    day = 0.3 if look["sky"]["zenith"][2] > 0.4 else 1.0  # lights read far weaker against a daylight sky
     for p in lay.edge_lights:
         out.append((to_fc(ctx, p, 0.3), tuple(av["edgeLightColor"]), 0.5, 1.0, True))
     for (p0, p1) in lay.centre_dashes[::2]:
         mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
         out.append((to_fc(ctx, mid, 0.05), tuple(av["centreLineColor"]), 0.35, 0.35, False))
     for (x, y, hgt) in lay.work_lights:
-        out.append((to_fc(ctx, (x, y), hgt), tuple(tl["workColor"]), 1.1, 1.0, True))
+        out.append((to_fc(ctx, (x, y), hgt), tuple(tl["workColor"]), 1.1 * day, day, True))
     on = (t * float(tl["beaconBlinkHz"])) % 1.0 < 0.3
     for (x, y, hgt) in lay.beacons:
-        out.append((to_fc(ctx, (x, y), hgt), tuple(tl["beaconColor"]), 1.6, 1.4 if on else 0.15, True))
+        out.append((to_fc(ctx, (x, y), hgt), tuple(tl["beaconColor"]), 1.6 * max(day, 0.5), (1.4 if on else 0.15) * day, True))
     hl = tuple(look["serviceVehicles"]["headlightColor"])
     for v in lay.vehicles:
         for s_ in (-1, 1):
@@ -538,9 +547,9 @@ def draw_lights(img: Image.Image, cam, w: int, h: int, lights: list, wet: bool) 
         if not p or p[2] > 9000 or not (-50 <= p[0] <= w + 50 and -50 <= p[1] <= h + 50):
             continue
         col = tuple(int(min(255, 255 * c * strength)) for c in rgb)
-        r = max(0.8, f_full * size / p[2])
+        r = min(w * 0.006, max(0.8, f_full * size / p[2]))  # a light close to the lens stays a point
         dc.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=col)
-        rq = max(1.2, f_q * size * 4.0 / p[2])
+        rq = min(lw * 0.025, max(1.2, f_q * size * 4.0 / p[2]))
         pq = (p[0] / q, p[1] / q)
         dh.ellipse([pq[0] - rq, pq[1] - rq, pq[0] + rq, pq[1] + rq], fill=tuple(int(c * 0.6) for c in col))
         if wet and reflects and pos[1] > 0.1:
