@@ -390,8 +390,8 @@ def draw_effects(img: Image.Image, cam, w, h, rec: dict, body: str) -> Image.Ima
     # Deluge steam at liftoff, dust kicked up near the ground.
     steam = float(rec.get("deluge", 0.0))
     near_ground = engines > 0 and alt < 60.0 and body != "earth"
-    if steam > 0.02 or (body == "earth" and engines > 0 and alt < 60.0):
-        amount = max(steam, 0.0 if alt > 60 else (1 - alt / 60.0) * 0.5)
+    if steam > 0.02:  # only the launch deluge makes steam; a catch has none
+        amount = steam
         rng = np.random.default_rng(11)
         # Steam rolls out across the pad and climbs (Ram's launch reference): many overlapping puffs, larger and
         # higher the further out they are, lit warmer on top.

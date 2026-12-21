@@ -285,15 +285,14 @@
           "startAtS": 408,
           "durationS": 10,
           "cameraOffsetM": [
-            -45,
-            -10,
-            105
+            -200,
+            -70,
+            100
           ],
-          "fill": 0.42,
-          "focalMm": 30,
+          "fill": 0.55,
           "slowmo": 0.6,
           "clock": true,
-          "note": "Level with the arms, close beside the tower, as they close on the booster, slow motion (Ram's catch reference (X post by @Prograde_Space, Dec 20, 2026))."
+          "note": "Level with the arms, from the tower's side, as they close on the booster, slow motion (Ram's catch reference, X post by @Prograde_Space, Dec 20, 2026)."
         },
         {
           "id": "held",
@@ -301,13 +300,11 @@
           "startAtS": 414.5,
           "durationS": 4,
           "cameraOffsetM": [
-            -60,
-            15,
-            110
+            -200,
+            70,
+            95
           ],
-          "fill": 0.42,
-          "aim": "base",
-          "focalMm": 50,
+          "fill": 0.55,
           "clock": true,
           "note": "The booster held in the arms, engines still glowing (the hold shot of Ram's catch reference (X post by @Prograde_Space, Dec 20, 2026))."
         }
