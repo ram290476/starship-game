@@ -1577,7 +1577,7 @@ class TestLaunchReferences(unittest.TestCase):
         slow = [s for s in sc["shots"] if float(s.get("slowmo", 1)) < 1]
         self.assertGreaterEqual(len(slow), 3, "liftoff in slow motion")
         opts = self.rs.shot_options(RENDER, sc, sc["shots"][0], "preview")
-        for key in ("Aim=base", "Focal=24", "Dolly=", "FStop=2.8", "Slowmo=0.15"):
+        for key in ("Aim=base", "Focal=24", "Dolly=", "FStop=2.8", "Slowmo=0.25"):
             self.assertIn(key, opts)
 
     def test_catches_follow_the_catch_reference(self):

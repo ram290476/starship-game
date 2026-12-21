@@ -372,7 +372,7 @@ def draw_effects(img: Image.Image, cam, w, h, rec: dict, body: str) -> Image.Ima
         pb, pt = proj(cam, base, lw, lh), proj(cam, tip, lw, lh)
         if pb and pt:
             fpx = cam.focal_px(lw)
-            rb = max(1.0, fpx * width / pb[2])
+            rb = min(lw * 0.08, max(1.0, fpx * width / max(pb[2], 1.0)))  # a plume right by the lens stays in frame
             core = (255, 248, 225) if body != "moon" else (170, 190, 255)
             outer = (255, 150, 60) if body == "earth" else ((255, 170, 90) if body == "mars" else (90, 120, 255))
             for k in range(10):
@@ -400,8 +400,8 @@ def draw_effects(img: Image.Image, cam, w, h, rec: dict, body: str) -> Image.Ima
             r = rng.uniform(10, 30 + 140 * amount)
             y = rng.uniform(3, 8 + (25 + r * 0.35) * amount)
             p = proj(cam, (r * math.cos(a), y, r * math.sin(a)), lw, lh)
-            if p and p[2] > 1.0:
-                rr = cam.focal_px(lw) * rng.uniform(8, 16 + 26 * amount) / p[2]
+            if p and p[2] > 25.0:  # puffs right by the lens would fill the frame with one flat disc
+                rr = min(lw * 0.12, cam.focal_px(lw) * rng.uniform(8, 16 + 26 * amount) / p[2])
                 shade = int(rng.uniform(200, 248))
                 warm = int(min(12, y / 6))
                 ds.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr],
