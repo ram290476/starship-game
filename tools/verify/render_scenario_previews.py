@@ -507,16 +507,17 @@ def collect_lights(ctx: dict, t: float) -> list[tuple]:
         return []
     out = []
     av, tl = look["avenue"], look["towerLights"]
+    day = 0.3 if look["sky"]["zenith"][2] > 0.4 else 1.0  # lights read far weaker against a daylight sky
     for p in lay.edge_lights:
         out.append((to_fc(ctx, p, 0.3), tuple(av["edgeLightColor"]), 0.5, 1.0, True))
     for (p0, p1) in lay.centre_dashes[::2]:
         mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
         out.append((to_fc(ctx, mid, 0.05), tuple(av["centreLineColor"]), 0.35, 0.35, False))
     for (x, y, hgt) in lay.work_lights:
-        out.append((to_fc(ctx, (x, y), hgt), tuple(tl["workColor"]), 1.1, 1.0, True))
+        out.append((to_fc(ctx, (x, y), hgt), tuple(tl["workColor"]), 1.1 * day, day, True))
     on = (t * float(tl["beaconBlinkHz"])) % 1.0 < 0.3
     for (x, y, hgt) in lay.beacons:
-        out.append((to_fc(ctx, (x, y), hgt), tuple(tl["beaconColor"]), 1.6, 1.4 if on else 0.15, True))
+        out.append((to_fc(ctx, (x, y), hgt), tuple(tl["beaconColor"]), 1.6 * max(day, 0.5), (1.4 if on else 0.15) * day, True))
     hl = tuple(look["serviceVehicles"]["headlightColor"])
     for v in lay.vehicles:
         for s_ in (-1, 1):
@@ -546,9 +547,9 @@ def draw_lights(img: Image.Image, cam, w: int, h: int, lights: list, wet: bool) 
         if not p or p[2] > 9000 or not (-50 <= p[0] <= w + 50 and -50 <= p[1] <= h + 50):
             continue
         col = tuple(int(min(255, 255 * c * strength)) for c in rgb)
-        r = max(0.8, f_full * size / p[2])
+        r = min(w * 0.006, max(0.8, f_full * size / p[2]))  # a light close to the lens stays a point
         dc.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=col)
-        rq = max(1.2, f_q * size * 4.0 / p[2])
+        rq = min(lw * 0.025, max(1.2, f_q * size * 4.0 / p[2]))
         pq = (p[0] / q, p[1] / q)
         dh.ellipse([pq[0] - rq, pq[1] - rq, pq[0] + rq, pq[1] + rq], fill=tuple(int(c * 0.6) for c in col))
         if wet and reflects and pos[1] > 0.1:
