@@ -169,6 +169,8 @@ def mat_volume(name, density, color=(0.95, 0.95, 0.97), scale=0.06, anisotropy=0
         vol.inputs["Emission Strength"].default_value = emission[1]
     tc = nt.nodes.new("ShaderNodeTexCoord")
     noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.noise_dimensions = "4D"                       # W is animated in the film so the steam billows
+    m["noise_node"] = noise.name
     noise.inputs["Scale"].default_value = scale * 100.0
     noise.inputs["Detail"].default_value = 8.0
     noise.inputs["Roughness"].default_value = 0.6
@@ -189,6 +191,79 @@ def mat_volume(name, density, color=(0.95, 0.95, 0.97), scale=0.06, anisotropy=0
     nt.links.new(grad.outputs["Fac"], mul.inputs[1])
     nt.links.new(mul.outputs["Value"], vol.inputs["Density"])
     nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
+    return m
+
+
+def mat_plume_volume(name="PlumeVolume", strength=6.0, smoke=0.015):
+    """Raptor exhaust as glowing gas: white-hot at the nozzles, yellow then orange down the column, fading to a thin
+    smoke at the far end; turbulent noise breaks up the glow. Generated Z is 1 at the nozzles and 0 at the far end."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    nt, out = _nodes(m)
+    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+    vol.inputs["Color"].default_value = (0.55, 0.52, 0.5, 1)
+    vol.inputs["Anisotropy"].default_value = 0.2
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    col = nt.nodes.new("ShaderNodeValToRGB")          # colour along the column
+    els = col.color_ramp.elements
+    els[0].position, els[0].color = 0.0, (0.55, 0.12, 0.02, 1)
+    els[1].position, els[1].color = 1.0, (1.0, 0.97, 0.9, 1)
+    for pos, c in ((0.4, (1.0, 0.3, 0.04, 1)), (0.75, (1.0, 0.6, 0.2, 1))):
+        e = els.new(pos)
+        e.color = c
+    nt.links.new(sep.outputs["Z"], col.inputs["Fac"])
+    nt.links.new(col.outputs["Color"], vol.inputs["Emission Color"])
+    # Strength: high at the nozzles, falling off along the column, broken up by noise.
+    fall = nt.nodes.new("ShaderNodeMath")
+    fall.operation = "POWER"
+    fall.inputs[1].default_value = 2.2
+    nt.links.new(sep.outputs["Z"], fall.inputs[0])
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.noise_dimensions = "4D"
+    noise.inputs["Scale"].default_value = 3.0
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.55
+    nt.links.new(tc.outputs["Generated"], noise.inputs["Vector"])
+    nmap = nt.nodes.new("ShaderNodeMapRange")
+    nmap.inputs["From Min"].default_value = 0.3
+    nmap.inputs["From Max"].default_value = 0.7
+    nmap.inputs["To Min"].default_value = 0.35
+    nmap.inputs["To Max"].default_value = 1.0
+    nt.links.new(noise.outputs["Fac"], nmap.inputs["Value"])
+    # Radial falloff: brightest on the axis, soft at the edge (Generated X/Y centred on 0.5).
+    rad = nt.nodes.new("ShaderNodeVectorMath")
+    rad.operation = "DISTANCE"
+    rad.inputs[1].default_value = (0.5, 0.5, 0.0)
+    flat = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(sep.outputs["X"], flat.inputs["X"])
+    nt.links.new(sep.outputs["Y"], flat.inputs["Y"])
+    nt.links.new(flat.outputs["Vector"], rad.inputs[0])
+    edge = nt.nodes.new("ShaderNodeMapRange")
+    edge.inputs["From Min"].default_value = 0.5
+    edge.inputs["From Max"].default_value = 0.05
+    nt.links.new(rad.outputs["Value"], edge.inputs["Value"])
+    m1 = nt.nodes.new("ShaderNodeMath")
+    m1.operation = "MULTIPLY"
+    nt.links.new(fall.outputs["Value"], m1.inputs[0])
+    nt.links.new(nmap.outputs["Result"], m1.inputs[1])
+    m2 = nt.nodes.new("ShaderNodeMath")
+    m2.operation = "MULTIPLY"
+    nt.links.new(m1.outputs["Value"], m2.inputs[0])
+    nt.links.new(edge.outputs["Result"], m2.inputs[1])
+    m3 = nt.nodes.new("ShaderNodeMath")
+    m3.operation = "MULTIPLY"
+    m3.inputs[1].default_value = strength
+    nt.links.new(m2.outputs["Value"], m3.inputs[0])
+    nt.links.new(m3.outputs["Value"], vol.inputs["Emission Strength"])
+    # Thin smoke so the column has body where the glow fades.
+    dens = nt.nodes.new("ShaderNodeMath")
+    dens.operation = "MULTIPLY"
+    dens.inputs[1].default_value = smoke
+    nt.links.new(edge.outputs["Result"], dens.inputs[0])
+    nt.links.new(dens.outputs["Value"], vol.inputs["Density"])
+    nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
+    m["noise_node"] = noise.name                        # the film animates its W to make the flame churn
     return m
 
 
@@ -438,20 +513,26 @@ def build_tower(arm_z=100.0, closure=0.0, lights_day=True):
     corners = [(tx - hw, ty - hw), (tx + hw, ty - hw), (tx + hw, ty + hw), (tx - hw, ty + hw)]
     for (x, y) in corners:
         beam(st, (x, y, 0), (x, y, h), 1.1)
-    level = 9.0
+    level = 4.5                                             # one bay; the real tower's modules have bracing at this pitch
     z = 0.0
+    bay = 0
     while z < h - 0.1:
         z1 = min(h, z + level)
         for i in range(4):
             (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 4]
-            beam(st, (x0, y0, z1), (x1, y1, z1), 0.7)
-            beam(st, (x0, y0, z), (x1, y1, z1), 0.35)       # X bracing on every face
-            beam(st, (x1, y1, z), (x0, y0, z1), 0.35)
-            for k in (1, 2):                                # secondary verticals
-                f = k / 3
-                beam(st, (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, z), (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, z1), 0.3)
-        box(st, (tx, ty, z1), (w - 1.0, w - 1.0, 0.25))     # deck
+            beam(st, (x0, y0, z1), (x1, y1, z1), 0.55 if bay % 2 else 0.75)
+            for k in range(3):                              # three panels per face, each X-braced
+                fa, fb = k / 3, (k + 1) / 3
+                pa = (x0 + (x1 - x0) * fa, y0 + (y1 - y0) * fa)
+                pb = (x0 + (x1 - x0) * fb, y0 + (y1 - y0) * fb)
+                beam(st, (*pa, z), (*pb, z1), 0.18)
+                beam(st, (*pb, z), (*pa, z1), 0.18)
+                if k:
+                    beam(st, (*pa, z), (*pa, z1), 0.28)     # secondary verticals
+        if bay % 4 == 3:
+            box(st, (tx, ty, z1), (w - 1.0, w - 1.0, 0.2))  # deck every 18 m
         z = z1
+        bay += 1
     # Crown and lightning mast, elevator and stair tower on the back face.
     box(st, (tx, ty, h + 3.0), (w + 1.0, w + 1.0, 6.0))
     beam(st, (tx, ty, h + 6), (tx, ty, h + 22), 0.6)
@@ -592,15 +673,13 @@ def build_plume(vehicle_base, engines, length, throttle=1.0, sea_level=True):
                 bmesh.ops.create_uvsphere(diamond_bm, u_segments=12, v_segments=6, radius=0.3,
                                           matrix=Matrix.Translation(c) @ Matrix.Diagonal((1.0, 1.0, 1.6, 1.0)))
     cluster_r = max(math.hypot(e[0], e[1]) for e in engines) + 0.7
-    lathe(env_bm, [(cluster_r, 0.0), (cluster_r * 1.35, -length * 0.15), (cluster_r * 2.1, -length * 0.5),
-                   (cluster_r * 3.2, -length)], (bx, by, bz), 48, cap_bottom=True)
-    # Inner white-hot column where the 33 cores merge, before the flame turns orange.
-    lathe(env_bm2 := bmesh.new(), [(cluster_r * 0.95, 0.0), (cluster_r * 1.1, -length * 0.12),
-                                   (cluster_r * 1.2, -length * 0.35), (cluster_r * 0.6, -length * 0.55)],
-          (bx, by, bz), 40, cap_bottom=True)
-    objs = [new_obj("PlumeCores", core_bm, mat_emit("PlumeCore", (1.0, 0.93, 0.80), 120 * throttle, soft=0.35)),
-            new_obj("PlumeEnvelope", env_bm, mat_emit("PlumeEnv", (1.0, 0.45, 0.12), 55 * throttle, soft=0.45)),
-            new_obj("PlumeInner", env_bm2, mat_emit("PlumeInner", (1.0, 0.86, 0.66), 90 * throttle, soft=0.4))]
+    # The column of glowing gas the 33 jets merge into: widens with length (under-expanded at sea level).
+    lathe(env_bm, [(cluster_r * 0.98, -0.2), (cluster_r * 1.3, -length * 0.12), (cluster_r * 1.9, -length * 0.45),
+                   (cluster_r * 2.8, -length * 0.8), (cluster_r * 3.1, -length)], (bx, by, bz), 40,
+          cap_bottom=True, cap_top=True)
+    bmesh.ops.recalc_face_normals(env_bm, faces=env_bm.faces[:])
+    objs = [new_obj("PlumeCores", core_bm, mat_emit("PlumeCore", (1.0, 0.88, 0.70), 45 * throttle, soft=0.35)),
+            new_obj("PlumeEnvelope", env_bm, mat_plume_volume("PlumeVolume", 0.9 * throttle), False)]
     if sea_level:
         objs.append(new_obj("MachDiamonds", diamond_bm, mat_emit("Diamond", (1.0, 0.85, 0.6), 160 * throttle)))
     # The plume lights everything around it.
@@ -686,11 +765,18 @@ def shot_engines():
     build_mount()
     build_booster(base=(0, 0, MOUNT_H + 0.6))
     build_ground()
-    for (x, y, e) in ((6, 4, 1.0e6), (-6, -3, 8e5), (0, -7, 6e5)):   # work lights under the mount
+    for (x, y, e) in ((6, 4, 2.5e5), (-6, -3, 2e5), (0, -7, 1.5e5)):   # work lights under the mount
         L = bpy.data.objects.new("Work", bpy.data.lights.new("Work", "POINT"))
         L.data.energy = e
         L.data.color = (0.75, 0.85, 1.0)
         L.location = (x, y, MOUNT_H - 6)
+        bpy.context.collection.objects.link(L)
+    for (x, y, _) in booster_layout():                             # start-up glow inside every bell
+        L = bpy.data.objects.new("Ignite", bpy.data.lights.new("Ignite", "POINT"))
+        L.data.energy = 150.0
+        L.data.color = (1.0, 0.55, 0.25)
+        L.data.shadow_soft_size = 0.25
+        L.location = (x, y, MOUNT_H + 0.6 + 1.6)
         bpy.context.collection.objects.link(L)
     camera((2.0, -2.8, MOUNT_H - 4.5), (0.0, 0.6, MOUNT_H + 2.0), 18, 4.0)
 
@@ -794,6 +880,94 @@ SHOTS = {"engines": shot_engines, "booster_aft": shot_booster_aft, "ship_engines
          "clear_tower": shot_clear_tower, "booster_catch": shot_booster_catch, "ship_catch": shot_ship_catch}
 
 
+# --- Liftoff film -------------------------------------------------------------------------------------------------------
+LIFTOFF_S = 2.0          # engines light at t = 0, the stack leaves the mount at 2 s (game assumption from flights)
+LIFTOFF_ACCEL = 4.5      # m/s^2 net upward early in the climb: clears the 145 m tower about 8 s after liftoff
+
+FILM_SHOTS = [
+    # name, start s, end s, camera position, look-at (None: follow the stack), lens mm
+    ("ignition", 0.0, 3.5, (-110, -125, 1.6), (0, 0, 40), 35),
+    ("rise", 2.5, 6.5, (-150, -125, 14.0), None, 28),
+    ("clear_tower", 6.0, 11.0, (-170, -150, 3.0), None, 22),
+]
+
+
+def liftoff_height(t: float) -> float:
+    """Height of the stack's base above its rest on the mount at time t (s after ignition)."""
+    return 0.0 if t <= LIFTOFF_S else 0.5 * LIFTOFF_ACCEL * (t - LIFTOFF_S) ** 2
+
+
+def build_liftoff_set():
+    """The liftoff scene with the stack (booster, ship, plume) under one empty that the film moves."""
+    build_world(10, 40, 1.0)
+    build_ground(wet=1.0)
+    build_tower(arm_z=MOUNT_H + 80)
+    build_mount()
+    rest = (0, 0, MOUNT_H + 0.6)
+    stack = bpy.data.objects.new("Stack", None)
+    bpy.context.collection.objects.link(stack)
+    stack.location = rest
+    booster = build_booster(base=(0, 0, 0))
+    ship = build_ship(base=(0, 0, VEHICLE["booster_h"]))
+    plume_root = bpy.data.objects.new("Plume", None)
+    bpy.context.collection.objects.link(plume_root)
+    for o in build_plume((0, 0, 0), booster_layout(), 60.0, 1.0):
+        o.parent = plume_root
+    for o in (booster, ship, plume_root):
+        o.parent = stack
+    steam = build_steam((0, 0, 0), 18, seed=5, density=0.42, lit_from_below=1.2)
+    for o in steam:
+        o["full_scale"] = tuple(o.scale)
+        o["full_loc"] = tuple(o.location)
+    aim = bpy.data.objects.new("Aim", None)
+    bpy.context.collection.objects.link(aim)
+    return stack, plume_root, steam, aim, rest
+
+
+def pose_liftoff(t, stack, plume_root, steam, aim, rest):
+    h = liftoff_height(t)
+    stack.location = (rest[0], rest[1], rest[2] + h)
+    # Engines start over about 1.5 s, then the plume reaches down to the ground and beyond as the stack climbs.
+    grow = min(1.0, max(0.05, t / 1.5))
+    plume_root.scale = (1.0, 1.0, grow * max(1.0, (h + 40.0) / 60.0))
+    for i, o in enumerate(steam):
+        k = min(1.0, max(0.15, (t - 0.3 - 0.08 * i) / 3.5))       # the deluge steam rolls out from the mount
+        fs, fl = o["full_scale"], o["full_loc"]
+        o.scale = tuple(v * k for v in fs)
+        o.location = (fl[0] * (0.5 + 0.5 * k), fl[1] * (0.5 + 0.5 * k), fl[2] * k + 0.5 * t)
+    for mat_name, speed in (("Steam", 0.15), ("PlumeVolume", 1.5)):
+        m = bpy.data.materials.get(mat_name)
+        if m and "noise_node" in m:
+            m.node_tree.nodes[m["noise_node"]].inputs["W"].default_value = t * speed
+    aim.location = (0.0, 0.0, rest[2] + h + 25.0)
+
+
+def render_film(out_dir: Path, res, samples, fps, shots=None):
+    """Frames for each film shot into out_dir/<shot>/0001.png ... (encode with ffmpeg)."""
+    clear()
+    stack, plume_root, steam, aim, rest = build_liftoff_set()
+    setup_render(res, samples)
+    sc = bpy.context.scene.cycles
+    sc.volume_step_rate = 12.0        # coarser volume steps: about 3x faster on the steam, soft enough for motion
+    sc.volume_max_steps = 256
+    for name, t0, t1, pos, look, lens in FILM_SHOTS:
+        if shots and name not in shots:
+            continue
+        d = out_dir / name
+        d.mkdir(parents=True, exist_ok=True)
+        n = int(round((t1 - t0) * fps))
+        for f in range(n):
+            t = t0 + f / fps
+            pose_liftoff(t, stack, plume_root, steam, aim, rest)
+            camera(pos, look if look else tuple(aim.location), lens)
+            path = d / f"{f + 1:04d}.png"
+            if path.exists():
+                continue                                  # resume an interrupted render
+            bpy.context.scene.render.filepath = str(path.resolve())
+            bpy.ops.render.render(write_still=True)
+            print(f"= {path}", flush=True)
+
+
 def export_vehicles(out_dir: Path):
     """GLBs for Unreal: +Z up, base at Z=0, metres (tools/unreal/import_vehicles.py)."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -811,11 +985,16 @@ def main(argv):
     ap.add_argument("--samples", type=int, default=128)
     ap.add_argument("--res", default="1280x720")
     ap.add_argument("--export", type=Path, default=None)
+    ap.add_argument("--film", type=Path, default=None, help="render the liftoff film's frames into this folder")
+    ap.add_argument("--fps", type=int, default=24)
     a = ap.parse_args(argv)
+    res = tuple(int(v) for v in a.res.split("x"))
+    if a.film:
+        render_film(a.film, res, a.samples, a.fps, None if a.shot == "all" else a.shot.split(","))
+        return
     if a.export:
         export_vehicles(a.export)
         return
-    res = tuple(int(v) for v in a.res.split("x"))
     a.out.mkdir(parents=True, exist_ok=True)
     for name in (SHOTS if a.shot == "all" else a.shot.split(",")):
         clear()
