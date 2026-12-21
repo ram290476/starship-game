@@ -71,6 +71,11 @@ struct STARSHIPLANDING_API FSpaceportLook
 	float FloodRadiusM = 160.f;
 	float LightScattering = 3.f;   // volumetric scattering intensity of the look's lights
 	bool bFloodShadows = true;     // floods cast shadows (and light shafts) through the haze
+	// Lights on the tower's four corners every WorkSpacingM, and red obstruction beacons on the corners every
+	// BeaconEveryM (Ram's catch reference shows the tower lit this way).
+	bool bCornerLights = true;
+	float TowerWidthM = 12.f;
+	float BeaconEveryM = 40.f;
 	// Avenue.
 	float AvenueOffsetM = 110.f;
 	float AvenueWidthM = 40.f;
@@ -80,11 +85,19 @@ struct STARSHIPLANDING_API FSpaceportLook
 	FLinearColor CentreLineColor = FLinearColor(1.f, 0.72f, 0.18f);
 	float CentreDashM = 6.f;
 	float CentreGapM = 6.f;
+	bool bAvenue = true;
 	// Vehicles.
 	int32 VehiclesPerPad = 2;
 	FLinearColor HeadlightColor = FLinearColor(1.f, 0.96f, 0.88f);
 	bool bTransporter = true;
 	float TransporterSpeedMs = 3.f;
+	// Launch steam: the deluge turns to steam at ignition and billows out across the pad (Ram's launch reference).
+	bool bLaunchSteam = false;
+	int32 LaunchSteamVolumes = 10;
+	float LaunchSteamRadiusM = 45.f;
+	float LaunchSteamSpreadM = 120.f;
+	float LaunchSteamGrowS = 8.f;
+	float LaunchSteamDensity = 2.f;
 	FLinearColor TransporterLightColor = FLinearColor(1.f, 0.55f, 0.15f);
 
 	// Loads a look from Content/Data/SiteLook.json; an empty name loads the file's "default" look.
@@ -113,6 +126,8 @@ private:
 	void AddStack(USceneComponent* Parent, const FVector& BaseCm, bool bVapourHere);
 	bool AddVehicleMesh(USceneComponent* Parent, const FVector& BaseCm, const TCHAR* MeshPath, double HeightM);
 	void AddVapour(USceneComponent* Parent, const FVector& LocCm);
+	USceneComponent* MakeFogVolume(USceneComponent* Parent, const FVector& LocCm, double RadiusM, float Density);
+	void TickLaunchSteam();
 	UPointLightComponent* AddPointLight(const FVector& LocCm, const FLinearColor& Color, float IntensityCd, float RadiusM);
 
 	FSpaceportLook Look;
@@ -128,5 +143,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> StackStaticMeshes;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> VapourVolumes;
 	int32 StacksBuilt = 0;
+	FVector FlownPadCm = FVector::ZeroVector;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> SteamVolumes;
+	TArray<FVector> SteamDirs;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mids;
 };

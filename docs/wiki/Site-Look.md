@@ -64,3 +64,12 @@ None of the Unreal side has been built or run here (no Unreal in this environmen
 mini: the overall exposure and light intensities (starting values, tune in `SiteLook.json`), the vapour volumes' size
 (the code assumes a local fog volume is 5 m in radius at scale 1), how the textures tile, and the cost of the lights
 (about 3 movable lights per tower plus shadowed floods, 30 at Louisiana) and of the `film` preset.
+
+## Launch look (`launch_golden`)
+
+`?Look=golden` picks the golden-hour light from Ram's launch reference (an X post by @farzyness, Dec 20, 2026): a
+sun 8° up behind the tower as seen from the ignition camera, blue sky, a wetter pad, only the launching stack, no
+avenue, transporter or service vehicles, and white tower lights. Both looks have `launchSteam`: local fog volumes
+around the flown pad that appear when the flight's deluge starts and roll outward over about 7 to 8 s. Both looks
+also light the tower the way Ram's catch reference (an X post by @Prograde_Space, Dec 20, 2026) shows it: lights on
+the four corners every 30 m and red corner beacons every 40 m.

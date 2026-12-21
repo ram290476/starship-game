@@ -7,10 +7,10 @@ itself. Data: [`Content/Data/RenderScenarios.json`](https://github.com/ram290476
 
 | Scenario | Level | Shots | Status | Why it is here |
 |---|---|---|---|---|
-| `liftoff_starbase_pad_b` | `L_Starbase` | ignition (ground, 360 m), climb (ground, 2.8 km) | flown | Every flight starts here; Starlink V3 launches are the most common mission |
-| `louisiana_row_liftoff` | `L_StarbaseLouisiana` | avenue (looking down the row), across the water (from the marsh) | planned | Ram's reference for Louisiana: the lit row of stacked pads at dusk |
-| `booster_catch_starbase_pad_b` | `L_Starbase` | landing burn (ground, 1.4 km), catch (tower level) | flown | Booster catches on most flights since Flight 5 |
-| `ship_catch_starbase_pad_b` | `L_Starbase` | belly flop (ground, 1.1 km), catch (tower level) | planned | Pad B is the only tower described as able to catch a ship |
+| `liftoff_starbase_pad_b` | `L_Starbase` | engines (close), ignition (low across the pad), rise (beside the booster), clear tower, climb; golden-hour look | flown | Every flight starts here; Starlink V3 launches are the most common mission |
+| `louisiana_row_liftoff` | `L_StarbaseLouisiana` | ignition, rise, avenue (looking down the row), across the water (from the marsh) | planned | Ram's reference for Louisiana: the lit row of stacked pads at dusk |
+| `booster_catch_starbase_pad_b` | `L_Starbase` | landing burn (ground), from the tower (looking down), catch (beside the arms, slow motion), held | flown | Booster catches on most flights since Flight 5 |
+| `ship_catch_starbase_pad_b` | `L_Starbase` | belly flop (ground), from the tower, catch from above (slow motion) | planned | Pad B is the only tower described as able to catch a ship |
 | `tanker_booster_catch_lc39a` | `L_LC39A` | descent (ground), catch (tower level) | planned | Tanker flights are the most numerous launches of a Moon campaign |
 | `moon_crew_landing` | `L_Moon` | descent (surface, wide), touchdown (surface) | planned | The landing Starship HLS is contracted for |
 | `mars_crew_landing` | `L_Mars` | descent (surface, wide), touchdown (surface) | conceptual | The game's farthest destination |
@@ -21,6 +21,36 @@ they play as a timeline panel with no 3D scene, so there is nothing for a camera
 Each shot is one Unreal run. The level opens with the game's URL options, the flight is stepped to the shot's start
 time at FlightCore's fixed 120 Hz on autopilot, and `AStarshipCinematicCamera` follows the vehicle from the shot's
 position with the named preset (`ground`, `tower`, `surface`).
+
+## Matched to Ram's references (Dec 21, 2026)
+
+Two videos Ram sent, watched without signing in to X:
+
+* **Launch** ([@farzyness, Dec 20, 2026](https://x.com/farzyness/status/2134648967178686687)): fast cuts of a few
+  seconds each; close on the engine bells, a low shot across the wet pad as water cannons spray and steam rolls out
+  both sides with a low sun behind the tower, a camera beside the booster panning up as it lifts through the steam,
+  and a low view as the stack clears the tower against a blue sky. Golden-hour light.
+* **Catches** ([@Prograde_Space, Dec 20, 2026](https://x.com/Prograde_Space/status/2134688527665201175)): cameras on
+  and above the tower looking down at the booster and ship coming in, slow heavy motion, the booster held with its
+  engines glowing, a mission clock in the corner, and a tower lit with white lights on its corners and red beacons.
+
+| From the references | In the game |
+|---|---|
+| Shot order and pacing | `liftoff_starbase_pad_b` is engines, ignition, rise, clear tower, climb (about 28 s); Louisiana opens with ignition and rise |
+| Close-ups and fixed lenses | `aim` (base, center, nose) and `focalMm` per shot |
+| Slow push-ins | `dollyMs` drifts the camera |
+| Slow motion | `slowmo`: the flight runs at that fraction of the film's speed (0.25 to 0.6 on the launch and catch shots) |
+| Camera shake near the engines | `shake`, strongest within about 150 m of the plume |
+| Shallow focus | `fStop` |
+| Golden-hour light | `?Look=golden`: the `launch_golden` look (low sun behind the tower, blue sky, wet pad, no avenue) |
+| Steam rolling out at ignition | `launchSteam` in the look: local fog volumes around the pad that grow from the flight's own deluge start |
+| Cameras on and above the tower | tower-top and top-down shots on both catches |
+| Mission clock | `clock`: `T+hh:mm:ss` in the corner with the HUD hidden |
+| Tower lights | white (golden) or amber (dusk) lights on the tower's four corners every 30 m, red corner beacons every 40 m |
+
+Not matched yet: the gauge insert and the hot-staging shot in space (the mission timeline has no 3D scene yet), the
+day-to-night time-lapse, the tower's own geometry detail (the tower comes from the kit in `tools/kit`; its truss is
+not yet as fine as the reference's), and the Niagara plume's look, which still needs judging in an Unreal render.
 
 ## Rendering on the Mac mini
 
@@ -65,7 +95,14 @@ Output: `/Volumes/backuphome/starship/refs/video/renders/<preset>/<scenario>.mp4
 | `?Quality=cine` | starts in the Cinematic render preset (as `G`) |
 | `?Hud=0` | no telemetry overlay or HUD |
 | `?Sync=seq` | the flight follows the clock of the `LS_Render_*` sequence Movie Render Queue plays, so loading, warm-up and temporal samples never shift it |
-| `?Look=dusk\|day` | site look (default `dusk`, see [Site Look](Site-Look)); every Earth scenario renders with `dusk` |
+| `?Look=dusk\|golden\|day` | site look (default `dusk`, see [Site Look](Site-Look)); the Starbase liftoff renders with `golden`, the other Earth scenarios with `dusk` |
+| `?Aim=base\|center\|nose` | where in the vehicle the camera points |
+| `?Focal=<mm>` | a fixed lens instead of the automatic framing |
+| `?Dolly=<east>,<south>,<up>` | camera drift in m/s |
+| `?Shake=<0..2>` | engine-noise shake near the plume |
+| `?FStop=<f>` | aperture |
+| `?Slowmo=<x>` | flight seconds per second of film (render shots only) |
+| `?Clock=1` | mission clock in the corner with the HUD hidden |
 | `-StarshipOptions="?..."` | the same options on the command line, in case Movie Render Queue reloads the map |
 
 The cinematic camera's filmback is now Super 35 cropped to 16:9 (24.89 x 14.00 mm), so 16:9 renders are neither

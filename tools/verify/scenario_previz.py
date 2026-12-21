@@ -215,24 +215,65 @@ def wanted_focal(shot: dict, cam_pos, rec: dict) -> float:
     return min(max(focal, 24.0), MAX_FOCAL[shot["shot"]])
 
 
+def aim_point(shot: dict, rec: dict) -> tuple[float, float, float]:
+    """Where the camera points: the vehicle centre moved along its axis by aim (-1 base .. +1 nose), as the C++."""
+    a = {"base": -1.0, "center": 0.0, "nose": 1.0}.get(shot.get("aim", "center"), None)
+    a = float(shot.get("aim", 0.0)) if a is None else a
+    b, n = rec["base"], rec["nose"]
+    u = 0.5 + 0.5 * max(-1.0, min(1.0, a))
+    return (b[0] + (n[0] - b[0]) * u, b[1] + (n[1] - b[1]) * u, b[2] + (n[2] - b[2]) * u)
+
+
+def shake_offset(shot: dict, cam_pos, rec: dict, t: float) -> tuple[float, float]:
+    """Engine-noise shake (pitch, yaw degrees) for a camera near the plume, as AStarshipCinematicCamera::Tick."""
+    amount = float(shot.get("shake", 0.0))
+    if amount <= 0:
+        return 0.0, 0.0
+    d = math.sqrt(dot(sub(rec["base"], cam_pos), sub(rec["base"], cam_pos)))
+    near = 1.0 - max(0.0, min(1.0, (d - 150.0) / 650.0))
+    amp = amount * near * 0.9
+
+    def smooth(x):  # cheap 1-D smooth noise in -1..1
+        i = math.floor(x)
+        f = x - i
+        g = lambda k: math.sin(k * 127.1 + 311.7) * 43758.5453 % 1.0 * 2 - 1
+        return g(i) * (1 - f * f * (3 - 2 * f)) + g(i + 1) * (f * f * (3 - 2 * f))
+    return amp * smooth(t * 7.3), amp * smooth(t * 6.1 + 17.0)
+
+
 def camera_track(shot: dict, trace: list[dict], fps: int) -> list[tuple[dict, CameraFrame]]:
-    """(flight sample, camera) for every output frame of a shot, as AStarshipCinematicCamera::Tick would set it."""
-    cam_pos = ue_to_fc(shot["cameraOffsetM"])
+    """(flight sample, camera) for every output frame of a shot, as AStarshipCinematicCamera::Tick would set it.
+    Optional shot fields (Ram's launch references): aim, focalMm (fixed lens), dollyMs (drift, Unreal axes),
+    shake, slowmo (flight seconds per screen second)."""
+    start = ue_to_fc(shot["cameraOffsetM"])
+    dolly = ue_to_fc(shot.get("dollyMs", [0.0, 0.0, 0.0]))
+    slowmo = float(shot.get("slowmo", 1.0))
+    fixed = float(shot.get("focalMm", 0.0))
     frames = []
     smoothed = 0.0
     n = int(round(float(shot["durationS"]) * fps))
     dt = 1.0 / fps
     for i in range(n):
-        rec = sample(trace, float(shot["startAtS"]) + i * dt)
-        aim = vehicle_center(rec)
+        st = i * dt
+        rec = sample(trace, float(shot["startAtS"]) + st * slowmo)
+        cam_pos = (start[0] + dolly[0] * st, start[1] + dolly[1] * st, start[2] + dolly[2] * st)
+        aim = aim_point(shot, rec)
         fwd = norm(sub(aim, cam_pos))
+        pitch, yaw = shake_offset(shot, cam_pos, rec, st)
+        if pitch or yaw:
+            # Small rotations about world up (yaw) and the camera's right axis (pitch).
+            r0 = norm(cross(fwd, (0.0, 1.0, 0.0)))
+            fwd = norm(tuple(fwd[k] + math.radians(yaw) * r0[k] + math.radians(pitch) * (0.0, 1.0, 0.0)[k] for k in range(3)))
         right = norm(cross(fwd, (0.0, 1.0, 0.0)))
         up = cross(right, fwd)
-        want = wanted_focal(shot, cam_pos, rec)
-        if smoothed <= 0:
-            smoothed = want
-        else:  # FMath::FInterpTo with speed 1 / ZoomLagS
-            smoothed += (want - smoothed) * min(1.0, dt / ZOOM_LAG_S)
+        if fixed > 0:
+            smoothed = fixed
+        else:
+            want = wanted_focal(shot, cam_pos, rec)
+            if smoothed <= 0:
+                smoothed = want
+            else:  # FMath::FInterpTo with speed 1 / ZoomLagS
+                smoothed += (want - smoothed) * min(1.0, dt / ZOOM_LAG_S)
         frames.append((rec, CameraFrame(cam_pos, fwd, right, up, smoothed)))
     return frames
 

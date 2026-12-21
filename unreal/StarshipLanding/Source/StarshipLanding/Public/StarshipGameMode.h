@@ -65,6 +65,8 @@ public:
 	bool WantsCinematicQuality() const { return bStartCinematicQuality; }
 	// ?Hud=0: no telemetry overlay or canvas HUD, for clean captures.
 	bool IsHudHidden() const { return bHideHud; }
+	// Render shots can show only the mission clock (T+hh:mm:ss) with the HUD hidden, as broadcasts do.
+	bool ShowsClock() const { return bShowClock; }
 
 	void Fly(const FFlightSelection& InSelection);
 	void ReturnToMenu();
@@ -90,6 +92,14 @@ private:
 	FVector CamOffsetM = FVector::ZeroVector;
 	float FillOverride = 0.f;
 	bool bStartCinematicQuality = false;
+	// Render shot camera options (?Aim= ?Focal= ?Dolly= ?Shake= ?FStop= ?Slowmo= ?Clock=1).
+	float AimAlong = 0.f;
+	float FixedFocalMm = 0.f;
+	FVector DollyMs = FVector::ZeroVector;
+	float ShakeAmount = 0.f;
+	float FStop = 0.f;
+	double Slowmo = 1.0;
+	bool bShowClock = false;
 	bool bHideHud = false;
 	bool bSyncToSequence = false;
 	// Empty: SiteLook.json's default look; "day": none.

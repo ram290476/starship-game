@@ -20,8 +20,12 @@ SITES_JSON = REPO / "unreal/StarshipLanding/Content/Data/Sites.json"
 EARTH_R = 6371000.0
 
 
+LOOK_ALIASES = {"dusk": "spaceport_dusk", "golden": "launch_golden"}  # ?Look= short names, as AStarshipGameMode
+
+
 def load_look(name: str | None = None) -> dict:
     data = json.loads(LOOK_JSON.read_text(encoding="utf-8"))
+    name = LOOK_ALIASES.get(name, name) if name else None
     return data["looks"][name or data["default"]]
 
 
@@ -124,11 +128,22 @@ def build_layout(site: dict, look: dict | None = None, flown_pad: str | None = N
     for p in pads:
         if not p.tower:
             continue
+        # The four corners (Ram's catch reference) or the centre column, every workSpacingM, as the C++.
+        hw = float(tl.get("towerWidthM", 12.0)) / 2
+        corners = [(hw, hw), (-hw, hw), (hw, -hw), (-hw, -hw)] if tl.get("cornerLights", True) else [(0.0, 0.0)]
         h = 20.0
         while h <= p.tower_h - 10.0:
-            lay.work_lights.append((p.tower[0], p.tower[1], h))
+            for cx_, cy_ in corners:
+                lay.work_lights.append((p.tower[0] + cx_, p.tower[1] + cy_, h))
             h += float(tl["workSpacingM"])
         lay.beacons.append((p.tower[0], p.tower[1], p.tower_h + 2.0))
+        every = float(tl.get("beaconEveryM", 0.0))
+        if tl.get("cornerLights", True) and every > 0:
+            h = every
+            while h < p.tower_h - 5.0:
+                for cx_, cy_ in corners:
+                    lay.beacons.append((p.tower[0] + cx_ * 1.05, p.tower[1] + cy_ * 1.05, h))
+                h += every
     # Gigabays on the tile: a roof beacon and work lights along the door edges (as the C++).
     for bay in site.get("gigabays", []) or []:
         if not bay.get("onTile"):
@@ -144,14 +159,16 @@ def build_layout(site: dict, look: dict | None = None, flown_pad: str | None = N
                 lay.work_lights.append((bp[0] + 40.0 * side, bp[1], h))
             h += float(tl["workSpacingM"]) * 0.5
     length = s1 - s0
-    n = int(length // float(av["edgeLightSpacingM"])) + 1
+    # The avenue can be off (launch_golden): no edge lights or centre line then, as in the C++.
+    avenue_on = bool(av.get("enabled", True))
+    n = int(length // float(av["edgeLightSpacingM"])) + 1 if avenue_on else 0
     half = lay.avenue_width / 2
     for i in range(n):
         t = i * float(av["edgeLightSpacingM"])
         for side in (-1, 1):
             lay.edge_lights.append((a[0] + ax[0] * t + nrm[0] * half * side, a[1] + ax[1] * t + nrm[1] * half * side))
     t = 0.0
-    while t + float(av["centreDashM"]) <= length:
+    while avenue_on and t + float(av["centreDashM"]) <= length:
         p0 = (a[0] + ax[0] * t, a[1] + ax[1] * t)
         p1 = (a[0] + ax[0] * (t + float(av["centreDashM"])), a[1] + ax[1] * (t + float(av["centreDashM"])))
         lay.centre_dashes.append((p0, p1))

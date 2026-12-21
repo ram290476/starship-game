@@ -121,9 +121,28 @@ void AStarshipGameMode::InitGame(const FString& MapName, const FString& InOption
 		CamOffsetM = FVector(FCString::Atod(*OffsetParts[0]), FCString::Atod(*OffsetParts[1]), FCString::Atod(*OffsetParts[2]));
 	}
 	FillOverride = FMath::Clamp(FCString::Atof(*UGameplayStatics::ParseOption(Options, TEXT("Fill"))), 0.f, 1.f);
+	{
+		// Camera options matched to Ram's launch references: where to aim, a fixed lens, a slow drift, engine shake,
+		// aperture, slow motion and the mission clock.
+		const FString Aim = UGameplayStatics::ParseOption(Options, TEXT("Aim")).ToLower();
+		AimAlong = Aim == TEXT("base") ? -1.f : (Aim == TEXT("nose") ? 1.f : FMath::Clamp(FCString::Atof(*Aim), -1.f, 1.f));
+		FixedFocalMm = FMath::Clamp(FCString::Atof(*UGameplayStatics::ParseOption(Options, TEXT("Focal"))), 0.f, 1200.f);
+		TArray<FString> DollyParts;
+		UGameplayStatics::ParseOption(Options, TEXT("Dolly")).ParseIntoArray(DollyParts, TEXT(","), true);
+		if (DollyParts.Num() == 3)
+		{
+			DollyMs = FVector(FCString::Atod(*DollyParts[0]), FCString::Atod(*DollyParts[1]), FCString::Atod(*DollyParts[2]));
+		}
+		ShakeAmount = FMath::Clamp(FCString::Atof(*UGameplayStatics::ParseOption(Options, TEXT("Shake"))), 0.f, 2.f);
+		FStop = FMath::Clamp(FCString::Atof(*UGameplayStatics::ParseOption(Options, TEXT("FStop"))), 0.f, 32.f);
+		const double Slow = FCString::Atod(*UGameplayStatics::ParseOption(Options, TEXT("Slowmo")));
+		Slowmo = Slow > 0.0 ? FMath::Clamp(Slow, 0.05, 4.0) : 1.0;
+		bShowClock = UGameplayStatics::ParseOption(Options, TEXT("Clock")) == TEXT("1");
+	}
 	bStartCinematicQuality = UGameplayStatics::ParseOption(Options, TEXT("Quality")).Equals(TEXT("cine"), ESearchCase::IgnoreCase);
 	LookName = UGameplayStatics::ParseOption(Options, TEXT("Look")).ToLower();
 	if (LookName == TEXT("dusk")) { LookName = TEXT("spaceport_dusk"); }
+	else if (LookName == TEXT("golden")) { LookName = TEXT("launch_golden"); }
 	bSyncToSequence = UGameplayStatics::ParseOption(Options, TEXT("Sync")).Equals(TEXT("seq"), ESearchCase::IgnoreCase);
 	bHideHud = UGameplayStatics::HasOption(Options, TEXT("Hud")) && UGameplayStatics::ParseOption(Options, TEXT("Hud")) == TEXT("0");
 	Selection = FFlightSelection::FromOptions(Options);
@@ -239,7 +258,7 @@ void AStarshipGameMode::HandleStartingNewPlayer_Implementation(APlayerController
 	// stepped ahead at its fixed 120 Hz on autopilot, so the shot shows exactly what the full flight would).
 	if (bSkipTimeline && MissionSpec) { Vessel->SkipMission(); }
 	if (StartAtS > 0.0) { Vessel->FastForward(StartAtS); }
-	if (bSyncToSequence) { Vessel->SyncToRenderSequence(); }
+	if (bSyncToSequence) { Vessel->SyncToRenderSequence(); Vessel->SetSyncTimeScale(Slowmo); }
 	NewPlayer->Possess(Vessel);
 
 	const FVector PadCm(Scenario.TargetX * 100.0, Scenario.TargetZ * 100.0, 0.0);
@@ -280,6 +299,11 @@ void AStarshipGameMode::PlaceCinematicCamera(AStarshipPawn* Vessel, const FVecto
 	CinematicCamera = GetWorld()->SpawnActor<AStarshipCinematicCamera>(AStarshipCinematicCamera::StaticClass(),
 		FTransform(PadCm + Offset), Params);
 	CinematicCamera->FrameFill = Fill;
+	CinematicCamera->AimAlong = AimAlong;
+	CinematicCamera->FixedFocalMm = FixedFocalMm;
+	CinematicCamera->DollyCmPerS = DollyMs * 100.0;
+	CinematicCamera->ShakeAmount = ShakeAmount;
+	CinematicCamera->FStop = FStop;
 	CinematicCamera->SetShot(Shot);
 	CinematicCamera->SetTarget(Vessel);
 	if (bStartCinematic)

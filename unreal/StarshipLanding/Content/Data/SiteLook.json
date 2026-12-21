@@ -1,5 +1,5 @@
 {
-  "$comment": "Site look ('spaceport_dusk'): how every Earth launch site is dressed and lit. Modelled on the reference Ram chose for Starbase, Louisiana (an artist's video posted on X by @The_Serge_Ekofo on Dec 19, 2026): a dusk sky, a long row of lit towers each with a full stack standing beside it, venting vapour, wet reflective concrete, a wide avenue with blue edge lights along the row, service vehicles, and a full stack riding a transporter down the avenue. It is an art direction, not a record of what is built: every value here is a game assumption, and site status (PLANNED, FUTURE PAD, HYPOTHETICAL, FICTIONAL) is unchanged. Used by ASpaceportLookActor (C++), tools/verify/site_look.py (the same layout in Python, for previz and tests) and the previz renderers. ?Look=day turns it off.",
+  "$comment": "Site look ('spaceport_dusk'): how every Earth launch site is dressed and lit. Modelled on the reference Ram chose for Starbase, Louisiana (an artist's video posted on X by @The_Serge_Ekofo on Dec 19, 2026): a dusk sky, a long row of lit towers each with a full stack standing beside it, venting vapour, wet reflective concrete, a wide avenue with blue edge lights along the row, service vehicles, and a full stack riding a transporter down the avenue. It is an art direction, not a record of what is built: every value here is a game assumption, and site status (PLANNED, FUTURE PAD, HYPOTHETICAL, FICTIONAL) is unchanged. Used by ASpaceportLookActor (C++), tools/verify/site_look.py (the same layout in Python, for previz and tests) and the previz renderers. ?Look=day turns it off; ?Look=golden picks launch_golden, the golden-hour launch light from Ram's launch reference.",
   "schemaVersion": 1,
   "reference": {
     "author": "@The_Serge_Ekofo on X",
@@ -96,7 +96,10 @@
         "floodIntensityCd": 60000.0,
         "floodRadiusM": 160.0,
         "volumetricScattering": 3.0,
-        "floodShadows": true
+        "floodShadows": true,
+        "cornerLights": true,
+        "towerWidthM": 12.0,
+        "beaconEveryM": 40.0
       },
       "avenue": {
         "offsetM": 110.0,
@@ -116,7 +119,8 @@
         "centreDashM": 6.0,
         "centreGapM": 6.0,
         "wetness": 0.85,
-        "puddles": 0.45
+        "puddles": 0.45,
+        "enabled": true
       },
       "serviceVehicles": {
         "perPad": 2,
@@ -135,7 +139,156 @@
           0.15
         ]
       },
-      "$photoreal": "Photoreal layer: volumetric fog and lights that scatter in it (glow and light shafts), local fog volumes for the venting vapour, physically based wet concrete, asphalt, stainless and weathered steel (tools/unreal/build_look_materials.py, CC0 textures from tools/media/fetch_look_textures.py), the imported vehicle models on the display stacks when present, and lens grain, vignette and local exposure. Intensities are starting values to tune on the Mac by eye."
+      "$photoreal": "Photoreal layer: volumetric fog and lights that scatter in it (glow and light shafts), local fog volumes for the venting vapour, physically based wet concrete, asphalt, stainless and weathered steel (tools/unreal/build_look_materials.py, CC0 textures from tools/media/fetch_look_textures.py), the imported vehicle models on the display stacks when present, and lens grain, vignette and local exposure. Intensities are starting values to tune on the Mac by eye.",
+      "launchSteam": {
+        "enabled": true,
+        "volumes": 10,
+        "radiusM": 40.0,
+        "spreadM": 110.0,
+        "growS": 8.0,
+        "density": 2.0
+      }
+    },
+    "launch_golden": {
+      "sun": {
+        "elevationDeg": 8.0,
+        "azimuthDeg": 132.0,
+        "color": [
+          1.0,
+          0.78,
+          0.55
+        ],
+        "intensity": 10.0
+      },
+      "sky": {
+        "$note": "zenith and horizon colour only the previz sky; in Unreal the sky atmosphere sets them from the low sun.",
+        "fogDensity": 0.0015,
+        "fogInscattering": [
+          0.75,
+          0.62,
+          0.5
+        ],
+        "zenith": [
+          0.16,
+          0.32,
+          0.62
+        ],
+        "horizon": [
+          0.95,
+          0.75,
+          0.52
+        ],
+        "volumetricFog": true,
+        "volumetricScattering": 0.7,
+        "volumetricExtinctionScale": 1.0,
+        "volumetricAlbedo": [
+          0.92,
+          0.92,
+          0.95
+        ]
+      },
+      "post": {
+        "exposureBias": 0.0,
+        "bloom": 0.6,
+        "whiteTempK": 6000.0,
+        "saturation": 1.08,
+        "filmGrain": 0.1,
+        "vignette": 0.3,
+        "chromaticAberration": 0.12,
+        "localExposureHighlights": 0.7,
+        "localExposureShadows": 0.85
+      },
+      "ground": {
+        "color": [
+          0.3,
+          0.31,
+          0.33
+        ],
+        "roughness": 0.12,
+        "apronRadiusM": 150.0,
+        "wetness": 0.85,
+        "puddles": 0.5
+      },
+      "stacks": {
+        "onEveryPad": false,
+        "skipFlownPad": true,
+        "vapour": false,
+        "useImportedMeshes": true,
+        "vapourRadiusM": 14.0,
+        "vapourDensity": 1.0
+      },
+      "towerLights": {
+        "workColor": [
+          1.0,
+          0.95,
+          0.88
+        ],
+        "workSpacingM": 30.0,
+        "workIntensityCd": 800.0,
+        "workRadiusM": 70.0,
+        "beaconColor": [
+          1.0,
+          0.06,
+          0.03
+        ],
+        "beaconBlinkHz": 0.5,
+        "beaconIntensityCd": 1500.0,
+        "floodIntensityCd": 0.0,
+        "floodRadiusM": 160.0,
+        "volumetricScattering": 1.0,
+        "floodShadows": false,
+        "cornerLights": true,
+        "towerWidthM": 12.0,
+        "beaconEveryM": 40.0
+      },
+      "avenue": {
+        "offsetM": 110.0,
+        "widthM": 40.0,
+        "overhangM": 150.0,
+        "edgeLightColor": [
+          0.25,
+          0.5,
+          1.0
+        ],
+        "edgeLightSpacingM": 20.0,
+        "centreLineColor": [
+          1.0,
+          0.72,
+          0.18
+        ],
+        "centreDashM": 6.0,
+        "centreGapM": 6.0,
+        "wetness": 0.85,
+        "puddles": 0.45,
+        "enabled": false
+      },
+      "serviceVehicles": {
+        "perPad": 0,
+        "headlightColor": [
+          1.0,
+          0.96,
+          0.88
+        ]
+      },
+      "transporter": {
+        "enabled": false,
+        "speedMs": 3.0,
+        "lightColor": [
+          1.0,
+          0.55,
+          0.15
+        ]
+      },
+      "$photoreal": "Photoreal layer: volumetric fog and lights that scatter in it (glow and light shafts), local fog volumes for the venting vapour, physically based wet concrete, asphalt, stainless and weathered steel (tools/unreal/build_look_materials.py, CC0 textures from tools/media/fetch_look_textures.py), the imported vehicle models on the display stacks when present, and lens grain, vignette and local exposure. Intensities are starting values to tune on the Mac by eye.",
+      "launchSteam": {
+        "enabled": true,
+        "volumes": 14,
+        "radiusM": 55.0,
+        "spreadM": 150.0,
+        "growS": 7.0,
+        "density": 2.5
+      },
+      "$note": "Golden-hour launch light from Ram's launch reference (an X post by @farzyness, Dec 20, 2026): a low sun behind the tower, blue sky with sunlit clouds, a wet pad, water cannons and steam rolling out on both sides at ignition. Only the launching stack is on the pad; no avenue. Game assumptions, tune on the Mac."
     }
   }
 }

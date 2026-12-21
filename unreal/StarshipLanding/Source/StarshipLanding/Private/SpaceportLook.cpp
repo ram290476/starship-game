@@ -1,6 +1,7 @@
 #include "SpaceportLook.h"
 #include "SiteData.h"
 #include "StarshipLanding.h"
+#include "StarshipPawn.h"
 #include "VehicleMeshBuilder.h"
 #include "FlightCore/FlightCore.h"
 #include "Components/DirectionalLightComponent.h"
@@ -177,6 +178,9 @@ FSpaceportLook FSpaceportLook::Load(const FString& Name)
 	L.FloodRadiusM = Num(Tl, TEXT("floodRadiusM"), L.FloodRadiusM);
 	L.LightScattering = Num(Tl, TEXT("volumetricScattering"), L.LightScattering);
 	L.bFloodShadows = Flag(Tl, TEXT("floodShadows"), L.bFloodShadows);
+	L.bCornerLights = Flag(Tl, TEXT("cornerLights"), L.bCornerLights);
+	L.TowerWidthM = Num(Tl, TEXT("towerWidthM"), L.TowerWidthM);
+	L.BeaconEveryM = Num(Tl, TEXT("beaconEveryM"), L.BeaconEveryM);
 	L.AvenueOffsetM = Num(Av, TEXT("offsetM"), L.AvenueOffsetM);
 	L.AvenueWidthM = Num(Av, TEXT("widthM"), L.AvenueWidthM);
 	L.AvenueOverhangM = Num(Av, TEXT("overhangM"), L.AvenueOverhangM);
@@ -187,11 +191,19 @@ FSpaceportLook FSpaceportLook::Load(const FString& Name)
 	L.CentreGapM = FMath::Max(0.5f, Num(Av, TEXT("centreGapM"), L.CentreGapM));
 	L.AvenueWetness = Num(Av, TEXT("wetness"), L.AvenueWetness);
 	L.AvenuePuddles = Num(Av, TEXT("puddles"), L.AvenuePuddles);
+	L.bAvenue = Flag(Av, TEXT("enabled"), L.bAvenue);
 	L.VehiclesPerPad = FMath::Max(0, static_cast<int32>(Num(Sv, TEXT("perPad"), static_cast<float>(L.VehiclesPerPad))));
 	L.HeadlightColor = Color(Sv, TEXT("headlightColor"), L.HeadlightColor);
 	L.bTransporter = Flag(Tr, TEXT("enabled"), L.bTransporter);
 	L.TransporterSpeedMs = Num(Tr, TEXT("speedMs"), L.TransporterSpeedMs);
 	L.TransporterLightColor = Color(Tr, TEXT("lightColor"), L.TransporterLightColor);
+	const TSharedPtr<FJsonObject> Ls = Obj(J, TEXT("launchSteam"));
+	L.bLaunchSteam = Flag(Ls, TEXT("enabled"), L.bLaunchSteam);
+	L.LaunchSteamVolumes = FMath::Clamp(static_cast<int32>(Num(Ls, TEXT("volumes"), static_cast<float>(L.LaunchSteamVolumes))), 0, 32);
+	L.LaunchSteamRadiusM = Num(Ls, TEXT("radiusM"), L.LaunchSteamRadiusM);
+	L.LaunchSteamSpreadM = Num(Ls, TEXT("spreadM"), L.LaunchSteamSpreadM);
+	L.LaunchSteamGrowS = FMath::Max(0.5f, Num(Ls, TEXT("growS"), L.LaunchSteamGrowS));
+	L.LaunchSteamDensity = Num(Ls, TEXT("density"), L.LaunchSteamDensity);
 	return L;
 }
 
@@ -311,22 +323,30 @@ void ASpaceportLookActor::AddStack(USceneComponent* Parent, const FVector& BaseC
 	}
 }
 
-void ASpaceportLookActor::AddVapour(USceneComponent* Parent, const FVector& LocCm)
+USceneComponent* ASpaceportLookActor::MakeFogVolume(USceneComponent* Parent, const FVector& LocCm, double RadiusM, float Density)
 {
 	using namespace SpaceportLookPrivate;
-	// Real volumetric vapour: a local fog volume (UE 5.3+), lit by the floods and the sun. Created by class name so
-	// this compiles on engines without it; those fall back to a soft translucent puff.
-	if (UClass* FogClass = FindObject<UClass>(nullptr, TEXT("/Script/Engine.LocalFogVolumeComponent")))
+	// Real volumetric vapour and steam: a local fog volume (UE 5.3+), lit by the sun and the floods. Created by
+	// class name so this compiles on engines without it; there it returns null.
+	UClass* FogClass = FindObject<UClass>(nullptr, TEXT("/Script/Engine.LocalFogVolumeComponent"));
+	if (!FogClass) { return nullptr; }
+	USceneComponent* V = NewObject<USceneComponent>(this, FogClass);
+	V->SetupAttachment(Parent);
+	V->SetRelativeLocation(LocCm);
+	V->SetRelativeScale3D(FVector(RadiusM * 100.0 / LocalFogUnitRadiusCm));
+	SetNumber(V, TEXT("RadialFogExtinction"), Density);
+	SetNumber(V, TEXT("HeightFogExtinction"), 0.0);
+	SetNumber(V, TEXT("FogPhaseG"), Look.VolumetricScattering);
+	SetColor(V, TEXT("FogAlbedo"), FLinearColor(0.95f, 0.96f, 0.98f));
+	V->RegisterComponent();
+	return V;
+}
+
+void ASpaceportLookActor::AddVapour(USceneComponent* Parent, const FVector& LocCm)
+{
+	if (USceneComponent* V = MakeFogVolume(Parent, LocCm, Look.VapourRadiusM, Look.VapourDensity))
 	{
-		USceneComponent* V = NewObject<USceneComponent>(this, FogClass);
-		V->SetupAttachment(Parent);
-		V->SetRelativeLocation(LocCm);
-		V->SetRelativeScale3D(FVector(1.6, 1.0, 1.0) * (Look.VapourRadiusM * 100.0 / LocalFogUnitRadiusCm));
-		SetNumber(V, TEXT("RadialFogExtinction"), Look.VapourDensity);
-		SetNumber(V, TEXT("HeightFogExtinction"), 0.0);
-		SetNumber(V, TEXT("FogPhaseG"), Look.VolumetricScattering);
-		SetColor(V, TEXT("FogAlbedo"), FLinearColor(0.95f, 0.96f, 0.98f));
-		V->RegisterComponent();
+		V->SetRelativeScale3D(V->GetRelativeScale3D() * FVector(1.6, 1.0, 1.0));
 		VapourVolumes.Add(V);
 		return;
 	}
@@ -428,14 +448,20 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 		Aprons->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.LocalM.X, P.LocalM.Y, 0.0) * 100.0 + FVector(0, 0, -45.0),
 			FVector(Look.ApronRadiusM * 2.0, Look.ApronRadiusM * 2.0, 0.1)));
 	}
+	FlownPadCm = FVector::ZeroVector;
+	for (const FPadInfo& P : Site.Pads)
+	{
+		if (P.Id == FlownPadId) { FlownPadCm = FVector(P.LocalM.X * 100.0, P.LocalM.Y * 100.0, 0.0); }
+	}
 	UInstancedStaticMeshComponent* Road = MakeInstanced(Cube, Asphalt ? Asphalt : Wet);
-	Road->AddInstance(FTransform(AvenueRot, AvenueStartCm + Dir * (AvenueLengthCm * 0.5) + FVector(0, 0, -40.0),
+	if (Look.bAvenue) Road->AddInstance(FTransform(AvenueRot, AvenueStartCm + Dir * (AvenueLengthCm * 0.5) + FVector(0, 0, -40.0),
 		FVector(AvenueLengthCm / 100.0, Look.AvenueWidthM, 0.1)));
 
 	// --- Avenue lights: blue edge studs and a dashed amber centre line (emissive, one draw call each).
 	UInstancedStaticMeshComponent* Edge = MakeInstanced(Cube, Emissive(Look.EdgeLightColor, 60.f));
 	const double Half = Look.AvenueWidthM * 50.0;
-	for (double T = 0.0; T <= AvenueLengthCm + 1.0; T += Look.EdgeLightSpacingM * 100.0)
+	const double AvenueLightsCm = Look.bAvenue ? AvenueLengthCm : -1.0;  // the avenue can be off (launch_golden)
+	for (double T = 0.0; T <= AvenueLightsCm + 1.0; T += Look.EdgeLightSpacingM * 100.0)
 	{
 		for (const double Side : { -1.0, 1.0 })
 		{
@@ -443,7 +469,7 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 		}
 	}
 	UInstancedStaticMeshComponent* Centre = MakeInstanced(Cube, Emissive(Look.CentreLineColor, 8.f));
-	for (double T = 0.0; T + Look.CentreDashM * 100.0 <= AvenueLengthCm; T += (Look.CentreDashM + Look.CentreGapM) * 100.0)
+	for (double T = 0.0; T + Look.CentreDashM * 100.0 <= AvenueLightsCm; T += (Look.CentreDashM + Look.CentreGapM) * 100.0)
 	{
 		Centre->AddInstance(FTransform(AvenueRot, AvenueStartCm + Dir * (T + Look.CentreDashM * 50.0) + FVector(0, 0, -28.0),
 			FVector(Look.CentreDashM, 0.3, 0.05)));
@@ -463,9 +489,28 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 		if (P.bHasTower)
 		{
 			const FVector TowerCm(P.TowerLocalM.X * 100.0, P.TowerLocalM.Y * 100.0, 0.0);
+			// Same placement as tools/verify/site_look.py: the four corners (or the centre column) every WorkSpacingM.
+			const double HalfW = Look.TowerWidthM * 50.0;
+			const TArray<FVector> Corners = Look.bCornerLights
+				? TArray<FVector>{ FVector(HalfW, HalfW, 0), FVector(-HalfW, HalfW, 0), FVector(HalfW, -HalfW, 0), FVector(-HalfW, -HalfW, 0) }
+				: TArray<FVector>{ FVector::ZeroVector };
 			for (double H = 20.0; H <= P.TowerHeightM - 10.0; H += Look.WorkSpacingM)
 			{
-				Work->AddInstance(FTransform(FRotator::ZeroRotator, TowerCm + FVector(0, 0, H * 100.0), FVector(0.6, 0.6, 0.4)));
+				for (const FVector& C : Corners)
+				{
+					Work->AddInstance(FTransform(FRotator::ZeroRotator, TowerCm + C + FVector(0, 0, H * 100.0), FVector(0.6, 0.6, 0.4)));
+				}
+			}
+			// Red obstruction beacons on the corners up the tower (emissive only; they blink with the top beacon).
+			if (Look.bCornerLights && Look.BeaconEveryM > 0.f)
+			{
+				for (double H = Look.BeaconEveryM; H < P.TowerHeightM - 5.0; H += Look.BeaconEveryM)
+				{
+					for (const FVector& C : Corners)
+					{
+						Beacons->AddInstance(FTransform(FRotator::ZeroRotator, TowerCm + C * 1.05 + FVector(0, 0, H * 100.0), FVector(0.5, 0.5, 0.5)));
+					}
+				}
 			}
 			// One amber light halfway up washes the stack; a red beacon blinks on top; a flood lights the pad.
 			AddPointLight(TowerCm + FVector(0, 0, P.TowerHeightM * 50.0), Look.WorkColor, Look.WorkIntensityCd, Look.WorkRadiusM);
@@ -521,7 +566,7 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 	}
 
 	// --- A full stack riding a lit transporter along the avenue (moved in Tick).
-	if (Look.bTransporter && AvenueLengthCm > 0.0)
+	if (Look.bTransporter && Look.bAvenue && AvenueLengthCm > 0.0)
 	{
 		Transporter = NewObject<USceneComponent>(this);
 		Transporter->SetupAttachment(Root);
@@ -556,6 +601,21 @@ void ASpaceportLookActor::Build(const FSiteInfo& Site, const FString& FlownPadId
 		SpaceportLookPrivate::Scatter(Glow, Look.LightScattering);
 		Glow->RegisterComponent();
 	}
+	// --- Launch steam around the flown pad, hidden until the deluge starts (grown in Tick).
+	if (Look.bLaunchSteam && !FlownPadId.IsEmpty())
+	{
+		for (int32 I = 0; I < Look.LaunchSteamVolumes; ++I)
+		{
+			const double A = 2.0 * PI * (I + 0.5) / FMath::Max(1, Look.LaunchSteamVolumes);
+			const FVector Dir(FMath::Cos(A), FMath::Sin(A), 0.0);
+			if (USceneComponent* V = MakeFogVolume(Root, FlownPadCm, Look.LaunchSteamRadiusM, Look.LaunchSteamDensity))
+			{
+				V->SetVisibility(false);
+				SteamVolumes.Add(V);
+				SteamDirs.Add(Dir);
+			}
+		}
+	}
 	UE_LOG(LogStarship, Log, TEXT("Site look: %s dressed with %d stacks (transporter included, %d imported meshes), %d vapour volumes, avenue %.0f m"),
 		*Site.Id, StacksBuilt, StackStaticMeshes.Num(), VapourVolumes.Num(), AvenueLengthCm / 100.0);
 }
@@ -575,6 +635,7 @@ void ASpaceportLookActor::Tick(float DeltaSeconds)
 		const double S = 0.08 + 0.03 * FMath::Sin(TransporterTimeS * 0.9 + I * 1.7);
 		VapourPuffs[I]->SetRelativeScale3D(FVector(S * 1.6, S, S));
 	}
+	TickLaunchSteam();
 	const double VolScale = Look.VapourRadiusM * 100.0 / SpaceportLookPrivate::LocalFogUnitRadiusCm;
 	for (int32 I = 0; I < VapourVolumes.Num(); ++I)
 	{
@@ -588,6 +649,36 @@ void ASpaceportLookActor::Tick(float DeltaSeconds)
 		double D = FMath::Fmod(0.5 * AvenueLengthCm + TransporterTimeS * Look.TransporterSpeedMs * 100.0, 2.0 * AvenueLengthCm);
 		if (D > AvenueLengthCm) { D = 2.0 * AvenueLengthCm - D; }
 		Transporter->SetRelativeLocation(AvenueStartCm + AvenueDir * D);
+	}
+}
+
+void ASpaceportLookActor::TickLaunchSteam()
+{
+	if (SteamVolumes.Num() == 0) { return; }
+	// Follows the flight's own deluge state, so it lines up with ignition in every render shot (fast-forwards
+	// and slow motion included): steam appears with the deluge and rolls outward over LaunchSteamGrowS.
+	const AStarshipPawn* Vessel = nullptr;
+	for (TActorIterator<AStarshipPawn> It(GetWorld()); It; ++It) { Vessel = *It; break; }
+	const FlightCore::FFlightSession* Session = Vessel ? Vessel->GetSession() : nullptr;
+	if (!Session) { return; }
+	const FlightCore::FLaunchPadState& Pad = Session->GetPadState();
+	const double Since = Pad.DelugeStartTimeS >= 0.0 ? Session->GetTime() - Pad.DelugeStartTimeS : -1.0;
+	const double Grow = Since < 0.0 ? 0.0 : FMath::Clamp(Since / Look.LaunchSteamGrowS, 0.0, 1.0);
+	// Rises fast and eases out, like a steam cloud pushed by the plume.
+	const double G = 1.0 - (1.0 - Grow) * (1.0 - Grow);
+	const double Strength = FMath::Max(Pad.DelugeIntensity, Grow > 0.0 ? 0.6 : 0.0);
+	for (int32 I = 0; I < SteamVolumes.Num(); ++I)
+	{
+		USceneComponent* V = SteamVolumes[I];
+		if (!V) { continue; }
+		const bool bOn = Grow > 0.0 && Strength > 0.01;
+		V->SetVisibility(bOn);
+		if (!bOn) { continue; }
+		const double Jitter = 0.8 + 0.4 * FMath::Frac(FMath::Sin(I * 12.9898) * 43758.5453);
+		const double R = Look.LaunchSteamRadiusM * (0.3 + 0.7 * G) * Jitter * Strength;
+		const double Out = Look.LaunchSteamSpreadM * (0.15 + 0.85 * G) * Jitter;
+		V->SetRelativeLocation(FlownPadCm + SteamDirs[I] * (Out * 100.0) + FVector(0, 0, R * 55.0));
+		V->SetRelativeScale3D(FVector(1.3, 1.3, 0.8) * (R * 100.0 / SpaceportLookPrivate::LocalFogUnitRadiusCm));
 	}
 }
 
