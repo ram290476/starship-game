@@ -1668,3 +1668,65 @@ class TestPhotorealLook(unittest.TestCase):
         self.assertIn('"film": {', setup)
         self.assertIn('"r.VolumetricFog.GridPixelSize": 2', setup)
         self.assertIn("fetch_look_textures.py", (REPO / "tools/mac/render_scenarios.sh").read_text(encoding="utf-8"))
+
+
+class TestRaptorEngines(unittest.TestCase):
+    """The engines show: bells hang below the skirt in Unreal's procedural vehicles and in the Blender model."""
+
+    BUILDER = (REPO / "unreal/StarshipLanding/Source/StarshipLanding/Private/VehicleMeshBuilder.cpp").read_text(encoding="utf-8")
+    BLENDER = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
+
+    def _blender_funcs(self) -> dict:
+        import ast
+        tree = ast.parse(self.BLENDER)
+        keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("booster_layout", "ship_layout")]
+        ns: dict = {"math": math}
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "starship_scene", "exec"), ns)
+        return ns
+
+    def test_unreal_bells_hang_below_the_skirt(self):
+        self.assertNotIn("AddNozzle", self.BUILDER)
+        skirts = re.findall(r"constexpr double SkirtZ = ([0-9.]+);", self.BUILDER)
+        self.assertEqual(len(skirts), 2)
+        self.assertTrue(all(float(z) >= 80.0 for z in skirts))
+        self.assertEqual(len(re.findall(r"BuildLatheHull\([^;]*SkirtZ\);", self.BUILDER)), 2)
+        self.assertIn("Hardware.Commit(Mesh, 3);", self.BUILDER)
+
+    def test_unreal_engine_counts(self):
+        rings = [int(c) for c in re.findall(r"Ring\((\d+), [0-9.]+, [0-9.]+\);", self.BUILDER)]
+        self.assertEqual(sum(rings), 33)
+        self.assertEqual(len(re.findall(r"AddRaptor\(Bells, Hardware, [^;]*, (?:false|true), \d+\);", self.BUILDER)), 3)
+        self.assertIn("true, 32);", self.BUILDER)   # vacuum bells on the ship
+
+    def test_blender_layouts_match_the_vehicles(self):
+        ns = self._blender_funcs()
+        booster = ns["booster_layout"]()
+        self.assertEqual(len(booster), 33)
+        self.assertEqual(sorted({c for (_, _, c) in booster}), [3, 10, 20])
+        ship = ns["ship_layout"]()
+        self.assertEqual(sum(1 for e in ship if e[2]), 3)
+        self.assertEqual(sum(1 for e in ship if not e[2]), 3)
+        # Bells fit inside the 9 m hull: outer booster ring 3.85 m + 0.65 m exit radius.
+        self.assertLessEqual(max(math.hypot(x, y) for (x, y, _) in booster) + 0.65, 4.55)
+
+    def test_blender_shots_and_export(self):
+        for shot in ("engines", "booster_aft", "ship_engines", "ignition", "rise", "clear_tower", "booster_catch", "ship_catch"):
+            self.assertIn(f'"{shot}": shot_{shot}', self.BLENDER)
+        self.assertIn("export_yup=True", self.BLENDER)
+        importer = (REPO / "tools/unreal/import_vehicles.py").read_text(encoding="utf-8")
+        self.assertIn('"ExternalMedia" / "blender"', importer)
+        self.assertIn("source_for(src, target)", importer)
+
+    def test_finish_grade(self):
+        sys.path.insert(0, str(REPO / "tools" / "blender"))
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy not installed")
+        import finish_stills
+        grey = np.full((2, 2, 3), 128, np.uint8)
+        self.assertTrue(np.all(np.abs(finish_stills.grade(grey, 1.2, 1.3).astype(int) - 128) <= 1))
+        red = np.zeros((1, 1, 3), np.uint8)
+        red[..., 0] = 200
+        out = finish_stills.grade(red, 1.0, 1.5)
+        self.assertGreaterEqual(int(out[0, 0, 0]), 200)

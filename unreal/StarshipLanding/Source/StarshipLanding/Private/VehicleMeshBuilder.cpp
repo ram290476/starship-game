@@ -71,22 +71,48 @@ namespace VehicleMeshPrivate
 			}
 		}
 
-		// Simple conical Raptor engine bell (exit at ZBot, throat at ZTop).
-		void AddNozzle(double CX, double CY, double ZBot, double ZTop, double RBot, double RTop, int32 Segs = 12)
+		// Surface of revolution about the vertical axis through (CX, CY): Profile holds (radius, z) pairs in cm, bottom
+		// to top. Normals follow the profile's slope, so curved bells shade smoothly.
+		void AddLathe(double CX, double CY, const TArray<FVector2D>& Profile, int32 Segs)
 		{
+			const double Rows = FMath::Max(1, Profile.Num() - 1);
+			for (int32 K = 0; K + 1 < Profile.Num(); ++K)
+			{
+				const double R0 = Profile[K].X, Z0 = Profile[K].Y, R1 = Profile[K + 1].X, Z1 = Profile[K + 1].Y;
+				const double Dz = Z1 - Z0, Dr = R0 - R1;
+				const double Len = FMath::Max(1e-3, FMath::Sqrt(Dz * Dz + Dr * Dr));
+				const double Nr = Dz / Len, Nz = Dr / Len;
+				for (int32 I = 0; I < Segs; ++I)
+				{
+					const double A0 = 2.0 * UE_DOUBLE_PI * I / Segs;
+					const double A1 = 2.0 * UE_DOUBLE_PI * (I + 1) / Segs;
+					const double C0 = FMath::Cos(A0), S0 = FMath::Sin(A0);
+					const double C1 = FMath::Cos(A1), S1 = FMath::Sin(A1);
+					AddQuad(FVector(CX + R0 * C0, CY + R0 * S0, Z0), FVector(CX + R0 * C1, CY + R0 * S1, Z0),
+						FVector(CX + R1 * C1, CY + R1 * S1, Z1), FVector(CX + R1 * C0, CY + R1 * S0, Z1),
+						FVector(Nr * C0, Nr * S0, Nz), FVector(Nr * C1, Nr * S1, Nz),
+						FVector(Nr * C1, Nr * S1, Nz), FVector(Nr * C0, Nr * S0, Nz),
+						FVector2D(double(I) / Segs, K / Rows), FVector2D(double(I + 1) / Segs, K / Rows),
+						FVector2D(double(I + 1) / Segs, (K + 1) / Rows), FVector2D(double(I) / Segs, (K + 1) / Rows));
+				}
+			}
+		}
+
+		// Flat disk facing down at height Z: the aft bulkhead that closes the skirt above the engines.
+		void AddDiskDown(double R, double Z, int32 Segs)
+		{
+			const FVector N(0, 0, -1);
 			for (int32 I = 0; I < Segs; ++I)
 			{
 				const double A0 = 2.0 * UE_DOUBLE_PI * I / Segs;
 				const double A1 = 2.0 * UE_DOUBLE_PI * (I + 1) / Segs;
-				const double C0 = FMath::Cos(A0), S0 = FMath::Sin(A0);
-				const double C1 = FMath::Cos(A1), S1 = FMath::Sin(A1);
-				const FVector P0(CX + RBot * C0, CY + RBot * S0, ZBot);
-				const FVector P1(CX + RBot * C1, CY + RBot * S1, ZBot);
-				const FVector P2(CX + RTop * C1, CY + RTop * S1, ZTop);
-				const FVector P3(CX + RTop * C0, CY + RTop * S0, ZTop);
-				const FVector N0(C0, S0, 0.2), N1(C1, S1, 0.2);
-				AddQuad(P0, P1, P2, P3, N0.GetSafeNormal(), N1.GetSafeNormal(), N1.GetSafeNormal(), N0.GetSafeNormal(),
-					FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1));
+				const FVector C(0, 0, Z);
+				const FVector P1(R * FMath::Cos(A1), R * FMath::Sin(A1), Z), P0(R * FMath::Cos(A0), R * FMath::Sin(A0), Z);
+				const int32 Base = Verts.Num();
+				Verts.Add(C); Verts.Add(P1); Verts.Add(P0);
+				Normals.Add(N); Normals.Add(N); Normals.Add(N);
+				UVs.Add(FVector2D(0.5, 0.5)); UVs.Add(FVector2D(1, 0)); UVs.Add(FVector2D(0, 1));
+				Tris.Add(Base); Tris.Add(Base + 1); Tris.Add(Base + 2);
 			}
 		}
 
@@ -97,6 +123,36 @@ namespace VehicleMeshPrivate
 			Mesh->CreateMeshSection_LinearColor(SectionIndex, Verts, Tris, Normals, UVs, Colors, Tangents, false);
 		}
 	};
+
+	// One Raptor hanging below the skirt: bell exit at Z = 0, where the plume starts, a parabolic bell up to the
+	// throat, the combustion chamber, then the powerhead with two turbopump housings. Bells go into Bells, the rest
+	// into Hardware. Sizes in cm; bVac gives the longer vacuum bell with its small throat.
+	void AddRaptor(FMeshBuf& Bells, FMeshBuf& Hardware, double CX, double CY, double ExitR, double Length, bool bVac, int32 Segs)
+	{
+		const double BellLen = Length * (bVac ? 0.74 : 0.62);
+		const double ThroatR = ExitR * (bVac ? 0.2 : 0.33);
+		TArray<FVector2D> Bell;
+		Bell.Add(FVector2D(ExitR + 4.0, -2.0));   // rolled exit lip
+		for (int32 K = 0; K <= 10; ++K)
+		{
+			const double U = K / 10.0;
+			Bell.Add(FVector2D(ThroatR + (ExitR - ThroatR) * FMath::Pow(1.0 - U, 1.8), U * BellLen));
+		}
+		Bells.AddLathe(CX, CY, Bell, Segs);
+		const double ChR = ThroatR * 1.55;
+		const double PowerZ = BellLen + 62.0;
+		const int32 HwSegs = FMath::Max(8, Segs / 2);
+		Hardware.AddLathe(CX, CY, { FVector2D(ThroatR, BellLen), FVector2D(ChR, BellLen + 18.0), FVector2D(ChR, BellLen + 55.0),
+			FVector2D(ChR * 1.25, PowerZ) }, HwSegs);
+		const double Hw = FMath::Max(40.0, Length - PowerZ);
+		Hardware.AddLathe(CX, CY, { FVector2D(ChR * 1.25, PowerZ), FVector2D(ChR * 1.2, PowerZ + Hw * 0.45),
+			FVector2D(ChR * 0.7, PowerZ + Hw * 0.75), FVector2D(5.0, PowerZ + Hw) }, HwSegs);
+		for (const double Side : { -1.0, 1.0 })
+		{
+			Hardware.AddBox(FVector(CX + Side * ChR * 1.35, CY + Side * ChR * 0.4, PowerZ + Hw * 0.3),
+				FVector(ChR * 0.5, ChR * 0.5, Hw * 0.42));
+		}
+	}
 
 	// Tangent-ogive profile radius at height Z (cm) for Starship (cylinder up to OgiveStartZ, ogive above).
 	double StarshipRadius(double Z, double R, double TotalH, double OgiveStartZ)
@@ -110,12 +166,13 @@ namespace VehicleMeshPrivate
 		return FMath::Max(6.0, Rad); // rounded 6 cm nose tip cap
 	}
 
-	void BuildLatheHull(FMeshBuf& Steel, FMeshBuf& Shield, double TotalH, double R, double OgiveStartZ, bool bHeatShield, double DarkBandZ0, double DarkBandZ1)
+	void BuildLatheHull(FMeshBuf& Steel, FMeshBuf& Shield, double TotalH, double R, double OgiveStartZ, bool bHeatShield, double DarkBandZ0, double DarkBandZ1, double ZBase = 0.0)
 	{
 		constexpr int32 Segs = 48;
 		TArray<double> Zs;
 		// Cylinder rings every ~2 m, finer rings in the nosecone for a smooth ogive.
-		for (int32 I = 0; I <= 24; ++I) { Zs.Add(OgiveStartZ * I / 24.0); }
+		// The skirt starts at ZBase, above the engine bells that hang below it.
+		for (int32 I = 0; I <= 24; ++I) { Zs.Add(ZBase + (OgiveStartZ - ZBase) * I / 24.0); }
 		if (TotalH > OgiveStartZ + 1.0)
 		{
 			for (int32 I = 1; I <= 20; ++I) { Zs.Add(OgiveStartZ + (TotalH - OgiveStartZ) * I / 20.0); }
@@ -166,8 +223,11 @@ void VehicleMeshBuilder::BuildStarship(UProceduralMeshComponent* Mesh, double He
 	const double R = DiameterM * 50.0;  // 450 cm
 	const double OgiveStart = H * 0.68; // ~35.4 m cylindrical barrel + ~16.6 m ogive nose
 
-	FMeshBuf Steel, Tiles, Bells;
-	BuildLatheHull(Steel, Tiles, H, R, OgiveStart, true, 0.0, 0.0);
+	// The three sea-level Raptors' exits hang about 0.9 m below the aft skirt; the vacuum bells end near the skirt line.
+	constexpr double SkirtZ = 90.0;
+	FMeshBuf Steel, Tiles, Bells, Hardware;
+	BuildLatheHull(Steel, Tiles, H, R, OgiveStart, true, 0.0, 0.0, SkirtZ);
+	Hardware.AddDiskDown(R, SkirtZ + 260.0, 48);   // aft bulkhead above the powerheads
 
 	// Two aft flaps (large) and two forward flaps (smaller), dark heat-tile coated.
 	for (double Sign : { -1.0, 1.0 })
@@ -178,18 +238,19 @@ void VehicleMeshBuilder::BuildStarship(UProceduralMeshComponent* Mesh, double He
 		Steel.AddBox(FVector(0.0, Sign * (R + 45.0), H - 400.0), FVector(38.0, 48.0, 28.0));
 	}
 
-	// Aft engine bay bulkhead + 6 Raptor nozzles (3 inner SL + 3 outer larger Vac).
+	// Six Raptors: 3 sea-level in the middle, 3 vacuum (larger bells) around them, 60 degrees apart.
 	for (int32 I = 0; I < 3; ++I)
 	{
 		const double A = 2.0 * UE_DOUBLE_PI * I / 3.0;
-		Bells.AddNozzle(115.0 * FMath::Cos(A), 115.0 * FMath::Sin(A), 0.0, 220.0, 65.0, 28.0);
+		AddRaptor(Bells, Hardware, 115.0 * FMath::Cos(A), 115.0 * FMath::Sin(A), 65.0, 310.0, false, 24);
 		const double Av = A + UE_DOUBLE_PI / 3.0;
-		Bells.AddNozzle(275.0 * FMath::Cos(Av), 275.0 * FMath::Sin(Av), 0.0, 280.0, 115.0, 34.0);
+		AddRaptor(Bells, Hardware, 275.0 * FMath::Cos(Av), 275.0 * FMath::Sin(Av), 115.0, 460.0, true, 32);
 	}
 
 	Steel.Commit(Mesh, 0);
 	Tiles.Commit(Mesh, 1);
 	Bells.Commit(Mesh, 2);
+	Hardware.Commit(Mesh, 3);
 	ApplyDefaultMaterials(Mesh);
 }
 
@@ -200,9 +261,12 @@ void VehicleMeshBuilder::BuildSuperHeavy(UProceduralMeshComponent* Mesh, double 
 	const double H = HeightM * 100.0;  // 7200 cm
 	const double R = DiameterM * 50.0; // 450 cm
 
-	FMeshBuf Steel, Dark, Bells;
+	// 33 Raptor exits hang about 1.3 m below the aft skirt, so the bells show from the side as on the real booster.
+	constexpr double SkirtZ = 130.0;
+	FMeshBuf Steel, Dark, Bells, Hardware;
 	// Stainless hull with dark vented hot-stage interstage ring at the top 3 m.
-	BuildLatheHull(Steel, Dark, H, R, H, false, H - 300.0, H);
+	BuildLatheHull(Steel, Dark, H, R, H, false, H - 300.0, H, SkirtZ);
+	Hardware.AddDiskDown(R, SkirtZ + 160.0, 48);   // thrust puck and aft bulkhead above the powerheads
 
 	// 4 waffle grid fins near the top + 2 catch pins on the sides + aerodynamic chines.
 	for (int32 I = 0; I < 4; ++I)
@@ -225,7 +289,7 @@ void VehicleMeshBuilder::BuildSuperHeavy(UProceduralMeshComponent* Mesh, double 
 		for (int32 I = 0; I < Count; ++I)
 		{
 			const double A = Phase + 2.0 * UE_DOUBLE_PI * I / Count;
-			Bells.AddNozzle(Rad * FMath::Cos(A), Rad * FMath::Sin(A), 0.0, 210.0, 62.0, 26.0, 10);
+			AddRaptor(Bells, Hardware, Rad * FMath::Cos(A), Rad * FMath::Sin(A), 62.0, 310.0, false, 16);
 		}
 	};
 	Ring(3, 95.0, 0.0);
@@ -235,6 +299,7 @@ void VehicleMeshBuilder::BuildSuperHeavy(UProceduralMeshComponent* Mesh, double 
 	Steel.Commit(Mesh, 0);
 	Dark.Commit(Mesh, 1);
 	Bells.Commit(Mesh, 2);
+	Hardware.Commit(Mesh, 3);
 	ApplyDefaultMaterials(Mesh);
 }
 
@@ -246,5 +311,7 @@ void VehicleMeshBuilder::ApplyDefaultMaterials(UProceduralMeshComponent* Mesh)
 	};
 	if (UMaterialInterface* M0 = LoadMat(TEXT("/Game/Materials/M_StainlessSteel.M_StainlessSteel"))) { Mesh->SetMaterial(0, M0); }
 	if (UMaterialInterface* M1 = LoadMat(TEXT("/Game/Materials/M_HeatShield.M_HeatShield"))) { Mesh->SetMaterial(1, M1); }
-	if (UMaterialInterface* M2 = LoadMat(TEXT("/Game/Materials/M_DarkMetal.M_DarkMetal"))) { Mesh->SetMaterial(2, M2); }
+	if (UMaterialInterface* M2 = LoadMat(TEXT("/Game/Materials/M_DarkMetal.M_DarkMetal"))) { Mesh->SetMaterial(2, M2); Mesh->SetMaterial(3, M2); }
+	// Raptor bells: heat-tinted bronze steel where the look pass has built it.
+	if (UMaterialInterface* Bell = LoadMat(TEXT("/Game/Materials/Look/M_RaptorBell.M_RaptorBell"))) { Mesh->SetMaterial(2, Bell); }
 }
