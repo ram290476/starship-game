@@ -95,7 +95,7 @@ Output: `/Volumes/backuphome/starship/refs/video/renders/<preset>/<scenario>.mp4
 | `?Quality=cine` | starts in the Cinematic render preset (as `G`) |
 | `?Hud=0` | no telemetry overlay or HUD |
 | `?Sync=seq` | the flight follows the clock of the `LS_Render_*` sequence Movie Render Queue plays, so loading, warm-up and temporal samples never shift it |
-| `?Look=dusk\|golden\|day` | site look (default `dusk`, see [Site Look](Site-Look)); the Starbase liftoff renders with `golden`, the other Earth scenarios with `dusk` |
+| `?Look=dusk\|golden\|day` | site look (default `dusk`, see [Site Look](Site-Look)); the Starbase liftoff and catches render with `golden` (daylight, as in Ram's references), Louisiana and LC-39A with `dusk` |
 | `?Aim=base\|center\|nose` | where in the vehicle the camera points |
 | `?Focal=<mm>` | a fixed lens instead of the automatic framing |
 | `?Dolly=<east>,<south>,<up>` | camera drift in m/s |

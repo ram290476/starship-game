@@ -1549,7 +1549,8 @@ class TestSiteLook(unittest.TestCase):
         self.assertEqual(sc["status"], "planned")
         for s_ in RENDER["scenarios"]:
             if s_["options"].get("Dest", "earth") == "earth":
-                want = "golden" if s_["id"] == "liftoff_starbase_pad_b" else "dusk"
+                # Starbase launches and catches in daylight like Ram's references; Louisiana and LC-39A at dusk.
+                want = "golden" if s_["id"] in ("liftoff_starbase_pad_b", "booster_catch_starbase_pad_b", "ship_catch_starbase_pad_b") else "dusk"
                 self.assertEqual(s_["options"].get("Look"), want, s_["id"])
 
 

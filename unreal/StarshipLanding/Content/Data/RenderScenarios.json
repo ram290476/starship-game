@@ -245,7 +245,7 @@
         "Pad": "B",
         "Vehicle": "booster",
         "Mission": "full",
-        "Look": "dusk"
+        "Look": "golden"
       },
       "skipTimeline": false,
       "shots": [
@@ -321,7 +321,7 @@
         "Pad": "B",
         "Vehicle": "ship",
         "Mission": "full",
-        "Look": "dusk"
+        "Look": "golden"
       },
       "skipTimeline": false,
       "shots": [

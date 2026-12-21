@@ -341,8 +341,8 @@ so the plume balloons in vacuum like a real one. Emit along local −Z. Until it
 Seven scenarios are set up as Movie Render Queue shots in `Content/Data/RenderScenarios.json`: Super Heavy
 liftoff and the booster catch at Starbase Pad B, a liftoff down the row of pads at Starbase, Louisiana, the ship's
 belly flop and catch at Pad B, a tanker flight's booster catch at LC-39A, and the crewed Moon and Mars landings
-(22 shots, about 4 minutes; the Starbase liftoff uses the golden-hour look from Ram's launch reference, the other
-Earth shots the dusk site look; launch and catch shots follow Ram's two reference videos, see
+(22 shots, about 4 minutes; the Starbase liftoff and catches use the golden-hour look from Ram's references, Louisiana and
+LC-39A the dusk site look; launch and catch shots follow Ram's two reference videos, see
 [Render Scenarios](../docs/wiki/Render-Scenarios.md)). One command renders them all:
 
 ```
