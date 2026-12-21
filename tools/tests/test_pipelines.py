@@ -1679,7 +1679,10 @@ class TestRaptorEngines(unittest.TestCase):
     def _blender_funcs(self) -> dict:
         import ast
         tree = ast.parse(self.BLENDER)
-        keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("booster_layout", "ship_layout")]
+        names = ("booster_layout", "ship_layout", "liftoff_height")
+        keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        keep += [n for n in tree.body if isinstance(n, ast.Assign)
+                 and any(getattr(t, "id", "") in ("LIFTOFF_S", "LIFTOFF_ACCEL", "FILM_SHOTS") for t in n.targets)]
         ns: dict = {"math": math}
         exec(compile(ast.Module(body=keep, type_ignores=[]), "starship_scene", "exec"), ns)
         return ns
@@ -1716,6 +1719,19 @@ class TestRaptorEngines(unittest.TestCase):
         importer = (REPO / "tools/unreal/import_vehicles.py").read_text(encoding="utf-8")
         self.assertIn('"ExternalMedia" / "blender"', importer)
         self.assertIn("source_for(src, target)", importer)
+
+    def test_liftoff_film(self):
+        ns = self._blender_funcs()
+        h = ns["liftoff_height"]
+        self.assertEqual(h(1.0), 0.0)
+        clear_s = next(t / 10 for t in range(0, 200) if h(t / 10) >= 145.0)
+        self.assertTrue(8.0 <= clear_s - ns["LIFTOFF_S"] <= 9.0)    # clears the tower about 8 s after liftoff
+        shots = ns["FILM_SHOTS"]
+        sys.path.insert(0, str(REPO / "tools" / "blender"))
+        import finish_stills
+        self.assertEqual(tuple(s[0] for s in shots), finish_stills.FILM_ORDER)
+        for (_, t0, t1, *_rest) in shots:
+            self.assertLess(t0, t1)
 
     def test_finish_grade(self):
         sys.path.insert(0, str(REPO / "tools" / "blender"))

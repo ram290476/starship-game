@@ -133,9 +133,10 @@ The previz above is a schematic for timing and framing. For a realistic look wit
   middle, 3 vacuum bells around them). Each has a parabolic bell with a rolled lip, throat, combustion chamber,
   powerhead, two turbopumps with manifolds and feed lines, and gimbal actuators. The bells hang about 1.3 m (booster)
   and 0.9 m (ship) below the aft skirt, above a thrust puck and a hot-staging ring.
-- **Plume:** a white-hot core per engine with Mach diamonds, a white inner column where they merge, and an orange
-  envelope that widens with length; it lights the pad.
-- **Scene:** the 145 m lattice tower with truss chopsticks, work lights and beacons, the launch mount with 20 clamps,
+- **Plume:** a white-hot core per engine with Mach diamonds, inside a column of glowing gas (a Cycles volume) that
+  is white at the engines, turns yellow then orange down its length, churns with animated noise and thins to smoke;
+  it lights the pad.
+- **Scene:** the 145 m lattice tower (4.5 m bays, each face X-braced in three panels) with truss chopsticks, work lights and beacons, the launch mount with 20 clamps,
   wet concrete, the sea, a physical sky (Nishita) with volumetric clouds, and billowing deluge steam.
 
 ```zsh
@@ -144,7 +145,18 @@ python3 tools/blender/finish_stills.py /tmp/stills docs/render-previews/blender 
 blender -b -P tools/blender/starship_scene.py -- --export unreal/ExternalMedia/blender   # GLBs for Unreal
 ```
 
-Shots: `engines`, `ship_engines`, `ignition`, `rise`, `clear_tower`, `booster_catch`, `ship_catch`. The committed
+A realistic liftoff film, three shots cut together (ignition low across the pad, the rise past the tower, the
+stack clearing the tower against the sky; 11 s of action), comes from `--film`:
+
+```zsh
+blender -b -P tools/blender/starship_scene.py -- --film /tmp/film --res 1280x720 --samples 64
+python3 tools/blender/finish_stills.py /tmp/film docs/liftoff_blender.mp4 --film   # temporal denoise, grade, cut
+```
+
+The stack leaves the mount 2 s after ignition and climbs at 4.5 m/s² (a game assumption that clears the tower
+about 8 s after liftoff); the steam rolls out from the mount and the plume grows as the engines start.
+
+Shots: `engines`, `booster_aft`, `ship_engines`, `ignition`, `rise`, `clear_tower`, `booster_catch`, `ship_catch`. The committed
 stills in `docs/render-previews/blender/` were rendered in the cloud at 960x540 with 48 samples (no GPU, no
 OpenImageDenoise), so they are noisier than a Mac render. `tools/unreal/import_vehicles.py` imports the exported GLBs
 as `/Game/Vehicles/SM_SuperHeavy` and `SM_Starship` when the Sketchfab models aren't there.
