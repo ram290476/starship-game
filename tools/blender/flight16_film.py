@@ -35,7 +35,7 @@ import starship_scene as ss  # noqa: E402
 
 MOUNT_H = ss.MOUNT_H
 # Pad 2: the tower stands closer to the mount than Pad 1's, so its chopsticks are about 10 m shorter (NSF, Aug 2025).
-TOWER = dict(ss.TOWER, pos=(0.0, 27.0))
+TOWER = dict(ss.TOWER, pos=(0.0, 28.0), w=15.0)   # wider than Pad 1 kit's 12 m, judged against the stack in the photos
 BOOSTER_H = ss.VEHICLE["booster_h"]
 REST_Z = MOUNT_H + 0.6                     # booster bell exits when the stack sits on the mount
 HULL_R = 4.5                               # Super Heavy radius (9 m diameter)
@@ -46,7 +46,9 @@ FIN_ANGLES_DEG = (90.0, 210.0, 330.0)      # a V3 booster has three grid fins; t
 FIN_R = HULL_R + 1.9                       # radius of the grid fins' centres (starship_scene.build_booster)
 FIN_W = 3.2                                # grid fin width, tangential
 FIN_LOW = BOOSTER_H - 6.8                  # underside of the grid fins above the booster's base
-CROWN_H = 9.0                              # the enclosed crown house on top of the tower
+CROWN_H = 7.0                              # the enclosed crown house on top of the tower
+TOWER_MODULE = 6.0                         # bay height: the photos show 45-degree zigzag bracing on 12 m faces
+TOWER_BRACE = (0.64, 0.64, 0.66)           # the tower's girders and diagonals, paler than the arms in the photos
 ARM_Z = TOWER["h"] - 22.0                  # chopsticks' lower chord, just under the crown as in SpaceX's photos
 ARM_X = 6.8                                # each closed arm's centreline, either side of the booster
 ARM_HALF = 1.2                             # half-width of an arm's truss; the catch rail runs on its inner top chord
@@ -229,54 +231,69 @@ def build_pad2():
 
 # --- Tower, chopsticks, quick disconnect ------------------------------------------------------------------------------
 def build_tower2(lights=True):
-    """Pad 2 tower after SpaceX's photos: four round corner legs, every face braced in a zigzag (one diagonal per 9 m
-    module, alternating) between girders, stair flights lit warm inside, the enclosed crown house on top with its
-    railing and mast, rails on the pad face for the carriage, and the elevator column behind."""
+    """Pad 2 tower after SpaceX's Booster 23 photos: four thick pale round legs; every face braced in a zigzag at
+    about 45 degrees, one diagonal per 6 m bay between girders; inside, plan bracing, a platform every other bay,
+    stair flights with handrails lit warm, and pipe runs up the pad face; on top, the enclosed crown house with
+    ribbed walls, a railing and the mast; rails on the pad face for the carriage; the elevator column behind."""
     tx, ty = TOWER["pos"]
     w, h = TOWER["w"], TOWER["h"]
     hw = w / 2
     corners = [(tx - hw, ty - hw), (tx + hw, ty - hw), (tx + hw, ty + hw), (tx - hw, ty + hw)]
-    legs, st, stair = bmesh.new(), bmesh.new(), bmesh.new()
+    legs, st, stair, crown, glow = (bmesh.new() for _ in range(5))
     for (x, y) in corners:
-        ss.lathe(legs, [(0.85, 0.0), (0.85, h)], (x, y, 0.0), 20, cap_top=True)
-    z, mod, k = 0.0, 9.0, 0
+        ss.lathe(legs, [(1.0, 0.0), (1.0, h)], (x, y, 0.0), 24, cap_top=True)
+    z, k = 0.0, 0
     while z < h - 0.1:
-        z1 = min(h, z + mod)
+        z1 = min(h, z + TOWER_MODULE)
         for i in range(4):
             (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 4]
-            ss.beam(st, (x0, y0, z1), (x1, y1, z1), 0.8)                       # girder
-            if k % 2:                                                          # zigzag: one diagonal a module
-                ss.beam(st, (x0, y0, z + 0.4), (x1, y1, z1 - 0.4), 0.6)
-            else:
-                ss.beam(st, (x1, y1, z + 0.4), (x0, y0, z1 - 0.4), 0.6)
-        # Stair flight inside, criss-crossing from module to module.
-        sy = ty + (1.5 if k % 2 else -1.5)
-        ss.beam(stair, (tx - hw + 1.5, sy, z + 0.3), (tx + hw - 1.5, sy, z1 - 0.3), 1.1)
-        ss.box(stair, (tx, ty, z1 - 0.1), (w - 1.8, 3.0, 0.2))
+            ss.beam(st, (x0, y0, z1), (x1, y1, z1), 0.55)                      # girder
+            a, b = ((x0, y0), (x1, y1)) if (k + i) % 2 else ((x1, y1), (x0, y0))
+            ss.beam(st, (*a, z + 0.3), (*b, z1 - 0.3), 0.5)                    # zigzag diagonal
+        ss.beam(st, (*corners[0], z1), (*corners[2], z1), 0.3)                  # plan bracing
+        if k % 2 == 0:
+            ss.box(st, (tx, ty, z1 - 0.1), (w - 2.2, w - 2.2, 0.15))           # grated platform
+        # Stair flight with its handrail, switching back from bay to bay, and a work light every other bay.
+        sx0, sx1 = (tx - hw + 2.0, tx + hw - 2.0) if k % 2 else (tx + hw - 2.0, tx - hw + 2.0)
+        for dy, dz, wd in ((-0.6, 0.0, 0.35), (0.6, 0.0, 0.35), (-0.6, 1.0, 0.12), (0.6, 1.0, 0.12)):
+            ss.beam(stair, (sx0, ty - 2.5 + dy, z + 0.3 + dz), (sx1, ty - 2.5 + dy, z1 - 0.3 + dz), wd)
+        if k % 2:
+            ss.box(glow, (tx, ty - 2.5, z1 - 0.5), (0.5, 0.5, 0.25))
         z, k = z1, k + 1
-    # Crown: an enclosed house a module tall, overhanging toward the pad, railing on top and the lightning mast.
-    ss.box(st, (tx, ty - 0.6, h + CROWN_H / 2), (w + 1.6, w + 2.8, CROWN_H))
-    for (x, y) in corners:
-        ss.beam(st, (x, y, h + CROWN_H), (x, y, h + CROWN_H + 1.2), 0.15)
+    for dx in (-2.2, -1.4, 1.6):                                               # pipe runs up the pad face
+        ss.lathe(st, [(0.22, 0.0), (0.22, h)], (tx + dx, ty - hw + 0.9, 0.0), 10)
+    # Crown house: ribbed walls a little proud of the legs, a railing round the roof, and the mast.
+    cw = w + 1.2
+    ss.box(crown, (tx, ty, h + CROWN_H / 2), (cw, cw, CROWN_H))
     for i in range(4):
         (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 4]
-        ss.beam(st, (x0, y0, h + CROWN_H + 1.1), (x1, y1, h + CROWN_H + 1.1), 0.12)
-    ss.beam(st, (tx + 3, ty + 3, h + CROWN_H), (tx + 3, ty + 3, h + CROWN_H + 14.0), 0.5)
+        n = 14
+        for j in range(n + 1):
+            f = j / n
+            x, y = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f
+            ox, oy = (x - tx) / hw * 0.65, (y - ty) / hw * 0.65
+            ss.box(crown, (x + ox, y + oy, h + CROWN_H / 2), (0.18, 0.18, CROWN_H - 0.4))
+        ss.beam(st, (x0 * 1.0, y0, h + CROWN_H + 1.1), (x1, y1, h + CROWN_H + 1.1), 0.1)
+    for (x, y) in corners:
+        ss.beam(st, (x, y, h + CROWN_H), (x, y, h + CROWN_H + 1.2), 0.12)
+    ss.box(st, (tx, ty - hw - 1.2, h - 0.3), (w + 1.2, 2.4, 0.5))                  # ledge under the crown, pad side
+    ss.beam(st, (tx + 3, ty + 3, h + CROWN_H), (tx + 3, ty + 3, h + CROWN_H + 14.0), 0.45)
     for s in (-1, 1):
-        ss.box(st, (tx + s * 3.2, ty - hw - 0.6, h / 2), (0.8, 0.6, h))         # carriage rails, pad face
-    ss.box(st, (tx, ty + hw + 2.6, h / 2), (5.0, 4.0, h))                       # elevator column, back face
-    steel = ss.mat_metal("TowerSteel", TOWER_STEEL, 0.45, 0.8)
-    objs = [ss.new_obj("Tower", st, steel, smooth=False),
-            ss.new_obj("TowerLegs", legs, ss.mat_metal("TowerLegs", (0.78, 0.78, 0.79), 0.35, 0.2)),
-            ss.new_obj("TowerStairs", stair, ss.mat_metal("StairSteel", (0.7, 0.42, 0.18), 0.5, 0.6), smooth=False)]
+        ss.box(st, (tx + s * 3.2, ty - hw - 0.6, h / 2), (0.7, 0.5, h))         # carriage rails, pad face
+    ss.box(st, (tx, ty + hw + 2.4, h / 2), (4.2, 3.4, h))                       # elevator column, back face
+    objs = [ss.new_obj("Tower", st, ss.mat_metal("TowerBrace", TOWER_BRACE, 0.45, 0.7), smooth=False),
+            ss.new_obj("TowerLegs", legs, ss.mat_metal("TowerLegs", (0.82, 0.82, 0.83), 0.35, 0.2)),
+            ss.new_obj("TowerStairs", stair, ss.mat_metal("StairSteel", (0.75, 0.45, 0.16), 0.5, 0.5), smooth=False),
+            ss.new_obj("TowerCrown", crown, ss.mat_metal("CrownCladding", (0.5, 0.49, 0.47), 0.6, 0.5), smooth=False),
+            ss.new_obj("TowerGlow", glow, ss.mat_emit("StairLight", (1.0, 0.7, 0.35), 30), False)]
     if lights:
         lb, rb = bmesh.new(), bmesh.new()
         for zl in range(20, int(h) - 5, 30):
             for (x, y) in corners:
-                ss.box(lb, (x, y - 0.9, zl), (0.5, 0.3, 0.3))
+                ss.box(lb, (x, y - 1.1, zl), (0.5, 0.3, 0.3))
         for zb in range(40, int(h), 40):
             for (x, y) in corners:
-                ss.box(rb, (x + 0.9, y, zb), (0.4, 0.4, 0.4))
+                ss.box(rb, (x + 1.1, y, zb), (0.4, 0.4, 0.4))
         objs.append(ss.new_obj("TowerLights", lb, ss.mat_emit("WorkLight", (1.0, 0.95, 0.85), 8), False))
         objs.append(ss.new_obj("Beacons", rb, ss.mat_emit("Beacon", (1.0, 0.05, 0.02), 20), False))
     return objs
