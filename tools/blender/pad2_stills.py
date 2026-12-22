@@ -21,7 +21,7 @@ import starship_scene as ss  # noqa: E402
 # name: (camera position, look-at point, lens mm, stack on the pad?, ship arm mated?, arms closed 0..1)
 VIEWS = {
     "tower_stack": ((-175.0, -95.0, 5.0), (0.0, 13.0, 80.0), 20.0, True, 1.0, 0.0),
-    "arms_and_ship_qd": ((-55.0, -14.0, 99.0), (0.0, 12.0, 99.0), 22.0, True, 1.0, 0.0),
+    "arms_and_ship_qd": ((-60.0, -18.0, 108.0), (0.0, 12.0, 112.0), 20.0, True, 1.0, 0.0),
     "launch_mount": ((-30.0, -36.0, 30.0), (0.0, 0.0, 21.0), 18.0, True, 1.0, 0.0),
     "empty_pad": ((-38.0, -46.0, 40.0), (0.0, 4.0, 16.0), 16.0, False, 0.0, 1.0),
     "pad_aerial": ((-160.0, -190.0, 120.0), (0.0, 8.0, 24.0), 24.0, False, 0.0, 0.0),

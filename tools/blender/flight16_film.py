@@ -46,11 +46,12 @@ FIN_ANGLES_DEG = (90.0, 210.0, 330.0)      # a V3 booster has three grid fins; t
 FIN_R = HULL_R + 1.9                       # radius of the grid fins' centres (starship_scene.build_booster)
 FIN_W = 3.2                                # grid fin width, tangential
 FIN_LOW = BOOSTER_H - 6.8                  # underside of the grid fins above the booster's base
-ARM_Z = MOUNT_H + 68.0                     # chopsticks' lower chord at the catch, high on the tower as in the photos
+CROWN_H = 9.0                              # the enclosed crown house on top of the tower
+ARM_Z = TOWER["h"] - 22.0                  # chopsticks' lower chord, just under the crown as in SpaceX's photos
 ARM_X = 6.8                                # each closed arm's centreline, either side of the booster
 ARM_HALF = 1.2                             # half-width of an arm's truss; the catch rail runs on its inner top chord
-CHORD_UP = 3.6                             # upper chords above the lower chord
-RAIL_DZ = 4.1                              # catch rail centre above ARM_Z (0.7 m square)
+CHORD_UP = 4.2                             # upper chords above the lower chord (a deep truss, as photographed)
+RAIL_DZ = 4.7                              # catch rail centre above ARM_Z (0.7 m square)
 SLED_H = 0.5                               # the catch sled riding on each rail, what the grid fin lands on
 RAIL_TOP = RAIL_DZ + 0.35 + SLED_H         # top of the sleds above ARM_Z
 ARM_TIP_Y = -9.0                           # the arms reach this far past the booster's centre
@@ -228,39 +229,46 @@ def build_pad2():
 
 # --- Tower, chopsticks, quick disconnect ------------------------------------------------------------------------------
 def build_tower2(lights=True):
-    """Pad 2 tower: four heavy corner columns, a big X-brace on every face of each 9 m module, girders, decks,
-    the crown with its mast, rails on the pad face for the carriage, and the stair/elevator column behind."""
+    """Pad 2 tower after SpaceX's photos: four round corner legs, every face braced in a zigzag (one diagonal per 9 m
+    module, alternating) between girders, stair flights lit warm inside, the enclosed crown house on top with its
+    railing and mast, rails on the pad face for the carriage, and the elevator column behind."""
     tx, ty = TOWER["pos"]
     w, h = TOWER["w"], TOWER["h"]
     hw = w / 2
     corners = [(tx - hw, ty - hw), (tx + hw, ty - hw), (tx + hw, ty + hw), (tx - hw, ty + hw)]
-    st = bmesh.new()
+    legs, st, stair = bmesh.new(), bmesh.new(), bmesh.new()
     for (x, y) in corners:
-        ss.box(st, (x, y, h / 2), (1.5, 1.5, h))
-    z, mod = 0.0, 9.0
-    k = 0
+        ss.lathe(legs, [(0.85, 0.0), (0.85, h)], (x, y, 0.0), 20, cap_top=True)
+    z, mod, k = 0.0, 9.0, 0
     while z < h - 0.1:
         z1 = min(h, z + mod)
         for i in range(4):
             (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 4]
-            ss.beam(st, (x0, y0, z1), (x1, y1, z1), 0.9)                       # girder
-            ss.beam(st, (x0, y0, z + 0.5), (x1, y1, z1 - 0.5), 0.55)          # the big X
-            ss.beam(st, (x1, y1, z + 0.5), (x0, y0, z1 - 0.5), 0.55)
-            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-            ss.beam(st, (mx, my, z), (mx, my, z1), 0.35)                       # mid post
-        if k % 3 == 2:
-            ss.box(st, (tx, ty, z1), (w - 1.2, w - 1.2, 0.25))
+            ss.beam(st, (x0, y0, z1), (x1, y1, z1), 0.8)                       # girder
+            if k % 2:                                                          # zigzag: one diagonal a module
+                ss.beam(st, (x0, y0, z + 0.4), (x1, y1, z1 - 0.4), 0.6)
+            else:
+                ss.beam(st, (x1, y1, z + 0.4), (x0, y0, z1 - 0.4), 0.6)
+        # Stair flight inside, criss-crossing from module to module.
+        sy = ty + (1.5 if k % 2 else -1.5)
+        ss.beam(stair, (tx - hw + 1.5, sy, z + 0.3), (tx + hw - 1.5, sy, z1 - 0.3), 1.1)
+        ss.box(stair, (tx, ty, z1 - 0.1), (w - 1.8, 3.0, 0.2))
         z, k = z1, k + 1
-    # Crown: a boxy top house with railings, and the lightning mast.
-    ss.box(st, (tx, ty, h + 3.5), (w + 1.5, w + 1.5, 7.0))
+    # Crown: an enclosed house a module tall, overhanging toward the pad, railing on top and the lightning mast.
+    ss.box(st, (tx, ty - 0.6, h + CROWN_H / 2), (w + 1.6, w + 2.8, CROWN_H))
     for (x, y) in corners:
-        ss.beam(st, (x, y, h + 7.0), (x, y, h + 8.5), 0.2)
-    ss.beam(st, (tx + 3, ty + 3, h + 7.0), (tx + 3, ty + 3, h + 24.0), 0.5)
-    # Carriage rails on the pad face (-Y) and the stair/elevator column on the back face.
+        ss.beam(st, (x, y, h + CROWN_H), (x, y, h + CROWN_H + 1.2), 0.15)
+    for i in range(4):
+        (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 4]
+        ss.beam(st, (x0, y0, h + CROWN_H + 1.1), (x1, y1, h + CROWN_H + 1.1), 0.12)
+    ss.beam(st, (tx + 3, ty + 3, h + CROWN_H), (tx + 3, ty + 3, h + CROWN_H + 14.0), 0.5)
     for s in (-1, 1):
-        ss.box(st, (tx + s * 3.2, ty - hw - 0.6, h / 2), (0.8, 0.6, h))
-    ss.box(st, (tx, ty + hw + 2.6, h / 2), (5.0, 4.0, h))
-    objs = [ss.new_obj("Tower", st, ss.mat_metal("TowerSteel", TOWER_STEEL, 0.45, 0.8), smooth=False)]
+        ss.box(st, (tx + s * 3.2, ty - hw - 0.6, h / 2), (0.8, 0.6, h))         # carriage rails, pad face
+    ss.box(st, (tx, ty + hw + 2.6, h / 2), (5.0, 4.0, h))                       # elevator column, back face
+    steel = ss.mat_metal("TowerSteel", TOWER_STEEL, 0.45, 0.8)
+    objs = [ss.new_obj("Tower", st, steel, smooth=False),
+            ss.new_obj("TowerLegs", legs, ss.mat_metal("TowerLegs", (0.78, 0.78, 0.79), 0.35, 0.2)),
+            ss.new_obj("TowerStairs", stair, ss.mat_metal("StairSteel", (0.7, 0.42, 0.18), 0.5, 0.6), smooth=False)]
     if lights:
         lb, rb = bmesh.new(), bmesh.new()
         for zl in range(20, int(h) - 5, 30):
@@ -276,16 +284,25 @@ def build_tower2(lights=True):
 
 def build_chopsticks(arm_z, closure):
     """Carriage wrapping the tower at arm_z and Pad 2's two chopsticks, open (closure 0) to closed (1).
-    Each arm is a triangular truss: one lower chord, two upper chords and a zigzag web, with a knee brace down to
+    Each arm is a triangular truss: one lower chord, two upper chords and a zigzag web, with a long brace down to
     the carriage. The orange catch rail runs on the inner upper chord with a single catch sled where the grid fin
     lands, and a telescopic pusher reaches in to steady the booster (NSF, Aug 2025)."""
     tx, ty = TOWER["pos"]
     w = TOWER["w"]
     hw = w / 2
     st, rail, sled = bmesh.new(), bmesh.new(), bmesh.new()
-    ss.box(st, (tx, ty - hw - 1.6, arm_z + 1.0), (w + 3.5, 2.6, 16.0))           # carriage front
-    for s in (-1, 1):
-        ss.box(st, (tx + s * (hw + 1.6), ty, arm_z + 1.0), (2.4, w + 3.0, 16.0))  # carriage sides
+    # Carriage: an open steel frame wrapping the tower, from the braces' feet up to the arms' top chords.
+    z0, z1 = arm_z - 14.0, arm_z + CHORD_UP + 1.0
+    fx, fy0, fy1 = hw + 1.8, ty - hw - 2.4, ty + hw + 1.0
+    frame = [(tx - fx, fy0), (tx + fx, fy0), (tx + fx, fy1), (tx - fx, fy1)]
+    for (x, y) in frame:
+        ss.beam(st, (x, y, z0), (x, y, z1), 0.9)
+    for zz in (z0, (z0 + z1) / 2, z1):
+        for i in range(4):
+            ss.beam(st, (*frame[i], zz), (*frame[(i + 1) % 4], zz), 0.7)
+    for i in range(4):
+        ss.beam(st, (*frame[i], z0), (*frame[(i + 1) % 4], (z0 + z1) / 2), 0.4)
+        ss.beam(st, (*frame[(i + 1) % 4], (z0 + z1) / 2), (*frame[i], z1), 0.4)
     open_a = math.radians(32.0 * (1.0 - closure))
     root_y = ty - hw - 2.6
     L = root_y - ARM_TIP_Y
@@ -313,7 +330,10 @@ def build_chopsticks(arm_z, closure):
                 ss.beam(st, pa if k % 2 else pc, c if k % 2 else a, 0.25)        # web, outer face
             ss.beam(st, b, c, 0.3)
             prev = (a, b, c)
-        ss.beam(st, root + Vector((0, 0.6, -6.5)), lo + d * (L * 0.35), 0.8)     # knee brace to the carriage
+        # The long brace under each arm, from the carriage's foot out to the middle of the arm.
+        foot = Vector((tx + s * ARM_X, root_y + 0.6, arm_z - 13.5))
+        ss.beam(st, foot, lo + d * (L * 0.48), 1.0)
+        ss.beam(st, foot + Vector((0, 0, 4.5)), lo + d * (L * 0.22), 0.6)
         # Catch rail on the inner top chord, and the sled under the grid fin on this side.
         r0, r1 = up_in + d * 4.0 + Vector((0, 0, RAIL_DZ - CHORD_UP)), up_in + d * (L - 1.0) + \
             Vector((0, 0, RAIL_DZ - CHORD_UP))
