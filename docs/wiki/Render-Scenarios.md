@@ -177,10 +177,11 @@ without signing in) and NASASpaceflight's "Starbase Pad 2: Design Advancements f
 - **Tower:** 15 m square, on four thick pale round legs, every face braced in a 45-degree zigzag on 6 m bays,
   plan bracing, platforms, warm-lit stair flights and pipe runs inside, and the ribbed crown house on top. It stands closer to the mount than Pad 1's, so its chopsticks
   are about 10 m shorter.
-- **Chopsticks:** mounted just under the crown on an open carriage frame, as in the photos; deep triangular trusses
-  with a long brace down to the carriage, an orange catch rail on the inner top
+- **Chopsticks:** mounted just under the crown on an open carriage frame, as in the photos; Pratt box trusses, deep
+  at the root and shallow to the tip, with a tip frame and a pair of long braces and a gusset down to the carriage, an orange catch rail on the inner top
   chord with one catch sled each, and a telescopic pusher that steadies the booster.
-- **Ship quick disconnect:** a separate arm near the top, carrying its valves in a housing on its first half.
+- **Ship quick disconnect:** a separate box-truss arm below the chopsticks, carrying its valves in a housing on its
+  first half, braced to the tower, with the QD plate hanging from its tip onto the ship.
 - **Launch mount:** a square steel block with a round opening and 20 clamps, two booster quick disconnects with
   hoods on the far side from the tower, and their service building.
 - **Flame trench:** a two-sided flame bucket under the mount, the trench running out both ways, and deluge water
@@ -192,7 +193,7 @@ that face the arms come down onto the catch sleds; the booster hangs high on the
 exhaust is tinted after the photos: white-yellow at the bells, then a translucent pink-violet column.
 
 `tools/blender/pad2_stills.py` renders Pad 2 on its own, in the same model and a low morning sun: the tower and the
-stack with the ship arm mated, the chopsticks and ship arm close up, the launch mount with the stack on it, the empty
+stack with the ship arm mated, the chopsticks and ship arm close up, the launch mount with the stack on it, the booster held in the closed arms, the empty
 pad, and an aerial view of the pad and its trench (`--views`, `--gpu --oidn` on the Mac).
 
 `tools/blender/flight16_finish.py` denoises the frames over time, grades them and draws an overlay laid out like
