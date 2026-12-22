@@ -182,9 +182,11 @@ without signing in) and NASASpaceflight's "Starbase Pad 2: Design Advancements f
   chord with one catch sled each, and a telescopic pusher that steadies the booster.
 - **Ship quick disconnect:** a separate box-truss arm below the chopsticks, carrying its valves in a housing on its
   first half, braced to the tower, with the QD plate hanging from its tip onto the ship.
-- **Launch mount:** a square steel block with a round opening and 20 clamps, two booster quick disconnects with
+- **Launch mount:** a tall 24 m square steel block standing on two side walls astride the trench, open at both
+  trench ends, its deck with a round opening, 20 clamps and a railing, two booster quick disconnects with
   hoods on the far side from the tower, and their service building.
-- **Flame trench:** a two-sided flame bucket under the mount, the trench running out both ways, and deluge water
+- **Flame trench:** sunk through the raised concrete apron and running out both ways, with a two-sided flame
+  bucket on its floor under the mount, and deluge water
   from the bucket and the mount's plate.
 
 The booster is a V3 with three grid fins. At the catch the arms shut about 3 s before contact and the two grid fins
