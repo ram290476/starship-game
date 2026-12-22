@@ -164,6 +164,34 @@ as `/Game/Vehicles/SM_SuperHeavy` and `SM_Starship` when the Sketchfab models ar
 The Unreal procedural vehicles (`VehicleMeshBuilder`) now hang the same Raptors below the skirt too, with the
 bells in their own mesh section (`M_RaptorBell`, bronze-tinted steel) and the powerheads in a fourth section.
 
+## Flight 16 film (Blender)
+
+`tools/blender/flight16_film.py` renders a whole flight matched to the Flight 16 broadcast (SpaceX webcast on X,
+Dec 21, 2026, watched by replay without signing in): the water deluge seen from the shaft under the launch ring,
+ignition, liftoff with the 33 engines seen from below, clearing the tower, hot staging, the boostback burn on 13
+engines, the landing burn on 13 then 5 engines, and the catch as the chopsticks close.
+
+The launch site is rebuilt after Pad 2 as the broadcast shows it: the square tower with a big X-brace on every face
+of each 9 m module, the carriage and two truss chopsticks with orange catch rails, the ship quick disconnect arm,
+the launch ring on a concrete plinth over a flame trench that carries the steam out to one side, the deluge plate
+with its water jets, and the tank farm of horizontal tanks. The high shots show the Earth below.
+
+`tools/blender/flight16_finish.py` denoises the frames over time, grades them and draws an overlay laid out like
+the webcast's (our own drawing, no logos): Super Heavy on the left and Starship on the right, each with its engine
+map (lit engines white), speed and altitude; the mission clock and the milestones (liftoff, max Q, stage sep,
+boostback, Super Heavy landing) in the middle. Telemetry comes from `telemetry.json` beside each shot's frames:
+read off the broadcast where it showed a figure (T+18: 252 km/h, 0.5 km; T+2:47: 6,159 km/h), game assumptions
+elsewhere.
+
+```zsh
+zsh tools/mac/render_flight16_blender.sh 1080    # Mac mini GPU (Metal) + OpenImageDenoise, 1920x1080
+zsh tools/mac/render_flight16_blender.sh         # 4K, 3840x2160, 128 samples: many hours
+# anywhere: blender -b -P tools/blender/flight16_film.py -- --out /tmp/f16 --res 640x360 --samples 16
+#           python3 tools/blender/flight16_finish.py /tmp/f16 flight16.mp4
+```
+
+The cloud render (no GPU) was 640x360 at 16 samples; 4K needs the Mac.
+
 ## Not verified yet
 
 The Unreal side (C++ changes, the setup script and the Movie Render Queue runs) has not been built or run: the
