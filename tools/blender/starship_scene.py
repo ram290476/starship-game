@@ -40,7 +40,7 @@ TOWER = {"h": 145.0, "w": 12.0, "pos": (0.0, 35.0), "arm_len": 29.0}   # kit_dim
 
 # --- Materials -------------------------------------------------------------------------------------------------------
 def _nodes(mat):
-    mat.use_nodes = True
+    setp(mat, "use_nodes", True)
     nt = mat.node_tree
     for n in list(nt.nodes):
         nt.nodes.remove(n)
@@ -153,7 +153,7 @@ def mat_emit(name, color, strength, soft=0.0):
     nt.links.new(tr.outputs["BSDF"], mix.inputs[1])
     nt.links.new(em.outputs["Emission"], mix.inputs[2])
     nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
-    m.blend_method = "BLEND"
+    setp(m, "blend_method", "BLEND")
     return m
 
 
@@ -625,19 +625,19 @@ def build_world(sun_el, sun_az, strength=1.0, clouds=True):
     strength *= 0.35                          # Nishita radiance is physical; this keeps AgX exposure near 0
     w = bpy.data.worlds.get("World") or bpy.data.worlds.new("World")
     bpy.context.scene.world = w
-    w.use_nodes = True
+    setp(w, "use_nodes", True)
     nt = w.node_tree
     for n in list(nt.nodes):
         nt.nodes.remove(n)
     out = nt.nodes.new("ShaderNodeOutputWorld")
     sky = nt.nodes.new("ShaderNodeTexSky")
-    sky.sky_type = "NISHITA"
+    set_sky_type(sky)
     sky.sun_elevation = math.radians(sun_el)
     sky.sun_rotation = math.radians(sun_az)
-    sky.air_density = 1.0
-    sky.dust_density = 0.7
-    sky.sun_size = math.radians(0.8)
-    sky.sun_disc = False                    # the sun lamp below lights the scene; a disc in the sky would double it
+    setp(sky, "air_density", 1.0)
+    setp(sky, ("dust_density", "aerosol_density"), 0.7)
+    setp(sky, "sun_size", math.radians(0.8))
+    setp(sky, "sun_disc", False)            # the sun lamp below lights the scene; a disc in the sky would double it
     bg = nt.nodes.new("ShaderNodeBackground")
     bg.inputs["Strength"].default_value = strength
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
@@ -748,7 +748,7 @@ def setup_render(res=(1280, 720), samples=128):
     s.cycles.max_bounces = 6
     s.cycles.volume_bounces = 1
     s.cycles.transparent_max_bounces = 16
-    s.cycles.volume_step_rate = 4.0
+    setp(s.cycles, "volume_step_rate", 4.0)
     s.cycles.sample_clamp_indirect = 8.0
     s.render.resolution_x, s.render.resolution_y = res
     s.render.film_transparent = False
@@ -760,6 +760,29 @@ def setup_render(res=(1280, 720), samples=128):
 
 def clear():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def setp(obj, names, value):
+    """Set the first of `names` that this Blender has on obj (names renamed or removed between Blender 4 and 5).
+    Returns the name set, or None when none exists."""
+    for n in (names if isinstance(names, (tuple, list)) else (names,)):
+        if hasattr(obj, n):
+            try:
+                setattr(obj, n, value)
+                return n
+            except (TypeError, AttributeError):
+                continue
+    return None
+
+
+def set_sky_type(sky):
+    """Blender 4's Nishita sky is called Single Scattering from Blender 5."""
+    kinds = [i.identifier for i in sky.bl_rna.properties["sky_type"].enum_items]
+    for k in ("NISHITA", "SINGLE_SCATTERING", "MULTIPLE_SCATTERING"):
+        if k in kinds:
+            sky.sky_type = k
+            return k
+    return sky.sky_type
 
 
 # --- Shots ----------------------------------------------------------------------------------------------------------------
@@ -952,7 +975,7 @@ def render_film(out_dir: Path, res, samples, fps, shots=None):
     stack, plume_root, steam, aim, rest = build_liftoff_set()
     setup_render(res, samples)
     sc = bpy.context.scene.cycles
-    sc.volume_step_rate = 12.0        # coarser volume steps: about 3x faster on the steam, soft enough for motion
+    setp(sc, "volume_step_rate", 12.0)  # coarser volume steps: about 3x faster on the steam, soft enough for motion
     sc.volume_max_steps = 256
     for name, t0, t1, pos, look, lens in FILM_SHOTS:
         if shots and name not in shots:

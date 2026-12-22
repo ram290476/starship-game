@@ -375,7 +375,7 @@ def mat_water():
     nt.links.new(b.outputs["BSDF"], mix.inputs[1])
     nt.links.new(tr.outputs["BSDF"], mix.inputs[2])
     nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
-    m.blend_method = "BLEND"
+    ss.setp(m, "blend_method", "BLEND")
     return m
 
 
@@ -558,8 +558,8 @@ def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1)
         ss.setup_render(res, samples)
         bpy.context.scene.view_settings.exposure = EXPOSURE.get(name, -0.4)
         sc = bpy.context.scene.cycles
-        sc.volume_step_rate = 12.0 if not gpu else 4.0
-        sc.volume_max_steps = 256
+        ss.setp(sc, "volume_step_rate", 12.0 if not gpu else 4.0)
+        ss.setp(sc, "volume_max_steps", 256)
         if not gpu:                                   # CPU: fewer bounces, the temporal denoise covers the noise
             sc.max_bounces, sc.diffuse_bounces, sc.glossy_bounces = 4, 2, 2
             sc.transmission_bounces, sc.transparent_max_bounces, sc.volume_bounces = 2, 6, 0
@@ -725,10 +725,12 @@ def mat_earth():
     nt.links.new(cloud.outputs["Fac"], cr.inputs["Value"])
     mix = nt.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
-    nt.links.new(cr.outputs["Result"], mix.inputs["Factor"])
-    nt.links.new(lr.outputs["Color"], mix.inputs[6])
-    mix.inputs[7].default_value = (0.85, 0.87, 0.9, 1)
-    nt.links.new(mix.outputs[2], b.inputs["Base Color"])
+    ins = {i.identifier: i for i in mix.inputs}               # by identifier: socket order differs across versions
+    outs = {o.identifier: o for o in mix.outputs}
+    nt.links.new(cr.outputs["Result"], ins["Factor_Float"])
+    nt.links.new(lr.outputs["Color"], ins["A_Color"])
+    ins["B_Color"].default_value = (0.85, 0.87, 0.9, 1)
+    nt.links.new(outs["Result_Color"], b.inputs["Base Color"])
     nt.links.new(b.outputs["BSDF"], out.inputs["Surface"])
     return m
 
@@ -737,7 +739,7 @@ def high_world(alt_m, sun_el=25, sun_az=120):
     """Upper-atmosphere sky (Nishita at altitude) over an Earth surface alt_m below the vehicle."""
     sun = ss.build_world(sun_el, sun_az, 1.0, clouds=False)
     sky = [n for n in bpy.context.scene.world.node_tree.nodes if n.type == "TEX_SKY"][0]
-    sky.altitude = min(59000.0, alt_m * 0.5)            # half height keeps the deep blue of the broadcast's sky
+    ss.setp(sky, "altitude", min(59000.0, alt_m * 0.5))            # half height keeps the deep blue of the broadcast's sky
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=400000.0)
     earth = ss.new_obj("Earth", bm, mat_earth(), smooth=False)
@@ -869,7 +871,7 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
         pose = SHOT_BUILDERS[name]()
         ss.setup_render(res, samples)
         bpy.context.scene.view_settings.exposure = EXPOSURE.get(name, -0.4)
-        bpy.context.scene.cycles.volume_step_rate = 6.0
+        ss.setp(bpy.context.scene.cycles, "volume_step_rate", 6.0)
         if oidn:
             bpy.context.scene.cycles.use_denoising = True
         pose(moments[name])
