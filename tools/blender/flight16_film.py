@@ -43,9 +43,13 @@ TOWER_STEEL = (0.46, 0.46, 0.47)           # bare grey steel, as the tower and a
 
 # --- The catch (Pad 2, V3 booster). Game assumptions shaped by SpaceX's Booster 23 photos and the Flight 16 replay. ---
 FIN_ANGLES_DEG = (90.0, 210.0, 330.0)      # a V3 booster has three grid fins; two face the arms, one the tower
-FIN_R = HULL_R + 1.9                       # radius of the grid fins' centres (starship_scene.build_booster)
-FIN_W = 3.2                                # grid fin width, tangential
-FIN_LOW = BOOSTER_H - 6.8                  # underside of the grid fins above the booster's base
+FIN_SPAN = 4.5                             # grid fins as starship_scene.GRID_FIN (Booster 23 photos): radial span,
+FIN_GAP = 0.5                              # gap to the hull,
+FIN_DEPTH = 1.4                            # depth along the booster,
+FIN_DOWN = 8.6                             # and their centres' distance below the booster's top
+FIN_R = HULL_R + FIN_GAP + FIN_SPAN / 2    # radius of the grid fins' centres
+FIN_W = 5.6                                # grid fin width at the root, tangential
+FIN_LOW = BOOSTER_H - FIN_DOWN - FIN_DEPTH / 2   # underside of the grid fins above the booster's base
 CROWN_H = 7.0                              # the enclosed crown house on top of the tower
 TOWER_MODULE = 6.0                         # bay height: the photos show 45-degree zigzag bracing on 12 m faces
 TOWER_BRACE = (0.64, 0.64, 0.66)           # the tower's girders and diagonals, paler than the arms in the photos
