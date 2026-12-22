@@ -330,6 +330,16 @@ def pad_ground():
     for ob in ss.build_ground(wet=0.5):        # damp, not flooded: puddles, not a mirror
         if ob.name.startswith("Pad"):
             bpy.data.objects.remove(ob)          # the apron in build_pad2 is the pad's surface
+        elif ob.name.startswith("Land"):
+            # The flats, as a frame around the apron: a whole plane at this height would cut across the trench.
+            mat, z = ob.active_material, ob.location.z + APRON_Z - 1.5
+            bpy.data.objects.remove(ob)
+            bm = bmesh.new()
+            outer, inner = 3000.0, 100.0
+            for (xa, xb, ya, yb) in ((-outer, outer, inner, outer), (-outer, outer, -outer, -inner),
+                                     (-outer, -inner, -inner, inner), (inner, outer, -inner, inner)):
+                _quad(bm, [(xa, ya, z), (xb, ya, z), (xb, yb, z), (xa, yb, z)])
+            ss.new_obj("Land", bm, mat, smooth=False)
         else:
             ob.location.z += APRON_Z - (0.0 if ob.name.startswith("Site") else 1.5)
 
@@ -786,7 +796,7 @@ def _grow_steam(objs, t, start):
         x, y, z, sx, sy, sz, i = o["full"]
         k = min(1.0, max(0.0, (t - start - 0.12 * i) / 3.0))
         o.hide_render = k <= 0.01
-        o.location = (x * (0.4 + 0.6 * k), y * (0.4 + 0.6 * k), z * k + 0.4 * max(0.0, t - start))
+        o.location = (x * (0.85 + 0.15 * k), y * (0.85 + 0.15 * k), z * k + 0.4 * max(0.0, t - start))
         o.scale = (sx * max(k, 0.05), sy * max(k, 0.05), sz * max(k, 0.05))
 
 
