@@ -18,11 +18,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flight16_film as f  # noqa: E402
 import starship_scene as ss  # noqa: E402
 
-# name: (camera position, look-at point, lens mm, stack on the pad?, ship arm mated?, arms closed 0..1)
+# name: (camera position, look-at point, lens mm, stack: True on the pad / "catch" booster held / False none,\n#        ship arm mated 0..1, arms closed 0..1)
 VIEWS = {
     "tower_stack": ((-175.0, -95.0, 5.0), (0.0, 13.0, 80.0), 20.0, True, 1.0, 0.0),
     "arms_and_ship_qd": ((-60.0, -18.0, 108.0), (0.0, 12.0, 112.0), 20.0, True, 1.0, 0.0),
     "launch_mount": ((-30.0, -36.0, 30.0), (0.0, 0.0, 21.0), 18.0, True, 1.0, 0.0),
+    "booster_caught": ((-58.0, -22.0, f.ARM_Z + 9.0), (0.0, 4.0, f.ARM_Z + 3.0), 26.0, "catch", 0.0, 1.0),
     "empty_pad": ((-38.0, -46.0, 40.0), (0.0, 4.0, 16.0), 16.0, False, 0.0, 1.0),
     "pad_aerial": ((-160.0, -190.0, 120.0), (0.0, 8.0, 24.0), 24.0, False, 0.0, 0.0),
 }
@@ -36,7 +37,10 @@ def build(name):
     f.pad_set(arm_z=f.ARM_Z, closure=closure, qd=qd, sun=(16, SUN_AZ))
     if stack_on:
         stack = f.Stack()
-        stack.root.location = (0, 0, f.REST_Z)
+        stack.root.location = (0, 0, f.REST_Z if stack_on is True else f.catch_base_z())
+        if stack_on == "catch":                                  # the booster alone, held by its grid fins
+            for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
+                o.hide_render = True
         stack.show(None, None)
         for objs in list(stack.booster_sets.values()) + list(stack.ship_sets.values()):
             for o in objs:

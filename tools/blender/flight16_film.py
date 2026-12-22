@@ -299,6 +299,35 @@ def build_tower2(lights=True):
     return objs
 
 
+def box_truss(bm, root, d, L, half, top, drop, n, chord=0.55, web=0.28):
+    """A Pratt box truss along d from root: four chords (two at the bottom, two at `top`), a vertical and a diagonal
+    on each side face per panel, and cross-bracing top and bottom. The bottom chords sit `drop(f)` below root at
+    distance f along the arm, so the truss can be deep at the root and shallow at the tip, as in SpaceX's photos.
+    Returns the (bottom-in, bottom-out, top-in, top-out) points of every panel."""
+    side = Vector((d.y, -d.x, 0.0)).normalized()
+    up = Vector((0, 0, 1))
+    pts = []
+    for k in range(n + 1):
+        f = L * k / n
+        base = root + d * f
+        lo = base - up * drop(f)
+        pts.append((lo + side * half, lo - side * half, base + up * top + side * half, base + up * top - side * half))
+    for k, (bi, bo, ti, to) in enumerate(pts):
+        ss.beam(bm, bi, ti, web * 1.2)                                         # verticals
+        ss.beam(bm, bo, to, web * 1.2)
+        ss.beam(bm, ti, to, web)
+        ss.beam(bm, bi, bo, web)
+        if k:
+            pbi, pbo, pti, pto = pts[k - 1]
+            for a, b in ((pbi, bi), (pbo, bo), (pti, ti), (pto, to)):
+                ss.beam(bm, a, b, chord)                                       # chords
+            ss.beam(bm, pti, bi, web)                                          # Pratt diagonals, both faces
+            ss.beam(bm, pto, bo, web)
+            ss.beam(bm, pti, to, web * 0.7)                                    # top and bottom cross-bracing
+            ss.beam(bm, pbi, bo, web * 0.7)
+    return pts
+
+
 def build_chopsticks(arm_z, closure):
     """Carriage wrapping the tower at arm_z and Pad 2's two chopsticks, open (closure 0) to closed (1).
     Each arm is a triangular truss: one lower chord, two upper chords and a zigzag web, with a long brace down to
@@ -329,28 +358,19 @@ def build_chopsticks(arm_z, closure):
         d = Vector((s * math.sin(open_a), -math.cos(open_a), 0.0))
         inward = Vector((d.y, -d.x, 0.0)) * s                                    # toward the other arm
         lo = root
-        up_in, up_out = root + inward * ARM_HALF + Vector((0, 0, CHORD_UP)), \
-            root - inward * ARM_HALF + Vector((0, 0, CHORD_UP))
-        n = 12
-        prev = None
-        for k in range(n + 1):
-            f = L * k / n
-            depth = 1.0 - 0.35 * k / n                                           # the truss tapers to the tip
-            a = lo + d * f + Vector((0, 0, (1.0 - depth) * CHORD_UP))
-            b, c = up_in + d * f, up_out + d * f
-            if prev:
-                pa, pb, pc = prev
-                ss.beam(st, pa, a, 0.7)
-                ss.beam(st, pb, b, 0.55)
-                ss.beam(st, pc, c, 0.55)
-                ss.beam(st, pa if k % 2 else pb, b if k % 2 else a, 0.25)        # web, inner face
-                ss.beam(st, pa if k % 2 else pc, c if k % 2 else a, 0.25)        # web, outer face
-            ss.beam(st, b, c, 0.3)
-            prev = (a, b, c)
-        # The long brace under each arm, from the carriage's foot out to the middle of the arm.
+        up_in = root + inward * ARM_HALF + Vector((0, 0, CHORD_UP))
+        # Deep at the root, shallow from mid-arm out to the tip, as the arms look in the Booster 23 photos.
+        box_truss(st, root, d, L, ARM_HALF, CHORD_UP, lambda f: 5.0 * max(0.0, 1.0 - f / (0.45 * L)) ** 1.3, 12)
+        # The long braces under each arm, from the carriage's foot out along the arm, and a gusset between them.
         foot = Vector((tx + s * ARM_X, root_y + 0.6, arm_z - 13.5))
-        ss.beam(st, foot, lo + d * (L * 0.48), 1.0)
-        ss.beam(st, foot + Vector((0, 0, 4.5)), lo + d * (L * 0.22), 0.6)
+        for off in (-ARM_HALF, ARM_HALF):
+            o = inward * off
+            ss.beam(st, foot + o, lo + o + d * (L * 0.5), 0.9)
+            ss.beam(st, foot + o + Vector((0, 0, 5.0)), lo + o + d * (L * 0.25) + Vector((0, 0, -2.4)), 0.5)
+        ss.beam(st, foot + Vector((0, 0, 2.5)), lo + d * (L * 0.36) + Vector((0, 0, -1.2)), 0.4)
+        # A frame at the tip, where the catch rail ends.
+        tip = lo + d * L
+        ss.box(st, tip + Vector((0, 0, CHORD_UP / 2)), (0.5, 0.5, CHORD_UP + 0.6))
         # Catch rail on the inner top chord, and the sled under the grid fin on this side.
         r0, r1 = up_in + d * 4.0 + Vector((0, 0, RAIL_DZ - CHORD_UP)), up_in + d * (L - 1.0) + \
             Vector((0, 0, RAIL_DZ - CHORD_UP))
@@ -370,30 +390,28 @@ def build_chopsticks(arm_z, closure):
 
 
 def build_ship_qd(swung_in=1.0):
-    """Ship quick disconnect arm: a truss from the tower's pad face to the ship's lower barrel, with the QD plate.
-    swung_in 1 = mated, 0 = swung back along the tower."""
+    """Ship quick disconnect arm, a separate arm on Pad 2 (NSF): a box truss from the tower's pad face toward the
+    ship's lower barrel, its first half carrying the valve and control housing, a long brace under it to the tower,
+    and the QD plate hanging from the tip onto the ship. swung_in 1 = mated, 0 = swung back along the tower."""
     tx, ty = TOWER["pos"]
     hw = TOWER["w"] / 2
-    z = REST_Z + BOOSTER_H + 12.0                    # ship QD on the ship's lower barrel, above the chopsticks' range
+    z = REST_Z + BOOSTER_H + 12.0                    # ship QD on the ship's lower barrel, below the chopsticks
+    za = z + 3.5                                     # the arm runs a little above the plate it carries
     st = bmesh.new()
-    root = Vector((tx - hw + 1.0, ty - hw - 0.5, z))
-    mated = Vector((0.0, 4.8, z)) - root               # to the ship's skin on the tower side
+    root = Vector((tx - hw + 1.6, ty - hw - 0.8, za))
+    mated = Vector((0.0, HULL_R + 1.6, za)) - root  # tip just off the ship's skin on the tower side
     d = mated.normalized()
     d.rotate(Matrix.Rotation(math.radians(-75.0 * (1.0 - swung_in)), 3, "Z"))   # swung back along the tower face
     L = mated.length
-    a0, a1 = root, root + d * L
-    for dz in (0.0, 3.0):
-        for off in (-1.0, 1.0):
-            o = Vector((d.y, -d.x, 0.0)) * off + Vector((0, 0, dz))
-            ss.beam(st, a0 + o, a1 + o, 0.4)
-    for k in range(8):
-        f0, f1 = L * k / 8, L * (k + 1) / 8
-        ss.beam(st, a0 + d * f0, a0 + d * f1 + Vector((0, 0, 3.0)), 0.18)
-    ss.box(st, a1 + Vector((0, 0, 1.5)), (3.0, 1.2, 3.6))                        # QD plate on the ship
-    # Pad 2's arm carries its valves and control panels in a housing on its first half, and a brace below.
+    box_truss(st, root, d, L, 1.3, 2.8, lambda f: 1.5 * max(0.0, 1.0 - f / (0.4 * L)), 8, 0.45, 0.22)
+    tip = root + d * L
+    ss.beam(st, tip, tip + Vector((0, 0, -3.0)), 0.6)                            # hanger
+    ss.box(st, tip + d * 0.6 + Vector((0, 0, -3.6)), (3.0, 1.0, 3.2),
+           Matrix.Rotation(math.atan2(d.y, d.x) + math.pi / 2, 3, "Z"))         # QD plate against the ship
     yaw = Matrix.Rotation(math.atan2(d.y, d.x), 3, "Z")
-    ss.box(st, a0 + d * (L * 0.27) + Vector((0, 0, 1.5)), (L * 0.42, 3.4, 4.2), yaw)
-    ss.beam(st, root + Vector((0, 0, -12.0)), a0 + d * (L * 0.55), 0.7)
+    ss.box(st, root + d * (L * 0.24) + Vector((0, 0, 1.4)), (L * 0.4, 2.8, 3.6), yaw)   # valve and control housing
+    ss.beam(st, root + Vector((0, 0, -13.0)), root + d * (L * 0.55) + Vector((0, 0, -0.6)), 0.8)
+    ss.beam(st, root + Vector((0, 0, -7.0)), root + d * (L * 0.3) + Vector((0, 0, -1.2)), 0.5)
     return [ss.new_obj("ShipQD", st, ss.mat_metal("TowerSteel", TOWER_STEEL, 0.45, 0.8), smooth=False)]
 
 
