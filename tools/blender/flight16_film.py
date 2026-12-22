@@ -161,46 +161,56 @@ def concrete(name="PadConcrete", c=(0.42, 0.41, 0.39)):
     return ss.mat_metal(name, c, 0.85, 0.0, 0.1)
 
 
+APRON_Z = 5.0              # the pad's concrete apron, raised above the flats; the trench is cut down through it
+
+
 def build_pad2():
-    """Pad 2 as NSF describes it: a square steel launch mount with a round opening on a concrete base, 20 clamps,
-    a two-sided water-cooled flame bucket under it and the trench running out both ways, two booster quick
-    disconnects with hoods on the far side from the tower, and their service building."""
+    """Pad 2 after NASASpaceflight's and Space Explored's descriptions (2025) and SpaceX's photos: a raised concrete
+    apron with the flame trench sunk through it and running out both ways; over the trench, the launch mount, a tall
+    square steel block standing on two side walls, open at both trench ends, its deck with a round opening, 20 clamps
+    and a railing; under it the two-sided water-cooled flame bucket; two booster quick disconnects with hoods on the
+    far side from the tower, and their service building."""
     objs = []
     con = bmesh.new()
-    top = MOUNT_H - 3.0            # the mount block sits on the base walls
-    wall_y = (7.0, 16.0)           # the base walls either side of the trench (game assumption)
-    trench_h, L = 9.0, 140.0
+    tw, ax, ay = 7.0, 75.0, 60.0             # trench half-width; apron half-extents (game assumptions)
     for s in (-1, 1):
-        y0, y1 = wall_y
-        ss.box(con, (0, s * (y0 + y1) / 2, top / 2), (32.0, y1 - y0, top))       # base walls under the mount
-        for sx in (-1, 1):                                                     # trench walls out both ways
-            ss.box(con, (sx * (16.0 + L / 2), s * (y0 + 1.0), trench_h / 2), (L, 2.0, trench_h))
-    ss.box(con, (0, 0, -0.45), (32.0 + 2 * L, 2 * wall_y[0], 1.0))              # trench floor
-    objs.append(ss.new_obj("PadBase", con, concrete(), smooth=False))
+        ss.box(con, (0, s * (tw + ay) / 2, APRON_Z / 2), (2 * ax, ay - tw, APRON_Z))     # apron either side
+        ss.box(con, (0, s * (tw + 0.4), 0.15), (2 * ax, 0.8, 0.3))                         # trench wall kerbs
+    wet = bpy.data.materials.get("WetConcrete") or concrete()
+    objs.append(ss.new_obj("Apron", con, wet, smooth=False))
 
     st = bmesh.new()
-    # Launch mount: a 22 m square block, 3 m deep, with the round opening the engines fire through.
-    half, hole = 11.0, 5.2
+    # Launch mount: 24 m square, standing on two steel side walls astride the trench, open at both trench ends.
+    half, hole, deck = 12.0, 5.2, 3.0
+    top = MOUNT_H - deck
     for s in (-1, 1):
-        ss.box(st, (0, s * (half + hole) / 2, top + 1.5), (2 * half, half - hole, 3.0))
-        ss.box(st, (s * (half + hole) / 2, 0, top + 1.5), (half - hole, 2 * hole, 3.0))
+        ss.box(st, (0, s * (tw + half) / 2, (APRON_Z + top) / 2), (2 * half, half - tw, top - APRON_Z))
+        for x in (-half + 0.4, -half / 2, 0.0, half / 2, half - 0.4):                  # ribs on the side walls
+            ss.box(st, (x, s * (half + 0.2), (APRON_Z + top) / 2), (0.6, 0.5, top - APRON_Z))
+        ss.box(st, (s * (half - 0.6), 0, top - 1.5), (1.2, 2 * tw, 3.0))               # lintels over the trench
+    for s in (-1, 1):
+        ss.box(st, (0, s * (half + hole) / 2, top + deck / 2), (2 * half, half - hole, deck))
+        ss.box(st, (s * (half + hole) / 2, 0, top + deck / 2), (half - hole, 2 * hole, deck))
     ss.lathe(st, [(hole, top), (hole * 1.45, top), (hole * 1.45, MOUNT_H - 0.01), (hole, MOUNT_H - 0.01)],
              (0, 0, 0), 64, cap_bottom=True, cap_top=True)
     for i in range(20):
         a = 2 * math.pi * i / 20
         ss.box(st, (5.6 * math.cos(a), 5.6 * math.sin(a), MOUNT_H + 0.5), (0.6, 0.5, 1.0), Matrix.Rotation(a, 3, "Z"))
+    for (x0, y0), (x1, y1) in (((-half, -half), (half, -half)), ((half, -half), (half, half)),
+                               ((half, half), (-half, half)), ((-half, half), (-half, -half))):
+        ss.beam(st, (x0, y0, MOUNT_H + 1.1), (x1, y1, MOUNT_H + 1.1), 0.1)               # deck railing
     # Two booster quick disconnects on the far side from the tower: hoods with a triangular plate to the booster.
     for sx in (-1, 1):
         x = sx * 3.2
         ss.box(st, (x, -9.6, MOUNT_H + 2.2), (3.6, 3.4, 4.4))                    # hood
         ss.box(st, (x * 0.8, -6.6, MOUNT_H + 1.2), (2.2, 2.6, 2.0))             # QD plate carrier
-        ss.beam(st, (x, -11.0, MOUNT_H + 1.5), (x * 2.0, -34.0, 6.0), 0.9)       # lines to the service building
-    ss.box(st, (0, -40.0, 6.0), (18.0, 10.0, 12.0))                              # GSE service building
-    objs.append(ss.new_obj("MountSteel", st, ss.mat_metal("RingSteel", (0.2, 0.2, 0.21), 0.5, 0.7), smooth=False))
+        ss.beam(st, (x, -half, MOUNT_H - 1.0), (x * 2.0, -34.0, APRON_Z + 6.0), 0.9)    # lines to the service building
+    ss.box(st, (0, -40.0, APRON_Z + 6.0), (18.0, 10.0, 12.0))                    # GSE service building
+    objs.append(ss.new_obj("MountSteel", st, ss.mat_metal("RingSteel", (0.42, 0.42, 0.43), 0.45, 0.8), smooth=False))
 
-    # The flame bucket: a steel-clad ridge under the opening that splits the exhaust both ways down the trench.
+    # The flame bucket on the trench floor: a steel-clad ridge under the opening that splits the exhaust both ways.
     fb = bmesh.new()
-    ridge, foot, wid = 6.0, 12.0, wall_y[0]
+    ridge, foot, wid = 6.0, 12.0, tw
     vs = [fb.verts.new(v) for v in ((-foot, -wid, 0.5), (foot, -wid, 0.5), (0, -wid, ridge),
                                     (-foot, wid, 0.5), (foot, wid, 0.5), (0, wid, ridge))]
     for f in ((0, 2, 1), (3, 4, 5), (0, 3, 5, 2), (2, 5, 4, 1), (0, 1, 4, 3)):
@@ -213,7 +223,7 @@ def build_pad2():
     tk = bmesh.new()
     for row in range(4):
         for k in range(6):
-            x, y = -90.0 - 14.0 * row, -60.0 + 13.0 * k
+            x, y = -95.0 - 14.0 * row, -60.0 + 13.0 * k
             m = Matrix.Translation((x, y, 3.2)) @ Matrix.Rotation(math.pi / 2, 4, "Y")
             bm2 = bmesh.new()
             ss.lathe(bm2, [(2.6, -12.0), (2.6, 12.0)], (0, 0, 0), 24, cap_bottom=True, cap_top=True)
