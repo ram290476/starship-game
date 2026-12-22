@@ -1,0 +1,86 @@
+"""Stills of Starbase Pad 2 on its own: the tower with the ship quick disconnect arm and the chopsticks, and the
+launch mount, with the stack standing on it or with the pad empty. Same Pad 2 as the Flight 16 film
+(flight16_film.py), lit by a low morning sun as in SpaceX's Booster 23 photos (X, Dec 22, 2026).
+
+    blender -b -P tools/blender/pad2_stills.py -- --out /tmp/pad2 --res 1280x720 --samples 48
+    python3 tools/blender/finish_stills.py /tmp/pad2 /tmp/pad2_final      # denoise and grade (CPU renders)
+    # Mac mini: add --gpu --oidn and a bigger --res, e.g. --res 3840x2160 --samples 256
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flight16_film as f  # noqa: E402
+import starship_scene as ss  # noqa: E402
+
+# name: (camera position, look-at point, lens mm, stack on the pad?, ship arm mated?, arms closed 0..1)
+VIEWS = {
+    "tower_stack": ((-175.0, -95.0, 5.0), (0.0, 13.0, 80.0), 20.0, True, 1.0, 0.0),
+    "arms_and_ship_qd": ((-55.0, -14.0, 99.0), (0.0, 12.0, 99.0), 22.0, True, 1.0, 0.0),
+    "launch_mount": ((-30.0, -36.0, 30.0), (0.0, 0.0, 21.0), 18.0, True, 1.0, 0.0),
+    "empty_pad": ((-38.0, -46.0, 40.0), (0.0, 4.0, 16.0), 16.0, False, 0.0, 1.0),
+    "pad_aerial": ((-160.0, -190.0, 120.0), (0.0, 8.0, 24.0), 24.0, False, 0.0, 0.0),
+}
+
+
+SUN_AZ = 215.0          # low sun behind the cameras, lighting the tower's pad face
+
+
+def build(name):
+    pos, target, lens, stack_on, qd, closure = VIEWS[name]
+    f.pad_set(arm_z=f.ARM_Z, closure=closure, qd=qd, sun=(16, SUN_AZ))
+    if stack_on:
+        stack = f.Stack()
+        stack.root.location = (0, 0, f.REST_Z)
+        stack.show(None, None)
+        for objs in list(stack.booster_sets.values()) + list(stack.ship_sets.values()):
+            for o in objs:
+                o.hide_render = True
+    ss.camera(pos, target, lens)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--res", default="1280x720")
+    ap.add_argument("--samples", type=int, default=48)
+    ap.add_argument("--views", default="all")
+    ap.add_argument("--gpu", action="store_true")
+    ap.add_argument("--oidn", action="store_true")
+    a = ap.parse_args(argv)
+    res = tuple(int(v) for v in a.res.split("x"))
+    names = list(VIEWS) if a.views == "all" else a.views.split(",")
+    a.out.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        ss.clear()
+        build(name)
+        ss.setup_render(res, a.samples)
+        sc = bpy.context.scene.cycles
+        bpy.context.scene.view_settings.exposure = -0.3
+        if a.gpu:
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            for kind in ("METAL", "OPTIX", "CUDA", "HIP"):
+                try:
+                    prefs.compute_device_type = kind
+                    break
+                except TypeError:
+                    continue
+            prefs.get_devices()
+            for d in prefs.devices:
+                d.use = True
+            sc.device = "GPU"
+        if a.oidn:
+            sc.use_denoising = True
+            sc.denoiser = "OPENIMAGEDENOISE"
+        bpy.context.scene.render.filepath = str((a.out / f"{name}.png").resolve())
+        bpy.ops.render.render(write_still=True)
+        print(f"= {a.out / name}.png", flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
