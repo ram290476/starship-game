@@ -194,8 +194,8 @@ without signing in) and NASASpaceflight's "Starbase Pad 2: Design Advancements f
   plate. The horizontal tank farm is north-east of the pad. Depth, widths and heights are estimates from the
   aerial's shadows and scale.
 
-The booster is a V3 with three grid fins, built after SpaceX's Booster 23 photos (Dec 2026): each a trapezoidal
-frame about 4.5 m out from the hull, 5.6 m wide at the root and 1.4 m deep, filled with a lattice of thin webs
+The booster is a V3 with three grid fins, built after SpaceX's Booster 23 photos (Dec 2026): each about 4.5 m
+out from the hull, 5.6 m wide at the root and tapering to a rounded tip, 0.7 m deep, a thin frame filled with a lattice of thin webs
 crossing at 45 degrees, on a hinge block with an actuator fairing above, their centres about 8.6 m below the
 booster's top. The ship's aft flaps are shaped plates on the line between its tiled and bare halves, with an
 actuator cover above each; its smaller forward flaps sit high on the nose, about 22 degrees round toward the bare

@@ -37,8 +37,8 @@ VEHICLE = {
 MOUNT_H = 20.0                # launch mount ring height (Pad B), game assumption
 # V3 grid fins, read off SpaceX's Booster 23 photos (Dec 2026): three large lattice fins, their centres about 8.6 m
 # below the booster's top, standing about 4.5 m out from the hull. Width, depth and cell size are estimates.
-GRID_FIN = {"span": 4.5, "gap": 0.5, "w_root": 5.6, "w_tip": 4.6, "depth": 1.4, "down": 8.6, "cell": 0.62,
-            "bar": 0.24, "web": 0.06}
+GRID_FIN = {"span": 4.5, "gap": 0.5, "w_root": 5.6, "w_tip": 3.4, "depth": 0.7, "down": 8.6, "cell": 0.62,
+            "bar": 0.12, "web": 0.03}
 TOWER = {"h": 145.0, "w": 12.0, "pos": (0.0, 35.0), "arm_len": 29.0}   # kit_dims: 12 m wide, ~143-145 m tall
 
 
@@ -455,11 +455,20 @@ def grid_fin(frame, lattice, a, r, zc, g=None):
         c = world((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
         box(bm, c, (L, thick, depth), rz @ Matrix.Rotation(phi, 3, "Z"))
 
-    corners = [(0.0, -wr / 2), (span, -wt / 2), (span, wt / 2), (0.0, wr / 2)]     # counter-clockwise in (u, v)
-    for i in range(4):
-        bar_box(frame, corners[i], corners[(i + 1) % 4], bar, dep)
-    inner = [(bar / 2, -wr / 2 + bar), (span - bar / 2, -wt / 2 + bar), (span - bar / 2, wt / 2 - bar),
-             (bar / 2, wr / 2 - bar)]
+    def outline(u0, root_w, tip_w, end):
+        """Counter-clockwise in (u, v): straight root, sides tapering in, and a rounded tip."""
+        u1 = end - 1.0                                   # where the sides end and the rounded tip begins
+        pts = [(u0, -root_w / 2), (u1, -tip_w / 2)]
+        for i in range(1, 8):
+            th = -math.pi / 2 + math.pi * i / 8
+            pts.append((u1 + (end - u1) * math.cos(th), (tip_w / 2) * math.sin(th)))
+        pts += [(u1, tip_w / 2), (u0, root_w / 2)]
+        return pts
+
+    corners = outline(0.0, wr, wt, span)
+    for i in range(len(corners)):
+        bar_box(frame, corners[i], corners[(i + 1) % len(corners)], bar, dep)
+    inner = outline(bar / 2, wr - 2 * bar, wt - 2 * bar, span - bar / 2)
     step = cell * math.sqrt(2.0)
     for sgn in (1, -1):
         dirv = (1 / math.sqrt(2), sgn / math.sqrt(2))
@@ -473,14 +482,14 @@ def grid_fin(frame, lattice, a, r, zc, g=None):
                 bar_box(lattice, p0, p1, web, dep * 0.96)
             k += 1
     # Hinge block on the hull, the shaft into the fin's root bar, and the actuator fairing above.
-    box(frame, d * (r + 0.3) + Vector((0, 0, zc)), (0.6, 1.8, 2.4), rz)
-    box(frame, d * (r + 0.55) + Vector((0, 0, zc)), (gap + 0.2, 0.5, 0.5), rz)
-    box(frame, d * (r + 0.35) + Vector((0, 0, zc + 2.2)), (0.7, 1.3, 2.2), rz)
+    box(frame, d * (r + 0.25) + Vector((0, 0, zc)), (0.5, 1.2, 1.4), rz)
+    box(frame, d * (r + 0.55) + Vector((0, 0, zc)), (gap + 0.2, 0.3, 0.3), rz)
+    box(frame, d * (r + 0.25) + Vector((0, 0, zc + 1.5)), (0.5, 0.9, 1.6), rz)
 
 
 def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_deg=None):
-    """fin_angles_deg: where the grid fins stand around the hull, degrees from +X (default four at 45 + 90k).
-    A V3 booster has three; the catch pins are only fitted with the four-fin layout."""
+    """fin_angles_deg: where the grid fins stand around the hull, degrees from +X. A V3 booster has three
+    (the default, as in SpaceX's Booster 23 photos)."""
     r = VEHICLE["diameter"] / 2
     h = VEHICLE["booster_h"]
     drop = VEHICLE["booster_drop"]
@@ -496,13 +505,10 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
         box(steel, (r * math.cos(a), r * math.sin(a), h - 1.5), (0.35, 0.35, 2.2),
             Matrix.Rotation(a, 3, "Z"))
     # Grid fins, catch pins, chines.
-    angles = [math.radians(d) for d in fin_angles_deg] if fin_angles_deg else \
-        [math.pi / 4 + math.pi / 2 * i for i in range(4)]
+    angles = [math.radians(d) for d in (fin_angles_deg or (90.0, 210.0, 330.0))]
     for a in angles:
         grid_fin(dark, dark, a, r, h - GRID_FIN["down"])
     for s in (-1, 1):
-        if not fin_angles_deg:
-            box(steel, (0, s * (r + 0.6), h - 4.0), (0.9, 1.2, 0.65))
         box(steel, (s * (r + 0.25), 0, h * 0.3), (0.5, 1.1, h * 0.5))
     for (x, y, ring) in booster_layout():
         raptor(bells, hw, x, y, 0.0, VEHICLE["sl_exit_r"], VEHICLE["raptor_len"])
