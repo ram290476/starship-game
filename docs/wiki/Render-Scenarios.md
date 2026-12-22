@@ -167,14 +167,27 @@ bells in their own mesh section (`M_RaptorBell`, bronze-tinted steel) and the po
 ## Flight 16 film (Blender)
 
 `tools/blender/flight16_film.py` renders a whole flight matched to the Flight 16 broadcast (SpaceX webcast on X,
-Dec 21, 2026, watched by replay without signing in): the water deluge seen from the shaft under the launch ring,
+Dec 21, 2026, watched by replay without signing in): the water deluge seen from the trench under the launch mount,
 ignition, liftoff with the 33 engines seen from below, clearing the tower, hot staging, the boostback burn on 13
 engines, the landing burn on 13 then 5 engines, and the catch as the chopsticks close.
 
-The launch site is rebuilt after Pad 2 as the broadcast shows it: the square tower with a big X-brace on every face
-of each 9 m module, the carriage and two truss chopsticks with orange catch rails, the ship quick disconnect arm,
-the launch ring on a concrete plinth over a flame trench that carries the steam out to one side, the deluge plate
-with its water jets, and the tank farm of horizontal tanks. The high shots show the Earth below.
+The launch site is rebuilt after Pad 2, from the broadcast, SpaceX's Booster 23 photos on X (Dec 22, 2026, seen
+without signing in) and NASASpaceflight's "Starbase Pad 2: Design Advancements from Pad 1" (Aug 2025):
+
+- **Tower:** square, with a big X-brace on every face of each 9 m module, standing closer to the mount than Pad 1's,
+  so its chopsticks are about 10 m shorter.
+- **Chopsticks:** triangular trusses with a knee brace down to the carriage, an orange catch rail on the inner top
+  chord with one catch sled each, and a telescopic pusher that steadies the booster.
+- **Ship quick disconnect:** a separate arm near the top, carrying its valves in a housing on its first half.
+- **Launch mount:** a square steel block with a round opening and 20 clamps, two booster quick disconnects with
+  hoods on the far side from the tower, and their service building.
+- **Flame trench:** a two-sided flame bucket under the mount, the trench running out both ways, and deluge water
+  from the bucket and the mount's plate.
+
+The booster is a V3 with three grid fins. At the catch the arms shut about 3 s before contact and the two grid fins
+that face the arms come down onto the catch sleds; the booster hangs about 7 m above the mount
+(`TestFlight16Film.test_catch_lands_the_grid_fins_on_the_sleds`). Heights and spacing are game assumptions. The
+exhaust is tinted after the photos: white-yellow at the bells, then a translucent pink-violet column.
 
 `tools/blender/flight16_finish.py` denoises the frames over time, grades them and draws an overlay laid out like
 the webcast's (our own drawing, no logos): Super Heavy on the left and Starship on the right, each with its engine

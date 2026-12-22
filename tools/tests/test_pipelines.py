@@ -1756,12 +1756,13 @@ class TestFlight16Film(unittest.TestCase):
     def _ns(self) -> dict:
         import ast
         tree = ast.parse(self.SRC)
-        names = {"lerp_keys", "booster_engines_lit", "ship_engines_lit", "liftoff_height"}
+        names = {"lerp_keys", "booster_engines_lit", "ship_engines_lit", "liftoff_height", "fin_spots",
+                 "catch_base_z", "arm_closure"}
         keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
         keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
-            getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "REST_Z", "SHOT_BUILDERS", "EXPOSURE")
+            getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE")
             for t in n.targets)] + keep
-        ns: dict = {"math": math}
+        ns: dict = {"math": math, "MOUNT_H": 20.0, "BOOSTER_H": 72.0}
         exec(compile(ast.Module(body=keep, type_ignores=[]), "flight16_film", "exec"), ns)
         return ns
 
@@ -1777,6 +1778,23 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(b(ns["T_CATCH"] + 1.0), [])
         self.assertEqual(s(100.0), [])
         self.assertEqual(len(s(ns["T_STAGE_SEP"] + 2.0)), 6)
+
+    def test_catch_lands_the_grid_fins_on_the_sleds(self):
+        ns = self._ns()
+        spots = ns["fin_spots"]()
+        self.assertEqual(len(spots), 3)                                     # a V3 booster has three grid fins
+        rail_x = ns["ARM_X"] - ns["ARM_HALF"]                               # the rails run on the inner chords
+        for side in (-1, 1):
+            # one fin on each side spans its arm's rail, so it lands on that arm's sled
+            self.assertTrue(any(lo <= side * rail_x <= hi for (_, _, lo, hi) in spots), side)
+            self.assertGreater(rail_x, ns["HULL_R"])                        # the arms clear the hull
+        base = ns["catch_base_z"]()
+        self.assertAlmostEqual(base + ns["FIN_LOW"], ns["ARM_Z"] + ns["RAIL_TOP"])  # fins rest on the sled tops
+        self.assertGreater(base, ns["MOUNT_H"])                             # held clear above the mount
+        t_catch = ns["T_CATCH"]
+        self.assertEqual(ns["arm_closure"](t_catch - 6.0, t_catch), 0.0)
+        self.assertEqual(ns["arm_closure"](t_catch - 2.5, t_catch), 1.0)  # shut before the fins arrive
+        self.assertEqual(ns["arm_closure"](t_catch, t_catch), 1.0)
 
     def test_telemetry_and_shots(self):
         ns = self._ns()

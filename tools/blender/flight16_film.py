@@ -34,9 +34,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import starship_scene as ss  # noqa: E402
 
 MOUNT_H = ss.MOUNT_H
-TOWER = ss.TOWER
+# Pad 2: the tower stands closer to the mount than Pad 1's, so its chopsticks are about 10 m shorter (NSF, Aug 2025).
+TOWER = dict(ss.TOWER, pos=(0.0, 27.0))
 BOOSTER_H = ss.VEHICLE["booster_h"]
-REST_Z = MOUNT_H + 0.6                     # booster bell exits when the stack sits on the ring
+REST_Z = MOUNT_H + 0.6                     # booster bell exits when the stack sits on the mount
+HULL_R = 4.5                               # Super Heavy radius (9 m diameter)
+
+# --- The catch (Pad 2, V3 booster). Game assumptions shaped by SpaceX's Booster 23 photos and the Flight 16 replay. ---
+FIN_ANGLES_DEG = (90.0, 210.0, 330.0)      # a V3 booster has three grid fins; two face the arms, one the tower
+FIN_R = HULL_R + 1.9                       # radius of the grid fins' centres (starship_scene.build_booster)
+FIN_W = 3.2                                # grid fin width, tangential
+FIN_LOW = BOOSTER_H - 6.8                  # underside of the grid fins above the booster's base
+ARM_Z = MOUNT_H + 68.0                     # chopsticks' lower chord at the catch, high on the tower as in the photos
+ARM_X = 6.8                                # each closed arm's centreline, either side of the booster
+ARM_HALF = 1.2                             # half-width of an arm's truss; the catch rail runs on its inner top chord
+CHORD_UP = 3.6                             # upper chords above the lower chord
+RAIL_DZ = 4.1                              # catch rail centre above ARM_Z (0.7 m square)
+SLED_H = 0.5                               # the catch sled riding on each rail, what the grid fin lands on
+RAIL_TOP = RAIL_DZ + 0.35 + SLED_H         # top of the sleds above ARM_Z
+ARM_TIP_Y = -9.0                           # the arms reach this far past the booster's centre
+ARMS_CLOSE = (4.5, 1.5)                    # start closing this long before contact, taking this long
+
+
+def fin_spots():
+    """(x, y, x_min, x_max) of each grid fin's centre and its tangential span, in the booster's own frame."""
+    out = []
+    for d in FIN_ANGLES_DEG:
+        a = math.radians(d)
+        cx, cy = FIN_R * math.cos(a), FIN_R * math.sin(a)
+        tx = abs(math.sin(a)) * FIN_W / 2
+        out.append((cx, cy, cx - tx, cx + tx))
+    return out
+
+
+def catch_base_z(above=0.0):
+    """Booster base height when its grid fins rest on the arms' catch sleds, plus `above` metres."""
+    return ARM_Z + RAIL_TOP - FIN_LOW + above
+
+
+def arm_closure(t, t_catch):
+    """0 open .. 1 closed: the arms are closed before the grid fins reach them, then hold."""
+    lead, take = ARMS_CLOSE
+    return min(1.0, max(0.0, (t - (t_catch - lead)) / take))
 
 # --- Mission timeline (seconds from liftoff, T+). Game assumptions read off the Flight 16 broadcast. -------------------
 T_DELUGE = -6.0          # deluge water starts
@@ -58,13 +97,13 @@ BOOSTER_ALT = STACK_ALT + [(190, 88), (230, 98), (260, 92), (330, 35), (372, 2.4
 
 # Film: (name, T+ start, T+ end, title for the cut list). Times overlap nothing; the cuts skip the long coasts.
 SHOTS = [
-    ("deluge", -4.0, 1.0),          # under the pad: water, the engines lighting, the booster lifting off the ring
+    ("deluge", -4.0, -0.5),         # under the pad: the water, then the engines lighting
     ("rise_below", 1.0, 4.0),       # from the trench mouth, tilting up at the 33 engines as the stack climbs
-    ("clear_tower", 4.5, 9.0),      # low three-quarter view, the stack clearing the tower
+    ("clear_tower", 5.0, 8.5),      # low three-quarter view, the stack clearing the tower
     ("hot_staging", 158.5, 162.5),  # ship engines light while the booster is still firing, then they part
     ("boostback", 172.0, 175.5),    # the booster turns back on 13 engines
-    ("landing_burn", 375.5, 381.5), # above the tower: 13 engines, then 5
-    ("catch", 381.5, 386.5),        # into the chopsticks as they close
+    ("landing_burn", 377.0, 381.5), # above the tower: 13 engines, then 5
+    ("catch", 382.0, 386.0),        # into the chopsticks as they close
 ]
 
 
@@ -119,40 +158,52 @@ def concrete(name="PadConcrete", c=(0.42, 0.41, 0.39)):
 
 
 def build_pad2():
-    """Concrete plinth carrying the launch ring, a shaft under it to the deluge plate, a flame trench out to +X."""
+    """Pad 2 as NSF describes it: a square steel launch mount with a round opening on a concrete base, 20 clamps,
+    a two-sided water-cooled flame bucket under it and the trench running out both ways, two booster quick
+    disconnects with hoods on the far side from the tower, and their service building."""
     objs = []
     con = bmesh.new()
-    top = MOUNT_H - 3.0            # the ring sits on the plinth top
-    half = 22.0                    # plinth 44 m square (game assumption from the aerial)
-    shaft = 6.5                    # open shaft under the ring
-    trench_w, trench_h = 13.0, 9.0
-    # Four blocks around the shaft; the +X block is a bridge above the trench opening.
-    ss.box(con, (-(half + shaft) / 2, 0, top / 2), (half - shaft, 2 * half, top))
+    top = MOUNT_H - 3.0            # the mount block sits on the base walls
+    wall_y = (7.0, 16.0)           # the base walls either side of the trench (game assumption)
+    trench_h, L = 9.0, 140.0
     for s in (-1, 1):
-        ss.box(con, (shaft / 2 + (half - shaft) / 2 - shaft / 2, s * (half + shaft) / 2, top / 2),
-               (half + shaft, half - shaft, top))
-    ss.box(con, ((half + shaft) / 2, 0, (top + trench_h) / 2), (half - shaft, 2 * shaft, top - trench_h))
-    # The trench: two walls and a floor running 140 m out to +X, steam's way out (as in the broadcast's aerial).
-    L = 140.0
-    for s in (-1, 1):
-        ss.box(con, (half + L / 2, s * (trench_w / 2 + 1.0), trench_h / 2), (L, 2.0, trench_h))
-    ss.box(con, (half / 2 + L / 2, 0, -0.45), (half + L, trench_w, 1.0))      # floor, just above the apron
-    objs.append(ss.new_obj("Plinth", con, concrete(), smooth=False))
+        y0, y1 = wall_y
+        ss.box(con, (0, s * (y0 + y1) / 2, top / 2), (32.0, y1 - y0, top))       # base walls under the mount
+        for sx in (-1, 1):                                                     # trench walls out both ways
+            ss.box(con, (sx * (16.0 + L / 2), s * (y0 + 1.0), trench_h / 2), (L, 2.0, trench_h))
+    ss.box(con, (0, 0, -0.45), (32.0 + 2 * L, 2 * wall_y[0], 1.0))              # trench floor
+    objs.append(ss.new_obj("PadBase", con, concrete(), smooth=False))
 
     st = bmesh.new()
-    # Launch ring on the plinth, 20 hold-down clamps, and the booster quick disconnect toward the tower.
-    ss.lathe(st, [(5.2, top), (9.8, top), (9.8, MOUNT_H), (5.2, MOUNT_H)], (0, 0, 0), 64, cap_bottom=True,
-             cap_top=True)
+    # Launch mount: a 22 m square block, 3 m deep, with the round opening the engines fire through.
+    half, hole = 11.0, 5.2
+    for s in (-1, 1):
+        ss.box(st, (0, s * (half + hole) / 2, top + 1.5), (2 * half, half - hole, 3.0))
+        ss.box(st, (s * (half + hole) / 2, 0, top + 1.5), (half - hole, 2 * hole, 3.0))
+    ss.lathe(st, [(hole, top), (hole * 1.45, top), (hole * 1.45, MOUNT_H - 0.01), (hole, MOUNT_H - 0.01)],
+             (0, 0, 0), 64, cap_bottom=True, cap_top=True)
     for i in range(20):
         a = 2 * math.pi * i / 20
         ss.box(st, (5.6 * math.cos(a), 5.6 * math.sin(a), MOUNT_H + 0.5), (0.6, 0.5, 1.0), Matrix.Rotation(a, 3, "Z"))
-    ss.box(st, (0, 8.0, MOUNT_H + 1.6), (3.2, 2.2, 3.2))                        # booster QD
-    ss.beam(st, (0, 9.0, MOUNT_H + 2.6), (0, 20.0, MOUNT_H + 6.0), 0.8)          # its hoses to the tower
-    # Deluge plate: the steel "shower head" at the bottom of the shaft, and its feed pipes.
-    ss.lathe(st, [(0.0, 1.6), (6.2, 1.2), (6.4, 0.6), (0.0, 0.6)], (0, 0, 0), 48)
-    for s in (-1, 1):
-        ss.beam(st, (-half, s * 3.0, 1.0), (0, s * 3.0, 1.0), 1.2)
-    objs.append(ss.new_obj("RingSteel", st, ss.mat_metal("RingSteel", (0.2, 0.2, 0.21), 0.5, 0.7), smooth=False))
+    # Two booster quick disconnects on the far side from the tower: hoods with a triangular plate to the booster.
+    for sx in (-1, 1):
+        x = sx * 3.2
+        ss.box(st, (x, -9.6, MOUNT_H + 2.2), (3.6, 3.4, 4.4))                    # hood
+        ss.box(st, (x * 0.8, -6.6, MOUNT_H + 1.2), (2.2, 2.6, 2.0))             # QD plate carrier
+        ss.beam(st, (x, -11.0, MOUNT_H + 1.5), (x * 2.0, -34.0, 6.0), 0.9)       # lines to the service building
+    ss.box(st, (0, -40.0, 6.0), (18.0, 10.0, 12.0))                              # GSE service building
+    objs.append(ss.new_obj("MountSteel", st, ss.mat_metal("RingSteel", (0.2, 0.2, 0.21), 0.5, 0.7), smooth=False))
+
+    # The flame bucket: a steel-clad ridge under the opening that splits the exhaust both ways down the trench.
+    fb = bmesh.new()
+    ridge, foot, wid = 6.0, 12.0, wall_y[0]
+    vs = [fb.verts.new(v) for v in ((-foot, -wid, 0.5), (foot, -wid, 0.5), (0, -wid, ridge),
+                                    (-foot, wid, 0.5), (foot, wid, 0.5), (0, wid, ridge))]
+    for f in ((0, 2, 1), (3, 4, 5), (0, 3, 5, 2), (2, 5, 4, 1), (0, 1, 4, 3)):
+        fb.faces.new([vs[i] for i in f])
+    bmesh.ops.recalc_face_normals(fb, faces=fb.faces[:])
+    objs.append(ss.new_obj("FlameBucket", fb, ss.mat_metal("BucketSteel", (0.32, 0.31, 0.3), 0.45, 0.8),
+                           smooth=False))
 
     # Tank farm: rows of horizontal tanks west of the pad, and the vertical tanks beside them.
     tk = bmesh.new()
@@ -223,42 +274,61 @@ def build_tower2(lights=True):
 
 
 def build_chopsticks(arm_z, closure):
-    """Carriage wrapping the tower at arm_z and two truss chopsticks, open (closure 0) to closed on the booster (1).
-    Each arm: two lower chords and an upper chord with a zigzag web, an orange catch rail on top inside."""
+    """Carriage wrapping the tower at arm_z and Pad 2's two chopsticks, open (closure 0) to closed (1).
+    Each arm is a triangular truss: one lower chord, two upper chords and a zigzag web, with a knee brace down to
+    the carriage. The orange catch rail runs on the inner upper chord with a single catch sled where the grid fin
+    lands, and a telescopic pusher reaches in to steady the booster (NSF, Aug 2025)."""
     tx, ty = TOWER["pos"]
     w = TOWER["w"]
     hw = w / 2
-    st, rail = bmesh.new(), bmesh.new()
-    ss.box(st, (tx, ty - hw - 1.6, arm_z + 4.0), (w + 3.5, 2.6, 10.0))           # carriage front
+    st, rail, sled = bmesh.new(), bmesh.new(), bmesh.new()
+    ss.box(st, (tx, ty - hw - 1.6, arm_z + 1.0), (w + 3.5, 2.6, 16.0))           # carriage front
     for s in (-1, 1):
-        ss.box(st, (tx + s * (hw + 1.6), ty, arm_z + 4.0), (2.4, w + 3.0, 10.0))  # carriage sides
-    spread = math.radians(24.0 + (2.5 - 24.0) * closure)
-    L = TOWER["arm_len"]
+        ss.box(st, (tx + s * (hw + 1.6), ty, arm_z + 1.0), (2.4, w + 3.0, 16.0))  # carriage sides
+    open_a = math.radians(32.0 * (1.0 - closure))
+    root_y = ty - hw - 2.6
+    L = root_y - ARM_TIP_Y
+    fins = fin_spots()
     for s in (-1, 1):
-        root = Vector((tx + s * (hw + 0.6), ty - hw - 2.6, arm_z))
-        d = Vector((-s * math.sin(spread) * 0.0 + s * math.sin(spread), -math.cos(spread), 0.0)).normalized()
-        side = Vector((d.y, -d.x, 0.0)) * s                                      # toward the other arm
-        lo_in, lo_out, up = root - side * 1.2, root + side * 1.2, root + Vector((0, 0, 3.4))
-        n = 10
+        root = Vector((tx + s * ARM_X, root_y, arm_z))
+        d = Vector((s * math.sin(open_a), -math.cos(open_a), 0.0))
+        inward = Vector((d.y, -d.x, 0.0)) * s                                    # toward the other arm
+        lo = root
+        up_in, up_out = root + inward * ARM_HALF + Vector((0, 0, CHORD_UP)), \
+            root - inward * ARM_HALF + Vector((0, 0, CHORD_UP))
+        n = 12
         prev = None
         for k in range(n + 1):
             f = L * k / n
-            a, b, c = lo_in + d * f, lo_out + d * f, up + d * (f * 0.97)
+            depth = 1.0 - 0.35 * k / n                                           # the truss tapers to the tip
+            a = lo + d * f + Vector((0, 0, (1.0 - depth) * CHORD_UP))
+            b, c = up_in + d * f, up_out + d * f
             if prev:
                 pa, pb, pc = prev
-                ss.beam(st, pa, a, 0.55)
+                ss.beam(st, pa, a, 0.7)
                 ss.beam(st, pb, b, 0.55)
-                ss.beam(st, pc, c, 0.6)
-                ss.beam(st, pa if k % 2 else pc, c if k % 2 else a, 0.22)           # web zigzags
-                ss.beam(st, pb if k % 2 else pc, c if k % 2 else b, 0.22)
-            ss.beam(st, a, b, 0.25)
+                ss.beam(st, pc, c, 0.55)
+                ss.beam(st, pa if k % 2 else pb, b if k % 2 else a, 0.25)        # web, inner face
+                ss.beam(st, pa if k % 2 else pc, c if k % 2 else a, 0.25)        # web, outer face
+            ss.beam(st, b, c, 0.3)
             prev = (a, b, c)
-        # Catch rail along the inner top edge (orange in the broadcast), with its shock-absorber carriage.
-        ra, rb = lo_in + d * 6.0 + Vector((0, 0, 3.5)), lo_in + d * (L - 1.5) + Vector((0, 0, 3.5))
-        ss.beam(rail, ra, rb, 0.7)
-    objs = [ss.new_obj("Chopsticks", st, ss.mat_metal("TowerSteel", (0.14, 0.145, 0.15), 0.5, 0.7), smooth=False),
-            ss.new_obj("CatchRails", rail, ss.mat_metal("CatchRail", (0.75, 0.38, 0.12), 0.55, 0.2), smooth=False)]
-    return objs
+        ss.beam(st, root + Vector((0, 0.6, -6.5)), lo + d * (L * 0.35), 0.8)     # knee brace to the carriage
+        # Catch rail on the inner top chord, and the sled under the grid fin on this side.
+        r0, r1 = up_in + d * 4.0 + Vector((0, 0, RAIL_DZ - CHORD_UP)), up_in + d * (L - 1.0) + \
+            Vector((0, 0, RAIL_DZ - CHORD_UP))
+        ss.beam(rail, r0, r1, 0.7)
+        fy = min((f for f in fins if (f[0] > 0) == (s > 0)), key=lambda f: -abs(f[0]), default=None)
+        fy = fy[1] if fy else 0.0
+        along = (root_y - fy) / max(0.2, math.cos(open_a))
+        p = up_in + d * along + Vector((0, 0, RAIL_DZ - CHORD_UP + 0.35 + SLED_H / 2))
+        ss.box(sled, p, (1.1, 2.8, SLED_H), Matrix.Rotation(math.atan2(d.y, d.x) - math.pi / 2, 3, "Z"))
+        # Telescopic pusher beside the booster's widest point, out when the arms are shut.
+        pb = up_in + d * (root_y + 1.5) + Vector((0, 0, -1.6))
+        ss.beam(st, pb, pb + inward * (0.4 + (ARM_X - ARM_HALF - HULL_R - 0.5) * closure), 0.45)
+    steel = ss.mat_metal("TowerSteel", (0.14, 0.145, 0.15), 0.5, 0.7)
+    return [ss.new_obj("Chopsticks", st, steel, smooth=False),
+            ss.new_obj("CatchRails", rail, ss.mat_metal("CatchRail", (0.75, 0.38, 0.12), 0.55, 0.2), smooth=False),
+            ss.new_obj("CatchSleds", sled, ss.mat_metal("CatchSled", (0.55, 0.55, 0.56), 0.35, 0.8), smooth=False)]
 
 
 def build_ship_qd(swung_in=1.0):
@@ -266,7 +336,7 @@ def build_ship_qd(swung_in=1.0):
     swung_in 1 = mated, 0 = swung back along the tower."""
     tx, ty = TOWER["pos"]
     hw = TOWER["w"] / 2
-    z = REST_Z + BOOSTER_H + 6.0                     # ship QD sits low on the ship (game assumption)
+    z = REST_Z + BOOSTER_H + 12.0                    # ship QD on the ship's lower barrel, above the chopsticks' range
     st = bmesh.new()
     root = Vector((tx - hw + 1.0, ty - hw - 0.5, z))
     mated = Vector((0.0, 4.8, z)) - root               # to the ship's skin on the tower side
@@ -282,6 +352,10 @@ def build_ship_qd(swung_in=1.0):
         f0, f1 = L * k / 8, L * (k + 1) / 8
         ss.beam(st, a0 + d * f0, a0 + d * f1 + Vector((0, 0, 3.0)), 0.18)
     ss.box(st, a1 + Vector((0, 0, 1.5)), (3.0, 1.2, 3.6))                        # QD plate on the ship
+    # Pad 2's arm carries its valves and control panels in a housing on its first half, and a brace below.
+    yaw = Matrix.Rotation(math.atan2(d.y, d.x), 3, "Z")
+    ss.box(st, a0 + d * (L * 0.27) + Vector((0, 0, 1.5)), (L * 0.42, 3.4, 4.2), yaw)
+    ss.beam(st, root + Vector((0, 0, -12.0)), a0 + d * (L * 0.55), 0.7)
     return [ss.new_obj("ShipQD", st, ss.mat_metal("TowerSteel", (0.14, 0.145, 0.15), 0.5, 0.7), smooth=False)]
 
 
@@ -305,17 +379,23 @@ def mat_water():
     return m
 
 
+def bucket_z(x):
+    """Height of the flame bucket's surface at x (its ridge runs along Y under the mount)."""
+    return max(0.5, 6.0 - 5.5 * abs(x) / 12.0)
+
+
 def build_deluge(seed=7):
-    """Water jets fired upward from the deluge plate and the ring (each a thin spray cone), and a mist volume.
+    """Water jets fired up from the flame bucket's ridge and halves and inward from the mount's plate (each a thin
+    spray cone), and a mist volume.
     Returns (jets root, mist objects); the film scales the jets with the flow and grows the mist."""
     rnd = random.Random(seed)
     jets = bmesh.new()
     for i in range(70):                                   # plate nozzles, fanning up toward the engines
-        a, r = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.3, 4.4)
-        x, y = r * math.cos(a), r * math.sin(a)
-        h = rnd.uniform(12.0, 17.5)
-        lean = Vector((x, y, 0)) * rnd.uniform(0.02, 0.08)
-        base, tip = Vector((x, y, 1.6)), Vector((x, y, 1.6 + h)) + lean
+        x, y = rnd.uniform(-7.0, 7.0), rnd.uniform(-4.6, 4.6)
+        z0 = bucket_z(x) + 0.1
+        h = rnd.uniform(0.75, 1.0) * (MOUNT_H - 3.0 - z0)
+        lean = Vector((-x, y, 0)) * rnd.uniform(0.02, 0.06)
+        base, tip = Vector((x, y, z0)), Vector((x, y, z0 + h)) + lean
         ss.lathe(jets, [(0.04, 0.0), (0.12, h * 0.5), (0.32, h)], (0, 0, 0), 8)
         last = len(jets.verts)
         vs = jets.verts[:][last - 24:]
@@ -324,8 +404,8 @@ def build_deluge(seed=7):
         bmesh.ops.transform(jets, matrix=tilt, verts=vs, space=Matrix.Translation(-base))
     for i in range(48):                                   # ring nozzles spraying inward and up
         a = 2 * math.pi * i / 48
-        base = Vector((9.6 * math.cos(a), 9.6 * math.sin(a), MOUNT_H + 0.3))
-        tip = Vector((7.0 * math.cos(a), 7.0 * math.sin(a), MOUNT_H + 5.5))
+        base = Vector((7.2 * math.cos(a), 7.2 * math.sin(a), MOUNT_H + 0.3))
+        tip = Vector((5.4 * math.cos(a), 5.4 * math.sin(a), MOUNT_H + 4.5))
         ss.beam(jets, base, tip, 0.18)
     jets_ob = ss.new_obj("DelugeJets", jets, mat_water(), smooth=True)
     mist = []
@@ -341,13 +421,13 @@ def build_deluge(seed=7):
 
 
 def build_trench_steam(seed=11, pad_ring=True, trench_from=20.0):
-    """Steam pouring out along the flame trench and rolling up around the plinth."""
+    """Steam pouring out both ways along the flame trench and rolling up around the pad."""
     rnd = random.Random(seed)
     mat = ss.mat_volume("Steam", 0.4, (0.97, 0.97, 0.98), scale=0.05, anisotropy=0.3,
                         emission=((1.0, 0.55, 0.25), 0.02))
     out = []
     for i in range(16):
-        x = trench_from + 9.0 * i + rnd.uniform(-3, 3)
+        x = (1 if i % 2 == 0 else -1) * (trench_from + 9.0 * (i // 2) * 1.6 + rnd.uniform(-3, 3))
         rr = 9.0 + 0.9 * i + rnd.uniform(-2, 3)
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
@@ -367,6 +447,25 @@ def build_trench_steam(seed=11, pad_ring=True, trench_from=20.0):
 
 
 # --- Vehicles with switchable plumes ------------------------------------------------------------------------------------
+def tint_methalox():
+    """Methane-oxygen exhaust in daylight, as in SpaceX's Booster 23 photos: white-yellow at the bells, then a
+    translucent pink-violet column rather than a sooty orange one."""
+    m = bpy.data.materials.get("PlumeVolume")
+    if not m or m.get("methalox"):
+        return
+    for n in m.node_tree.nodes:
+        if n.type == "VALTORGB":
+            for e in n.color_ramp.elements:
+                p = e.position
+                if p < 0.2:
+                    e.color = (0.32, 0.12, 0.38, 1)
+                elif p < 0.55:
+                    e.color = (0.85, 0.35, 0.62, 1)
+                elif p < 0.9:
+                    e.color = (1.0, 0.72, 0.62, 1)
+    m["methalox"] = True
+
+
 class Stack:
     """Booster and ship under their own roots, each with plume sets that the film switches per frame."""
 
@@ -378,7 +477,7 @@ class Stack:
         for o in (self.booster_root, self.ship_root):
             bpy.context.collection.objects.link(o)
             o.parent = self.root
-        ss.build_booster(base=(0, 0, 0)).parent = self.booster_root
+        ss.build_booster(base=(0, 0, 0), fin_angles_deg=FIN_ANGLES_DEG).parent = self.booster_root
         ss.build_ship(base=(0, 0, 0)).parent = self.ship_root
         self.ship_root.location = (0, 0, BOOSTER_H)
         lay = ss.booster_layout()
@@ -401,6 +500,7 @@ class Stack:
             for o in objs:
                 o.parent = self.ship_root
             self.ship_sets[key] = objs
+        tint_methalox()
         self.show(None, None)
 
     @staticmethod
@@ -433,7 +533,7 @@ def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=(12, 40)):
     ss.build_ground(wet=1.0)
     build_pad2()
     build_tower2()
-    arms = build_chopsticks(arm_z if arm_z else MOUNT_H + 78.0, closure)
+    arms = build_chopsticks(arm_z if arm_z else ARM_Z, closure)
     ship_qd = build_ship_qd(qd) if qd is not None else []
     return arms, ship_qd
 
@@ -460,6 +560,9 @@ def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1)
         sc = bpy.context.scene.cycles
         sc.volume_step_rate = 12.0 if not gpu else 4.0
         sc.volume_max_steps = 256
+        if not gpu:                                   # CPU: fewer bounces, the temporal denoise covers the noise
+            sc.max_bounces, sc.diffuse_bounces, sc.glossy_bounces = 4, 2, 2
+            sc.transmission_bounces, sc.transparent_max_bounces, sc.volume_bounces = 2, 6, 0
         if gpu:
             prefs = bpy.context.preferences.addons["cycles"].preferences
             for kind in ("METAL", "OPTIX", "CUDA", "HIP"):
@@ -546,7 +649,7 @@ def shot_deluge():
         L.data.energy, L.data.size, L.data.color = e, 3.0, (0.95, 0.97, 1.0)
         L.location = (x, y, z)
         L.rotation_euler = (Vector((0, 0, 5.0)) - Vector((x, y, z))).to_track_quat("-Z", "Y").to_euler()
-        bpy.context.collection.objects.link(L)             # pad floodlights into the shaft
+        bpy.context.collection.objects.link(L)             # pad floodlights under the mount
 
     def pose(t):
         h = liftoff_height(t)
@@ -557,8 +660,8 @@ def shot_deluge():
         _deluge_flow(jets, mist, t)
         _grow_steam(steam, t, T_IGNITION + 0.5)
         _noise_w(t)
-        # Down in the shaft under the ring, beside the deluge plate, looking up at the engines through the water.
-        track((6.0, -6.0, 1.8), (-0.8, 0.8, REST_Z + 2.0 + 0.5 * h), 12.0)
+        # Down in the trench at the foot of the flame bucket, looking up through the water and the mount's opening.
+        track((10.5, -5.0, 2.2), (-0.8, 0.8, REST_Z + 2.0 + 0.5 * h), 12.0)
     return pose
 
 
@@ -699,15 +802,15 @@ def shot_landing_burn():
     stack = Stack(booster_len=70.0)
     for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
         o.hide_render = True
-    arm_z = MOUNT_H + 78.0
+    arm_z = ARM_Z
     steam = build_trench_steam()
 
     def pose(t):
         # Descending fast over the tower on 13 engines, then slowing on 5 (game-assumption profile).
         if t < T_LANDING_5:
-            z = arm_z - BOOSTER_H + 4.0 + 380.0 * ((T_LANDING_5 - t) / 8.0) ** 1.6 + 45.0
+            z = catch_base_z(380.0 * ((T_LANDING_5 - t) / 8.0) ** 1.6 + 45.0)
         else:
-            z = arm_z - BOOSTER_H + 4.0 + 45.0 * ((T_CATCH - t) / (T_CATCH - T_LANDING_5)) ** 1.5
+            z = catch_base_z(45.0 * ((T_CATCH - t) / (T_CATCH - T_LANDING_5)) ** 1.5)
         stack.root.location = (0.0, 0.0, z)
         stack.show(booster_key(t), None, 1.0)
         for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
@@ -727,23 +830,27 @@ def shot_catch():
     stack = Stack(booster_len=40.0)
     for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
         o.hide_render = True
-    arm_z = MOUNT_H + 78.0
+    arm_z = ARM_Z
     steam = build_trench_steam()
     state = {"arms": []}
 
     def pose(t):
-        z = arm_z - BOOSTER_H + 4.0 + 45.0 * max(0.0, (T_CATCH - t) / (T_CATCH - T_LANDING_5)) ** 1.5
+        # The grid fins come down onto the closed arms' catch rails and the booster hangs from them.
+        z = catch_base_z(45.0 * max(0.0, (T_CATCH - t) / (T_CATCH - T_LANDING_5)) ** 1.5)
         stack.root.location = (0.0, 0.0, z)
         stack.show(booster_key(t), None, 1.0)
         for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
             o.hide_render = True
-        closure = min(1.0, max(0.0, (t - (T_CATCH - 4.0)) / 3.6))
+        # The arms close while the fins are still above them, closed about 1.5 s before contact (5 m above).
+        closure = arm_closure(t, T_CATCH)
         for o in state["arms"]:
             bpy.data.objects.remove(o, do_unlink=True)
         state["arms"] = build_chopsticks(arm_z, closure)
         _grow_steam(steam, t, T_LANDING_5 - 2.0)
         _noise_w(t)
-        track((-70.0, -95.0, arm_z + 18.0), (0.0, 8.0, arm_z - 4.0), 30.0)
+        # Three-quarter view across the arms: the booster comes down into the frame and settles on its grid fins.
+        k = min(1.0, max(0.0, (t - (T_CATCH - 4.0)) / 4.0))
+        track((-85.0, -45.0, arm_z + 12.0), (0.0, 3.0, arm_z + 20.0 - 12.0 * k), 28.0)
     return pose
 
 
