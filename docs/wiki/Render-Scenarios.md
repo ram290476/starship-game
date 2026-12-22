@@ -174,8 +174,8 @@ engines, the landing burn on 13 then 5 engines, and the catch as the chopsticks 
 The launch site is rebuilt after Pad 2, from the broadcast, SpaceX's Booster 23 photos on X (Dec 22, 2026, seen
 without signing in) and NASASpaceflight's "Starbase Pad 2: Design Advancements from Pad 1" (Aug 2025):
 
-- **Tower:** square, on four round corner legs, every face braced in a zigzag between girders, warm-lit stair
-  flights inside and the enclosed crown house on top. It stands closer to the mount than Pad 1's, so its chopsticks
+- **Tower:** 15 m square, on four thick pale round legs, every face braced in a 45-degree zigzag on 6 m bays,
+  plan bracing, platforms, warm-lit stair flights and pipe runs inside, and the ribbed crown house on top. It stands closer to the mount than Pad 1's, so its chopsticks
   are about 10 m shorter.
 - **Chopsticks:** mounted just under the crown on an open carriage frame, as in the photos; deep triangular trusses
   with a long brace down to the carriage, an orange catch rail on the inner top
