@@ -189,6 +189,10 @@ that face the arms come down onto the catch sleds; the booster hangs about 7 m a
 (`TestFlight16Film.test_catch_lands_the_grid_fins_on_the_sleds`). Heights and spacing are game assumptions. The
 exhaust is tinted after the photos: white-yellow at the bells, then a translucent pink-violet column.
 
+`tools/blender/pad2_stills.py` renders Pad 2 on its own, in the same model and a low morning sun: the tower and the
+stack with the ship arm mated, the chopsticks and ship arm close up, the launch mount with the stack on it, the empty
+pad, and an aerial view of the pad and its trench (`--views`, `--gpu --oidn` on the Mac).
+
 `tools/blender/flight16_finish.py` denoises the frames over time, grades them and draws an overlay laid out like
 the webcast's (our own drawing, no logos): Super Heavy on the left and Starship on the right, each with its engine
 map (lit engines white), speed and altitude; the mission clock and the milestones (liftoff, max Q, stage sep,

@@ -39,6 +39,7 @@ TOWER = dict(ss.TOWER, pos=(0.0, 27.0))
 BOOSTER_H = ss.VEHICLE["booster_h"]
 REST_Z = MOUNT_H + 0.6                     # booster bell exits when the stack sits on the mount
 HULL_R = 4.5                               # Super Heavy radius (9 m diameter)
+TOWER_STEEL = (0.46, 0.46, 0.47)           # bare grey steel, as the tower and arms look in the Booster 23 photos
 
 # --- The catch (Pad 2, V3 booster). Game assumptions shaped by SpaceX's Booster 23 photos and the Flight 16 replay. ---
 FIN_ANGLES_DEG = (90.0, 210.0, 330.0)      # a V3 booster has three grid fins; two face the arms, one the tower
@@ -259,7 +260,7 @@ def build_tower2(lights=True):
     for s in (-1, 1):
         ss.box(st, (tx + s * 3.2, ty - hw - 0.6, h / 2), (0.8, 0.6, h))
     ss.box(st, (tx, ty + hw + 2.6, h / 2), (5.0, 4.0, h))
-    objs = [ss.new_obj("Tower", st, ss.mat_metal("TowerSteel", (0.14, 0.145, 0.15), 0.5, 0.7), smooth=False)]
+    objs = [ss.new_obj("Tower", st, ss.mat_metal("TowerSteel", TOWER_STEEL, 0.45, 0.8), smooth=False)]
     if lights:
         lb, rb = bmesh.new(), bmesh.new()
         for zl in range(20, int(h) - 5, 30):
@@ -325,7 +326,7 @@ def build_chopsticks(arm_z, closure):
         # Telescopic pusher beside the booster's widest point, out when the arms are shut.
         pb = up_in + d * (root_y + 1.5) + Vector((0, 0, -1.6))
         ss.beam(st, pb, pb + inward * (0.4 + (ARM_X - ARM_HALF - HULL_R - 0.5) * closure), 0.45)
-    steel = ss.mat_metal("TowerSteel", (0.14, 0.145, 0.15), 0.5, 0.7)
+    steel = ss.mat_metal("TowerSteel", TOWER_STEEL, 0.45, 0.8)
     return [ss.new_obj("Chopsticks", st, steel, smooth=False),
             ss.new_obj("CatchRails", rail, ss.mat_metal("CatchRail", (0.75, 0.38, 0.12), 0.55, 0.2), smooth=False),
             ss.new_obj("CatchSleds", sled, ss.mat_metal("CatchSled", (0.55, 0.55, 0.56), 0.35, 0.8), smooth=False)]
@@ -356,7 +357,7 @@ def build_ship_qd(swung_in=1.0):
     yaw = Matrix.Rotation(math.atan2(d.y, d.x), 3, "Z")
     ss.box(st, a0 + d * (L * 0.27) + Vector((0, 0, 1.5)), (L * 0.42, 3.4, 4.2), yaw)
     ss.beam(st, root + Vector((0, 0, -12.0)), a0 + d * (L * 0.55), 0.7)
-    return [ss.new_obj("ShipQD", st, ss.mat_metal("TowerSteel", (0.14, 0.145, 0.15), 0.5, 0.7), smooth=False)]
+    return [ss.new_obj("ShipQD", st, ss.mat_metal("TowerSteel", TOWER_STEEL, 0.45, 0.8), smooth=False)]
 
 
 # --- Deluge -------------------------------------------------------------------------------------------------------------
