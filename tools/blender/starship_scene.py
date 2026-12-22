@@ -407,7 +407,9 @@ def hull_rings(bm, r, z0, z1, ring_every=1.8, segs=96):
         z += ring_every
 
 
-def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False):
+def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_deg=None):
+    """fin_angles_deg: where the grid fins stand around the hull, degrees from +X (default four at 45 + 90k).
+    A V3 booster has three; the catch pins are only fitted with the four-fin layout."""
     r = VEHICLE["diameter"] / 2
     h = VEHICLE["booster_h"]
     drop = VEHICLE["booster_drop"]
@@ -423,15 +425,17 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False):
         box(steel, (r * math.cos(a), r * math.sin(a), h - 1.5), (0.35, 0.35, 2.2),
             Matrix.Rotation(a, 3, "Z"))
     # Grid fins, catch pins, chines.
-    for i in range(4):
-        a = math.pi / 4 + math.pi / 2 * i
+    angles = [math.radians(d) for d in fin_angles_deg] if fin_angles_deg else \
+        [math.pi / 4 + math.pi / 2 * i for i in range(4)]
+    for a in angles:
         c = Vector(((r + 1.9) * math.cos(a), (r + 1.9) * math.sin(a), h - 5.0))
         rot = Matrix.Rotation(a, 3, "Z")
         box(dark, c, (3.2, 0.25, 3.6), rot @ Matrix.Rotation(math.pi / 2, 3, "Z"))
         for k in range(-3, 4):
             box(dark, c + rot @ Vector((0, k * 0.45, 0)), (3.2, 0.05, 3.6))
     for s in (-1, 1):
-        box(steel, (0, s * (r + 0.6), h - 4.0), (0.9, 1.2, 0.65))
+        if not fin_angles_deg:
+            box(steel, (0, s * (r + 0.6), h - 4.0), (0.9, 1.2, 0.65))
         box(steel, (s * (r + 0.25), 0, h * 0.3), (0.5, 1.1, h * 0.5))
     for (x, y, ring) in booster_layout():
         raptor(bells, hw, x, y, 0.0, VEHICLE["sl_exit_r"], VEHICLE["raptor_len"])
