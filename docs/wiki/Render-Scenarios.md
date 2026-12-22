@@ -182,12 +182,17 @@ without signing in) and NASASpaceflight's "Starbase Pad 2: Design Advancements f
   chord with one catch sled each, and a telescopic pusher that steadies the booster.
 - **Ship quick disconnect:** a separate box-truss arm below the chopsticks, carrying its valves in a housing on its
   first half, braced to the tower, with the QD plate hanging from its tip onto the ship.
-- **Launch mount:** a tall 24 m square steel block standing on two side walls astride the trench, open at both
-  trench ends, its deck with a round opening, 20 clamps and a railing, two booster quick disconnects with
-  hoods on the far side from the tower, and their service building.
-- **Flame trench:** sunk through the raised concrete apron and running out both ways, with a two-sided flame
-  bucket on its floor under the mount, and deluge water
-  from the bucket and the mount's plate.
+- **Launch mount:** a 28 m square steel block standing on two side walls astride the trench, open at both
+  trench ends, its deck with a round opening, 20 clamps and a railing, a sloped concrete berm against its side
+  away from the tower, two booster quick disconnects with hoods on the far side from the tower, and their
+  service building.
+- **Flame trench and ground:** matched to the public-domain NOAA aerial of January 2026 on Wikimedia Commons
+  (File:SpaceX_Starbase_Launch_Site_Early_2026.jpg). The ground is a flat concrete apron at grade. The trench is
+  cut down through it on a NW-SE line about 40 degrees off the tower, some 115 m long and 18 to 26 m wide, with
+  vertical walls, its floor 8 m below grade under the mount and ramping back up to grade at both ends. A
+  two-sided flame bucket sits on its floor under the mount, with deluge water from the bucket and the mount's
+  plate. The horizontal tank farm is north-east of the pad. Depth, widths and heights are estimates from the
+  aerial's shadows and scale.
 
 The booster is a V3 with three grid fins. At the catch the arms shut about 3 s before contact and the two grid fins
 that face the arms come down onto the catch sleds; the booster hangs high on the tower, about 43 m above the mount
@@ -196,7 +201,8 @@ exhaust is tinted after the photos: white-yellow at the bells, then a translucen
 
 `tools/blender/pad2_stills.py` renders Pad 2 on its own, in the same model and a low morning sun: the tower and the
 stack with the ship arm mated, the chopsticks and ship arm close up, the launch mount with the stack on it, the booster held in the closed arms, the empty
-pad, and an aerial view of the pad and its trench (`--views`, `--gpu --oidn` on the Mac).
+pad, an aerial view of the pad, a view from high overhead like the NOAA aerial, and a view up the flame trench
+from its south-east end (`--views`, `--gpu --oidn` on the Mac).
 
 `tools/blender/flight16_finish.py` denoises the frames over time, grades them and draws an overlay laid out like
 the webcast's (our own drawing, no logos): Super Heavy on the left and Starship on the right, each with its engine

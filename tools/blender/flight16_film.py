@@ -161,51 +161,138 @@ def concrete(name="PadConcrete", c=(0.42, 0.41, 0.39)):
     return ss.mat_metal(name, c, 0.85, 0.0, 0.1)
 
 
-APRON_Z = 5.0              # the pad's concrete apron, raised above the flats; the trench is cut down through it
+APRON_Z = 8.0              # grade: the flat concrete apron; the trench floor under the mount is 8 m below it
+TRENCH_ANG = math.radians(-40.0)   # the trench runs NW-SE, about 40 degrees off the tower's face (NOAA aerial, Jan 2026)
+TRENCH_ENDS = (-50.0, 65.0)        # where each arm's floor ramps back up to grade, along the trench (aerial)
+TRENCH_W = (9.0, 13.0)             # half-width at the mount and at the arms' ends (aerial)
+MOUNT_HALF = 14.0                  # the launch mount is about 28 m square (aerial)
+RING_HOLE = 6.5                    # the deck's round opening
+
+
+def trench_local(v):
+    """World (x, y) to the trench's own frame, where the trench runs along x."""
+    c, s = math.cos(-TRENCH_ANG), math.sin(-TRENCH_ANG)
+    return (v[0] * c - v[1] * s, v[0] * s + v[1] * c)
+
+
+def trench_world(v):
+    c, s = math.cos(TRENCH_ANG), math.sin(TRENCH_ANG)
+    return (v[0] * c - v[1] * s, v[0] * s + v[1] * c)
+
+
+def trench_floor(x):
+    """Trench floor height at x along the trench: flat under the mount, ramping up to grade at both ends."""
+    flat = 16.0
+    if abs(x) <= flat:
+        return 0.0
+    end = TRENCH_ENDS[0] if x < 0 else TRENCH_ENDS[1]
+    return APRON_Z * min(1.0, (abs(x) - flat) / (abs(end) - flat))
+
+
+def trench_half_width(x):
+    flat = 16.0
+    if abs(x) <= flat:
+        return TRENCH_W[0]
+    end = TRENCH_ENDS[0] if x < 0 else TRENCH_ENDS[1]
+    return TRENCH_W[0] + (TRENCH_W[1] - TRENCH_W[0]) * min(1.0, (abs(x) - flat) / (abs(end) - flat))
+
+
+def _quad(bm, pts):
+    vs = [bm.verts.new(p) for p in pts]
+    bm.faces.new(vs)
 
 
 def build_pad2():
-    """Pad 2 after NASASpaceflight's and Space Explored's descriptions (2025) and SpaceX's photos: a raised concrete
-    apron with the flame trench sunk through it and running out both ways; over the trench, the launch mount, a tall
-    square steel block standing on two side walls, open at both trench ends, its deck with a round opening, 20 clamps
-    and a railing; under it the two-sided water-cooled flame bucket; two booster quick disconnects with hoods on the
-    far side from the tower, and their service building."""
+    """Pad 2 after the public-domain NOAA aerial of January 2026 (Wikimedia Commons), NASASpaceflight's and Space
+    Explored's descriptions (2025) and SpaceX's photos. The ground is a flat concrete apron at grade. The flame trench
+    is cut down through it on a NW-SE line about 40 degrees off the tower: some 115 m long and 18 to 26 m wide, with
+    vertical walls, its floor 8 m down under the mount and ramping back up to grade at both ends. The launch mount, a
+    28 m square steel block with a round opening, 20 clamps and a railing, stands over the trench on two side walls,
+    with a sloped concrete berm against its side away from the tower. Under it, the two-sided water-cooled flame
+    bucket. Two booster quick disconnects with hoods, their service building, and the horizontal tank farm to the
+    north-east."""
     objs = []
-    con = bmesh.new()
-    tw, ax, ay = 7.0, 75.0, 60.0             # trench half-width; apron half-extents (game assumptions)
-    for s in (-1, 1):
-        ss.box(con, (0, s * (tw + ay) / 2, APRON_Z / 2), (2 * ax, ay - tw, APRON_Z))     # apron either side
-        ss.box(con, (0, s * (tw + 0.4), 0.15), (2 * ax, 0.8, 0.3))                         # trench wall kerbs
-    wet = bpy.data.materials.get("WetConcrete") or concrete()
-    objs.append(ss.new_obj("Apron", con, wet, smooth=False))
+    rot = Matrix.Rotation(TRENCH_ANG, 3, "Z")
+    x0, x1 = TRENCH_ENDS
+    ex, ey, thick = 170.0, 150.0, 3.0              # apron extent in the trench's frame, and its depth above the flats
+    xs = [x0 + (x1 - x0) * i / 40 for i in range(41)]
+    for ft in (-16.0, 16.0):
+        if ft not in xs:
+            xs.append(ft)
+    xs.sort()
 
+    # Apron with the trench cut into it, built in the trench's frame: two side strips, the end blocks, the walls and
+    # the floor.
+    con, fl = bmesh.new(), bmesh.new()
+    for s in (-1, 1):
+        for a, b in zip(xs, xs[1:]):
+            wa, wb = trench_half_width(a), trench_half_width(b)
+            _quad(con, [(a, s * wa, APRON_Z), (b, s * wb, APRON_Z), (b, s * ey, APRON_Z), (a, s * ey, APRON_Z)])
+            fa, fb_ = trench_floor(a), trench_floor(b)
+            _quad(fl, [(a, s * wa, fa), (b, s * wb, fb_), (b, s * wb, APRON_Z), (a, s * wa, APRON_Z)])    # wall
+    for a, b in zip(xs, xs[1:]):
+        wa, wb = trench_half_width(a), trench_half_width(b)
+        _quad(fl, [(a, -wa, trench_floor(a)), (b, -wb, trench_floor(b)), (b, wb, trench_floor(b)),
+                   (a, wa, trench_floor(a))])
+    _quad(con, [(-ex, -ey, APRON_Z), (x0, -ey, APRON_Z), (x0, ey, APRON_Z), (-ex, ey, APRON_Z)])
+    _quad(con, [(x1, -ey, APRON_Z), (ex, -ey, APRON_Z), (ex, ey, APRON_Z), (x1, ey, APRON_Z)])
+    ss.box(con, (0, -ey - 0.3, APRON_Z - thick / 2), (2 * ex, 0.6, thick))       # the apron's edge, down to the flats
+    ss.box(con, (0, ey + 0.3, APRON_Z - thick / 2), (2 * ex, 0.6, thick))
+    ss.box(con, (-ex - 0.3, 0, APRON_Z - thick / 2), (0.6, 2 * ey, thick))
+    ss.box(con, (ex + 0.3, 0, APRON_Z - thick / 2), (0.6, 2 * ey, thick))
+    # The berm: a sloped concrete bank against the mount on the side away from the tower, a short one on the tower
+    # side clear of the tower's legs.
+    top = MOUNT_H - 3.0
+    for s, (bx0, bx1), (tx0, tx1), out in ((-1, (-28.0, 28.0), (-14.0, 14.0), 34.0), (1, (-6.0, 24.0), (0.0, 14.0), 22.0)):
+        y_in, y_top, y_out = s * MOUNT_HALF, s * (MOUNT_HALF + 3.0), s * out
+        b = [(bx0, y_in, APRON_Z), (bx1, y_in, APRON_Z), (bx1, y_out, APRON_Z), (bx0, y_out, APRON_Z)]
+        t = [(tx0, y_in, top), (tx1, y_in, top), (tx1, y_top, top), (tx0, y_top, top)]
+        bm2 = bmesh.new()
+        vb = [bm2.verts.new(p) for p in b]
+        vt = [bm2.verts.new(p) for p in t]
+        bm2.faces.new(vt)
+        for i in range(4):
+            j = (i + 1) % 4
+            bm2.faces.new([vb[i], vb[j], vt[j], vt[i]])
+        bmesh.ops.recalc_face_normals(bm2, faces=bm2.faces[:])
+        bmesh.ops.rotate(bm2, cent=(0, 0, 0), matrix=rot, verts=bm2.verts[:])
+        objs.append(ss.new_obj("Berm", bm2, concrete("BermConcrete", (0.56, 0.55, 0.52)), smooth=False))
+    for bm_ in (con, fl):
+        bmesh.ops.rotate(bm_, cent=(0, 0, 0), matrix=rot, verts=bm_.verts[:])
+    wet = bpy.data.materials.get("WetConcrete") or concrete("WetConcrete", (0.32, 0.32, 0.31))
+    objs.append(ss.new_obj("Apron", con, wet, smooth=False))
+    objs.append(ss.new_obj("Trench", fl, concrete("TrenchConcrete", (0.22, 0.21, 0.20)), smooth=False))
+
+    # Launch mount, in the trench's frame: two steel side walls astride the trench, open at both trench ends.
     st = bmesh.new()
-    # Launch mount: 24 m square, standing on two steel side walls astride the trench, open at both trench ends.
-    half, hole, deck = 12.0, 5.2, 3.0
-    top = MOUNT_H - deck
+    half, hole, deck, tw = MOUNT_HALF, RING_HOLE, 3.0, TRENCH_W[0]
+    mtop = MOUNT_H - deck
     for s in (-1, 1):
-        ss.box(st, (0, s * (tw + half) / 2, (APRON_Z + top) / 2), (2 * half, half - tw, top - APRON_Z))
-        for x in (-half + 0.4, -half / 2, 0.0, half / 2, half - 0.4):                  # ribs on the side walls
-            ss.box(st, (x, s * (half + 0.2), (APRON_Z + top) / 2), (0.6, 0.5, top - APRON_Z))
-        ss.box(st, (s * (half - 0.6), 0, top - 1.5), (1.2, 2 * tw, 3.0))               # lintels over the trench
+        ss.box(st, (0, s * (tw + half) / 2, mtop / 2), (2 * half, half - tw, mtop))
+        for x in (-half + 0.4, -half / 2, 0.0, half / 2, half - 0.4):                  # ribs facing the trench
+            ss.box(st, (x, s * (tw - 0.2), mtop / 2), (0.6, 0.5, mtop))
+        ss.box(st, (s * (half - 0.6), 0, mtop - 1.5), (1.2, 2 * tw, 3.0))              # lintels over the trench
     for s in (-1, 1):
-        ss.box(st, (0, s * (half + hole) / 2, top + deck / 2), (2 * half, half - hole, deck))
-        ss.box(st, (s * (half + hole) / 2, 0, top + deck / 2), (half - hole, 2 * hole, deck))
-    ss.lathe(st, [(hole, top), (hole * 1.45, top), (hole * 1.45, MOUNT_H - 0.01), (hole, MOUNT_H - 0.01)],
+        ss.box(st, (0, s * (half + hole) / 2, mtop + deck / 2), (2 * half, half - hole, deck))
+        ss.box(st, (s * (half + hole) / 2, 0, mtop + deck / 2), (half - hole, 2 * hole, deck))
+    for (xa, ya), (xb, yb) in (((-half, -half), (half, -half)), ((half, -half), (half, half)),
+                               ((half, half), (-half, half)), ((-half, half), (-half, -half))):
+        ss.beam(st, (xa, ya, MOUNT_H + 1.1), (xb, yb, MOUNT_H + 1.1), 0.1)               # deck railing
+    bmesh.ops.rotate(st, cent=(0, 0, 0), matrix=rot, verts=st.verts[:])
+    ss.lathe(st, [(hole, mtop), (hole * 1.45, mtop), (hole * 1.45, MOUNT_H - 0.01), (hole, MOUNT_H - 0.01)],
              (0, 0, 0), 64, cap_bottom=True, cap_top=True)
     for i in range(20):
         a = 2 * math.pi * i / 20
-        ss.box(st, (5.6 * math.cos(a), 5.6 * math.sin(a), MOUNT_H + 0.5), (0.6, 0.5, 1.0), Matrix.Rotation(a, 3, "Z"))
-    for (x0, y0), (x1, y1) in (((-half, -half), (half, -half)), ((half, -half), (half, half)),
-                               ((half, half), (-half, half)), ((-half, half), (-half, -half))):
-        ss.beam(st, (x0, y0, MOUNT_H + 1.1), (x1, y1, MOUNT_H + 1.1), 0.1)               # deck railing
-    # Two booster quick disconnects on the far side from the tower: hoods with a triangular plate to the booster.
+        r = hole - 0.7                                    # clamp arms reach in from the rim to the booster's skirt
+        ss.box(st, (r * math.cos(a), r * math.sin(a), MOUNT_H + 0.5), (2.0, 0.5, 1.0), Matrix.Rotation(a, 3, "Z"))
+    # Two booster quick disconnects on the far side from the tower: hoods with a plate to the booster.
+    gse = trench_world((2.0, -50.0))
     for sx in (-1, 1):
         x = sx * 3.2
-        ss.box(st, (x, -9.6, MOUNT_H + 2.2), (3.6, 3.4, 4.4))                    # hood
-        ss.box(st, (x * 0.8, -6.6, MOUNT_H + 1.2), (2.2, 2.6, 2.0))             # QD plate carrier
-        ss.beam(st, (x, -half, MOUNT_H - 1.0), (x * 2.0, -34.0, APRON_Z + 6.0), 0.9)    # lines to the service building
-    ss.box(st, (0, -40.0, APRON_Z + 6.0), (18.0, 10.0, 12.0))                    # GSE service building
+        ss.box(st, (x, -10.2, MOUNT_H + 2.2), (3.6, 3.4, 4.4))                   # hood
+        ss.box(st, (x * 0.8, -7.0, MOUNT_H + 1.2), (2.2, 2.6, 2.0))             # QD plate carrier
+        ss.beam(st, (x, -12.0, MOUNT_H - 1.0), (gse[0] + x, gse[1] + 5.0, APRON_Z + 6.0), 0.9)
+    ss.box(st, (gse[0], gse[1], APRON_Z + 6.0), (18.0, 10.0, 12.0))             # GSE service building
     objs.append(ss.new_obj("MountSteel", st, ss.mat_metal("RingSteel", (0.42, 0.42, 0.43), 0.45, 0.8), smooth=False))
 
     # The flame bucket on the trench floor: a steel-clad ridge under the opening that splits the exhaust both ways.
@@ -216,15 +303,16 @@ def build_pad2():
     for f in ((0, 2, 1), (3, 4, 5), (0, 3, 5, 2), (2, 5, 4, 1), (0, 1, 4, 3)):
         fb.faces.new([vs[i] for i in f])
     bmesh.ops.recalc_face_normals(fb, faces=fb.faces[:])
+    bmesh.ops.rotate(fb, cent=(0, 0, 0), matrix=rot, verts=fb.verts[:])
     objs.append(ss.new_obj("FlameBucket", fb, ss.mat_metal("BucketSteel", (0.32, 0.31, 0.3), 0.45, 0.8),
                            smooth=False))
 
-    # Tank farm: rows of horizontal tanks west of the pad, and the vertical tanks beside them.
+    # Tank farm: rows of horizontal tanks north-east of the pad (aerial).
     tk = bmesh.new()
-    for row in range(4):
-        for k in range(6):
-            x, y = -95.0 - 14.0 * row, -60.0 + 13.0 * k
-            m = Matrix.Translation((x, y, 3.2)) @ Matrix.Rotation(math.pi / 2, 4, "Y")
+    for row in range(3):
+        for k in range(7):
+            x, y = 85.0 + 7.0 * k, 55.0 + 30.0 * row
+            m = Matrix.Translation((x, y, APRON_Z + 3.2)) @ Matrix.Rotation(math.pi / 2, 4, "X")
             bm2 = bmesh.new()
             ss.lathe(bm2, [(2.6, -12.0), (2.6, 12.0)], (0, 0, 0), 24, cap_bottom=True, cap_top=True)
             bmesh.ops.transform(bm2, matrix=m, verts=bm2.verts[:])
@@ -233,10 +321,17 @@ def build_pad2():
             bm2.free()
             tk.from_mesh(me)
             bpy.data.meshes.remove(me)
-    for k in range(5):
-        ss.lathe(tk, [(3.5, 0), (3.5, 28), (3.0, 29.5)], (-150.0, -40.0 + 16.0 * k, 0), 32, cap_top=True)
     objs.append(ss.new_obj("TankFarm", tk, ss.mat_metal("TankWhite", (0.78, 0.78, 0.76), 0.35, 0.3)))
     return objs
+
+
+def pad_ground():
+    """The flats and the site around the pad, lowered to sit just under the apron's grade."""
+    for ob in ss.build_ground(wet=0.5):        # damp, not flooded: puddles, not a mirror
+        if ob.name.startswith("Pad"):
+            bpy.data.objects.remove(ob)          # the apron in build_pad2 is the pad's surface
+        else:
+            ob.location.z += APRON_Z - (0.0 if ob.name.startswith("Site") else 1.5)
 
 
 # --- Tower, chopsticks, quick disconnect ------------------------------------------------------------------------------
@@ -474,6 +569,7 @@ def build_deluge(seed=7):
         tip = Vector((5.4 * math.cos(a), 5.4 * math.sin(a), MOUNT_H + 4.5))
         ss.beam(jets, base, tip, 0.18)
     jets_ob = ss.new_obj("DelugeJets", jets, mat_water(), smooth=True)
+    jets_ob.rotation_euler.z = TRENCH_ANG                 # the bucket's ridge lies across the trench
     mist = []
     mat = ss.mat_volume("DelugeMist", 0.03, (0.95, 0.97, 1.0), scale=0.12, anisotropy=0.5)
     for i, (z, r) in enumerate(((10.0, 7.0),)):
@@ -495,10 +591,11 @@ def build_trench_steam(seed=11, pad_ring=True, trench_from=20.0):
     for i in range(16):
         x = (1 if i % 2 == 0 else -1) * (trench_from + 9.0 * (i // 2) * 1.6 + rnd.uniform(-3, 3))
         rr = 9.0 + 0.9 * i + rnd.uniform(-2, 3)
+        wx, wy = trench_world((x, rnd.uniform(-4, 4)))
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
         ob = ss.new_obj(f"Trench{i}", bm, mat, False)
-        ob["full"] = (x, rnd.uniform(-4, 4), rr * 0.55, rr * 1.4, rr * 1.2, rr * 0.9, i)
+        ob["full"] = (wx, wy, trench_floor(x) + rr * 0.55, rr * 1.4, rr * 1.2, rr * 0.9, i)
         out.append(ob)
     for i in range(10 if pad_ring else 0):
         a = rnd.uniform(0, 2 * math.pi)
@@ -507,7 +604,7 @@ def build_trench_steam(seed=11, pad_ring=True, trench_from=20.0):
         bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
         ob = ss.new_obj(f"PadSteam{i}", bm, mat, False)
         d = rnd.uniform(25, 45)
-        ob["full"] = (d * math.cos(a), d * math.sin(a), rr * 0.5, rr * 1.3, rr * 1.3, rr * 0.8, i + 4)
+        ob["full"] = (d * math.cos(a), d * math.sin(a), APRON_Z + rr * 0.5, rr * 1.3, rr * 1.3, rr * 0.8, i + 4)
         out.append(ob)
     return out
 
@@ -596,7 +693,7 @@ def ship_key(t):
 # --- Shots ------------------------------------------------------------------------------------------------------------
 def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=(12, 40)):
     ss.build_world(*sun, 1.0)
-    ss.build_ground(wet=1.0)
+    pad_ground()
     build_pad2()
     build_tower2()
     arms = build_chopsticks(arm_z if arm_z else ARM_Z, closure)
@@ -689,7 +786,7 @@ def _grow_steam(objs, t, start):
         x, y, z, sx, sy, sz, i = o["full"]
         k = min(1.0, max(0.0, (t - start - 0.12 * i) / 3.0))
         o.hide_render = k <= 0.01
-        o.location = (x * (0.4 + 0.6 * k), y, z * k + 0.4 * max(0.0, t - start))
+        o.location = (x * (0.4 + 0.6 * k), y * (0.4 + 0.6 * k), z * k + 0.4 * max(0.0, t - start))
         o.scale = (sx * max(k, 0.05), sy * max(k, 0.05), sz * max(k, 0.05))
 
 
@@ -727,7 +824,7 @@ def shot_deluge():
         _grow_steam(steam, t, T_IGNITION + 0.5)
         _noise_w(t)
         # Down in the trench at the foot of the flame bucket, looking up through the water and the mount's opening.
-        track((10.5, -5.0, 2.2), (-0.8, 0.8, REST_Z + 2.0 + 0.5 * h), 12.0)
+        track((*trench_world((10.5, -5.0)), 2.2), (*trench_world((-0.8, 0.8)), REST_Z + 2.0 + 0.5 * h), 12.0)
     return pose
 
 
@@ -762,7 +859,7 @@ def shot_clear_tower():
         _grow_steam(steam, t, T_IGNITION + 0.5)
         _noise_w(t)
         aim[:] = (0.0, 0.0, REST_Z + h + 30.0)
-        track((-180.0, -150.0, 3.0), tuple(aim), 22.0)
+        track((-180.0, -150.0, APRON_Z + 3.0), tuple(aim), 22.0)
     return pose
 
 
@@ -885,13 +982,13 @@ def shot_landing_burn():
             o.hide_render = True
         _grow_steam(steam, t, T_LANDING_5 - 2.0)
         _noise_w(t)
-        track((-160.0, -230.0, 4.0), (0.0, 0.0, max(arm_z - 10.0, z + 40.0)), 35.0)
+        track((-160.0, -230.0, APRON_Z + 4.0), (0.0, 0.0, max(arm_z - 10.0, z + 40.0)), 35.0)
     return pose
 
 
 def shot_catch():
     ss.build_world(14, 60, 1.0)
-    ss.build_ground(wet=1.0)
+    pad_ground()
     build_pad2()
     build_tower2()
     build_ship_qd(0.0)

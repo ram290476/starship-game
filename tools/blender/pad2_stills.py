@@ -20,12 +20,17 @@ import starship_scene as ss  # noqa: E402
 
 # name: (camera position, look-at point, lens mm, stack: True on the pad / "catch" booster held / False none,\n#        ship arm mated 0..1, arms closed 0..1)
 VIEWS = {
-    "tower_stack": ((-175.0, -95.0, 5.0), (0.0, 13.0, 80.0), 20.0, True, 1.0, 0.0),
+    "tower_stack": ((-175.0, -95.0, f.APRON_Z + 5.0), (0.0, 13.0, 80.0), 20.0, True, 1.0, 0.0),
     "arms_and_ship_qd": ((-60.0, -18.0, 108.0), (0.0, 12.0, 112.0), 20.0, True, 1.0, 0.0),
     "launch_mount": ((-30.0, -36.0, 30.0), (0.0, 0.0, 21.0), 18.0, True, 1.0, 0.0),
     "booster_caught": ((-58.0, -22.0, f.ARM_Z + 9.0), (0.0, 4.0, f.ARM_Z + 3.0), 26.0, "catch", 0.0, 1.0),
     "empty_pad": ((-38.0, -46.0, 40.0), (0.0, 4.0, 16.0), 16.0, False, 0.0, 1.0),
     "pad_aerial": ((-160.0, -190.0, 120.0), (0.0, 8.0, 24.0), 24.0, False, 0.0, 0.0),
+    # From high above, as in the NOAA aerial of January 2026 that the trench and the ground were matched to.
+    "pad_overhead": ((70.0, -150.0, 430.0), (0.0, 0.0, 8.0), 32.0, False, 0.0, 0.0),
+    # On the apron at the south-east end of the flame trench, looking up it to the mount.
+    "flame_trench": ((*f.trench_world((78.0, -6.0)), f.APRON_Z + 7.0), (*f.trench_world((0.0, 0.0)), 10.0), 20.0,
+                     False, 0.0, 0.0),
 }
 
 
