@@ -1762,7 +1762,7 @@ class TestFlight16Film(unittest.TestCase):
         keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
             getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE")
             for t in n.targets)] + keep
-        ns: dict = {"math": math, "MOUNT_H": 20.0, "BOOSTER_H": 72.0}
+        ns: dict = {"math": math, "MOUNT_H": 20.0, "BOOSTER_H": 72.0, "TOWER": {"h": 145.0, "w": 12.0, "pos": (0.0, 27.0)}}
         exec(compile(ast.Module(body=keep, type_ignores=[]), "flight16_film", "exec"), ns)
         return ns
 

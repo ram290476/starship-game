@@ -174,9 +174,11 @@ engines, the landing burn on 13 then 5 engines, and the catch as the chopsticks 
 The launch site is rebuilt after Pad 2, from the broadcast, SpaceX's Booster 23 photos on X (Dec 22, 2026, seen
 without signing in) and NASASpaceflight's "Starbase Pad 2: Design Advancements from Pad 1" (Aug 2025):
 
-- **Tower:** square, with a big X-brace on every face of each 9 m module, standing closer to the mount than Pad 1's,
-  so its chopsticks are about 10 m shorter.
-- **Chopsticks:** triangular trusses with a knee brace down to the carriage, an orange catch rail on the inner top
+- **Tower:** square, on four round corner legs, every face braced in a zigzag between girders, warm-lit stair
+  flights inside and the enclosed crown house on top. It stands closer to the mount than Pad 1's, so its chopsticks
+  are about 10 m shorter.
+- **Chopsticks:** mounted just under the crown on an open carriage frame, as in the photos; deep triangular trusses
+  with a long brace down to the carriage, an orange catch rail on the inner top
   chord with one catch sled each, and a telescopic pusher that steadies the booster.
 - **Ship quick disconnect:** a separate arm near the top, carrying its valves in a housing on its first half.
 - **Launch mount:** a square steel block with a round opening and 20 clamps, two booster quick disconnects with
@@ -185,7 +187,7 @@ without signing in) and NASASpaceflight's "Starbase Pad 2: Design Advancements f
   from the bucket and the mount's plate.
 
 The booster is a V3 with three grid fins. At the catch the arms shut about 3 s before contact and the two grid fins
-that face the arms come down onto the catch sleds; the booster hangs about 7 m above the mount
+that face the arms come down onto the catch sleds; the booster hangs high on the tower, about 43 m above the mount
 (`TestFlight16Film.test_catch_lands_the_grid_fins_on_the_sleds`). Heights and spacing are game assumptions. The
 exhaust is tinted after the photos: white-yellow at the bells, then a translucent pink-violet column.
 
