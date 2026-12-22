@@ -1746,3 +1746,64 @@ class TestRaptorEngines(unittest.TestCase):
         red[..., 0] = 200
         out = finish_stills.grade(red, 1.0, 1.5)
         self.assertGreaterEqual(int(out[0, 0, 0]), 200)
+
+
+class TestFlight16Film(unittest.TestCase):
+    """The Blender film of Flight 16: engine counts through the flight, telemetry, the overlay."""
+
+    SRC = (REPO / "tools/blender/flight16_film.py").read_text(encoding="utf-8")
+
+    def _ns(self) -> dict:
+        import ast
+        tree = ast.parse(self.SRC)
+        names = {"lerp_keys", "booster_engines_lit", "ship_engines_lit", "liftoff_height"}
+        keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
+            getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "REST_Z", "SHOT_BUILDERS", "EXPOSURE")
+            for t in n.targets)] + keep
+        ns: dict = {"math": math}
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "flight16_film", "exec"), ns)
+        return ns
+
+    def test_engine_counts_through_the_flight(self):
+        ns = self._ns()
+        b, s = ns["booster_engines_lit"], ns["ship_engines_lit"]
+        self.assertEqual(b(ns["T_DELUGE"]), [])
+        self.assertEqual(len(b(10.0)), 33)
+        self.assertEqual(len(b(ns["T_STAGE_SEP"] + 1.0)), 3)          # hot staging on the centre engines
+        self.assertEqual(len(b(ns["T_BOOSTBACK"][0] + 5.0)), 13)
+        self.assertEqual(len(b(ns["T_LANDING_13"] + 1.0)), 13)       # landing burn: 13, then 5
+        self.assertEqual(len(b(ns["T_LANDING_5"] + 1.0)), 5)
+        self.assertEqual(b(ns["T_CATCH"] + 1.0), [])
+        self.assertEqual(s(100.0), [])
+        self.assertEqual(len(s(ns["T_STAGE_SEP"] + 2.0)), 6)
+
+    def test_telemetry_and_shots(self):
+        ns = self._ns()
+        lk = ns["lerp_keys"]
+        self.assertEqual(lk(ns["STACK_SPEED"], 18), 252)                # as on the broadcast at T+18
+        self.assertAlmostEqual(lk(ns["STACK_ALT"], 18), 0.5)
+        self.assertEqual(lk(ns["BOOSTER_SPEED"], ns["T_CATCH"]), 0)
+        shots = ns["SHOTS"]
+        self.assertEqual([x[0] for x in shots][0], "deluge")
+        self.assertEqual([x[0] for x in shots][-1], "catch")
+        for (_, a, b) in shots:
+            self.assertLess(a, b)
+        for name, _, _ in shots:
+            self.assertIn(f'"{name}": shot_{name}', self.SRC)
+
+    def test_overlay_draws(self):
+        sys.path.insert(0, str(REPO / "tools" / "blender"))
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("pillow not installed")
+        import flight16_finish as ff
+        self.assertEqual(ff.clock(-3.0), "T- 00:00:03")
+        self.assertEqual(ff.clock(386.0), "T+ 00:06:26")
+        self.assertEqual(len(ff.booster_layout()), 33)
+        img = Image.new("RGB", (640, 360), (40, 60, 90))
+        out = ff.overlay(img, {"t": 161.0, "booster_lit": [0, 1, 2], "ship_lit": list(range(6)),
+                               "booster_speed": 5650, "booster_alt": 68.4, "ship_speed": 5760, "ship_alt": 68.6})
+        self.assertEqual(out.size, (640, 360))
+        self.assertNotEqual(out.getpixel((320, 340)), (40, 60, 90))     # the band and clock are drawn
