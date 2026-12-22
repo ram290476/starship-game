@@ -35,10 +35,10 @@ VEHICLE = {
     "booster_drop": 1.3,      # how far the bells hang below the aft skirt, game assumption from photos
 }
 MOUNT_H = 20.0                # launch mount ring height (Pad B), game assumption
-# V3 grid fins, read off SpaceX's Booster 23 photos (Dec 2026): three large lattice fins, their centres about 8.6 m
-# below the booster's top, standing about 4.5 m out from the hull. Width, depth and cell size are estimates.
-GRID_FIN = {"span": 4.5, "gap": 0.5, "w_root": 5.6, "w_tip": 3.4, "depth": 0.7, "down": 8.6, "cell": 0.62,
-            "bar": 0.12, "web": 0.03}
+# V3 grid fins: three, their centres about 8.6 m below the booster's top and standing about 4.5 m out from the hull
+# (SpaceX's Booster 23 photos, Dec 2026); their shape after SpaceX's photos of the first V3 fin (Aug 13, 2025).
+# Width, depth and cell size are estimates.
+GRID_FIN = {"span": 4.5, "gap": 0.5, "w_root": 5.6, "depth": 0.7, "down": 8.6, "cell": 0.85, "web": 0.03}
 TOWER = {"h": 145.0, "w": 12.0, "pos": (0.0, 35.0), "arm_len": 29.0}   # kit_dims: 12 m wide, ~143-145 m tall
 
 
@@ -434,57 +434,80 @@ def _clip_line(p, d, poly):
 
 
 def grid_fin(frame, lattice, a, r, zc, g=None):
-    """One grid fin standing out from the hull at angle a (radians) with its centre at height zc: a trapezoidal
-    frame, wider at the root, filled with a lattice of thin webs crossing at 45 degrees, so the air passes through
-    it along the booster; a hinge block on the hull and the actuator fairing above it."""
+    """One V3 grid fin standing out from the hull at angle a (radians) with its centre at height zc, after SpaceX's
+    photos of the first V3 fin (Aug 13, 2025): no outer frame, just a lattice of large diamond cells whose thin
+    webs have scalloped edges, deepest where they cross, so the outline is the cut cells' wavy edge. Seen face on
+    it is widest at the root and rounds off to the tip. At the root, a solid mounting plate with the new catch point
+    on top, and a short shaft collar to the hull; the shaft and actuator are inside the tank, as SpaceX says."""
     g = g or GRID_FIN
-    span, gap, wr, wt, dep, cell, bar, web = (g[k] for k in ("span", "gap", "w_root", "w_tip", "depth", "cell",
-                                                              "bar", "web"))
-    rz = Matrix.Rotation(a, 3, "Z")
+    span, gap, wr, dep, cell, web = (g[k] for k in ("span", "gap", "w_root", "depth", "cell", "web"))
     d, t = Vector((math.cos(a), math.sin(a), 0.0)), Vector((-math.sin(a), math.cos(a), 0.0))
+    rz = Matrix.Rotation(a, 3, "Z")
+    plate = 0.22
 
     def world(u, v, w=0.0):
         return d * (r + gap + u) + t * v + Vector((0, 0, zc + w))
 
-    def bar_box(bm, p0, p1, thick, depth):
-        du, dv = p1[0] - p0[0], p1[1] - p0[1]
-        L = math.hypot(du, dv)
-        if L < 0.05:
-            return
-        phi = math.atan2(dv, du)
-        c = world((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
-        box(bm, c, (L, thick, depth), rz @ Matrix.Rotation(phi, 3, "Z"))
+    # Outline, counter-clockwise in (u, v): a half superellipse, widest at the root.
+    pexp, n = 2.4, 24
+    outline = [(plate, -wr / 2)]
+    for i in range(1, n):
+        th = -math.pi / 2 + math.pi * i / n
+        c, sn = math.cos(th), math.sin(th)
+        u = plate + (span - plate) * abs(c) ** (2 / pexp)
+        v = wr / 2 * math.copysign(abs(sn) ** (2 / pexp), sn)
+        outline.append((u, v))
+    outline.append((plate, wr / 2))
 
-    def outline(u0, root_w, tip_w, end):
-        """Counter-clockwise in (u, v): straight root, sides tapering in, and a rounded tip."""
-        u1 = end - 1.0                                   # where the sides end and the rounded tip begins
-        pts = [(u0, -root_w / 2), (u1, -tip_w / 2)]
-        for i in range(1, 8):
-            th = -math.pi / 2 + math.pi * i / 8
-            pts.append((u1 + (end - u1) * math.cos(th), (tip_w / 2) * math.sin(th)))
-        pts += [(u1, tip_w / 2), (u0, root_w / 2)]
-        return pts
-
-    corners = outline(0.0, wr, wt, span)
-    for i in range(len(corners)):
-        bar_box(frame, corners[i], corners[(i + 1) % len(corners)], bar, dep)
-    inner = outline(bar / 2, wr - 2 * bar, wt - 2 * bar, span - bar / 2)
     step = cell * math.sqrt(2.0)
+    fams = []
     for sgn in (1, -1):
         dirv = (1 / math.sqrt(2), sgn / math.sqrt(2))
-        k = -12
-        while k <= 12:
-            p = (span / 2 + k * step / 2 * 1.0, 0.0)
-            seg = _clip_line(p, dirv, inner)
-            if seg:
-                p0 = (p[0] + dirv[0] * seg[0], p[1] + dirv[1] * seg[0])
-                p1 = (p[0] + dirv[0] * seg[1], p[1] + dirv[1] * seg[1])
-                bar_box(lattice, p0, p1, web, dep * 0.96)
-            k += 1
-    # Hinge block on the hull, the shaft into the fin's root bar, and the actuator fairing above.
-    box(frame, d * (r + 0.25) + Vector((0, 0, zc)), (0.5, 1.2, 1.4), rz)
-    box(frame, d * (r + 0.55) + Vector((0, 0, zc)), (gap + 0.2, 0.3, 0.3), rz)
-    box(frame, d * (r + 0.25) + Vector((0, 0, zc + 1.5)), (0.5, 0.9, 1.6), rz)
+        fams.append((sgn, dirv))
+
+    def crossings(p, dirv, sgn):
+        """Params along the line where the other family's lines cross it."""
+        out = []
+        osgn = -sgn
+        # other family: lines through (span/2 + j*step/2, 0) with direction (1, osgn)/sqrt2,
+        # i.e. u - osgn*v = span/2 + j*step/2 (scaled); solve for s
+        for j in range(-30, 31):
+            cst = span / 2 + j * step / 2
+            den = dirv[0] - osgn * dirv[1]
+            if abs(den) < 1e-9:
+                continue
+            out.append((cst - (p[0] - osgn * p[1])) / den)
+        return out
+
+    for sgn, dirv in fams:
+        for k in range(-30, 31):
+            p = (span / 2 + k * step / 2, 0.0)
+            seg = _clip_line(p, dirv, outline)
+            if not seg:
+                continue
+            s0, s1 = seg
+            cuts = sorted([s0, s1] + [x for x in crossings(p, dirv, sgn) if s0 < x < s1])
+            full = step / 2 * math.sqrt(2.0) / 2 * 2      # spacing of crossings along a line
+            for x0, x1 in zip(cuts, cuts[1:]):
+                m = 6
+                rows = []
+                for i in range(m + 1):
+                    sx = x0 + (x1 - x0) * i / m
+                    # depth dips mid-way between crossings: the webs' scalloped edges
+                    ph = (sx - x0) / max(1e-6, full)
+                    if x0 == s0 and x1 != s1:
+                        ph = 1.0 - (x1 - sx) / max(1e-6, full)
+                    dd = dep * (1.0 - 0.38 * math.sin(math.pi * min(1.0, max(0.0, ph))))
+                    uu, vv = p[0] + dirv[0] * sx, p[1] + dirv[1] * sx
+                    rows.append((world(uu, vv, -dd / 2), world(uu, vv, dd / 2)))
+                vs = [(lattice.verts.new(lo), lattice.verts.new(hi)) for lo, hi in rows]
+                for (a0, b0), (a1, b1) in zip(vs, vs[1:]):
+                    lattice.faces.new((a0, a1, b1, b0))
+    # Root plate with the catch point on top, and the shaft collar to the hull.
+    box(frame, world(plate / 2, 0.0), (plate, wr, dep * 1.15), rz)
+    box(frame, world(plate / 2, 0.0, dep * 0.58 + 0.25), (0.6, 1.2, 0.5), rz)          # catch point
+    lathe_c = d * (r + gap / 2 + 0.05) + Vector((0, 0, zc))
+    box(frame, lathe_c, (gap + 0.1, 0.7, 0.7), rz)
 
 
 def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_deg=None):
