@@ -1,0 +1,37 @@
+"""Close-up stills of the vehicles' grid fins and flaps.
+
+blender -b --factory-startup -P tools/blender/vehicle_stills.py -- <out dir> [view,view]
+(VEH_SAMPLES sets the samples; finish with finish_stills.py.)
+"""
+import sys, bpy, math, os
+from mathutils import Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import starship_scene as ss
+out = sys.argv[sys.argv.index("--") + 1]
+res = (1280, 720); samples = int(__import__("os").environ.get("VEH_SAMPLES", "48"))
+views = {
+  # name: (builder, cam pos, target, lens)
+  "grid_fins": ("booster", (-16.0, -22.0, 70.0), (0.0, 0.0, 62.0), 40.0),
+  "grid_fin_below": ("booster", (-9.0, -12.0, 52.0), (0.0, 0.0, 63.4), 22.0),
+  "ship_flaps": ("ship", (60.0, -55.0, 28.0), (0.0, 0.0, 26.0), 30.0),
+  "forward_flap": ("ship", (14.0, -26.0, 44.0), (0.0, -4.0, 40.0), 35.0),
+  "aft_flap": ("ship", (16.0, -24.0, 9.0), (0.0, -6.0, 7.5), 30.0),
+}
+names = sys.argv[sys.argv.index("--") + 2].split(",") if len(sys.argv) > sys.argv.index("--") + 2 else list(views)
+for n in names:
+    kind, pos, tgt, lens = views[n]
+    ss.clear()
+    ss.build_world(28, 140, 1.0)
+    if kind == "booster":
+        ss.build_booster(base=(0, 0, 0), fin_angles_deg=(90.0, 210.0, 330.0))
+    else:
+        ss.build_ship(base=(0, 0, 0))
+    cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
+    bpy.context.collection.objects.link(cam)
+    cam.location = pos
+    cam.rotation_euler = (Vector(tgt) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = lens
+    bpy.context.scene.camera = cam
+    ss.setup_render(res, samples)
+    bpy.context.scene.render.filepath = f"{out}/{n}.png"
+    bpy.ops.render.render(write_still=True)

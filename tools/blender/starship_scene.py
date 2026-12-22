@@ -35,6 +35,10 @@ VEHICLE = {
     "booster_drop": 1.3,      # how far the bells hang below the aft skirt, game assumption from photos
 }
 MOUNT_H = 20.0                # launch mount ring height (Pad B), game assumption
+# V3 grid fins, read off SpaceX's Booster 23 photos (Dec 2026): three large lattice fins, their centres about 8.6 m
+# below the booster's top, standing about 4.5 m out from the hull. Width, depth and cell size are estimates.
+GRID_FIN = {"span": 4.5, "gap": 0.5, "w_root": 5.6, "w_tip": 4.6, "depth": 1.4, "down": 8.6, "cell": 0.62,
+            "bar": 0.24, "web": 0.06}
 TOWER = {"h": 145.0, "w": 12.0, "pos": (0.0, 35.0), "arm_len": 29.0}   # kit_dims: 12 m wide, ~143-145 m tall
 
 
@@ -407,6 +411,73 @@ def hull_rings(bm, r, z0, z1, ring_every=1.8, segs=96):
         z += ring_every
 
 
+def _clip_line(p, d, poly):
+    """Segment of the line p + s*d that lies inside the convex polygon poly (counter-clockwise), or None."""
+    lo, hi = -1e9, 1e9
+    n = len(poly)
+    for i in range(n):
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        nx, ny = -(by - ay), bx - ax                     # inward normal of a counter-clockwise edge
+        num = nx * (p[0] - ax) + ny * (p[1] - ay)
+        den = nx * d[0] + ny * d[1]
+        if abs(den) < 1e-9:
+            if num < 0:
+                return None
+            continue
+        t = -num / den
+        if den > 0:
+            lo = max(lo, t)
+        else:
+            hi = min(hi, t)
+    return (lo, hi) if hi > lo else None
+
+
+def grid_fin(frame, lattice, a, r, zc, g=None):
+    """One grid fin standing out from the hull at angle a (radians) with its centre at height zc: a trapezoidal
+    frame, wider at the root, filled with a lattice of thin webs crossing at 45 degrees, so the air passes through
+    it along the booster; a hinge block on the hull and the actuator fairing above it."""
+    g = g or GRID_FIN
+    span, gap, wr, wt, dep, cell, bar, web = (g[k] for k in ("span", "gap", "w_root", "w_tip", "depth", "cell",
+                                                              "bar", "web"))
+    rz = Matrix.Rotation(a, 3, "Z")
+    d, t = Vector((math.cos(a), math.sin(a), 0.0)), Vector((-math.sin(a), math.cos(a), 0.0))
+
+    def world(u, v, w=0.0):
+        return d * (r + gap + u) + t * v + Vector((0, 0, zc + w))
+
+    def bar_box(bm, p0, p1, thick, depth):
+        du, dv = p1[0] - p0[0], p1[1] - p0[1]
+        L = math.hypot(du, dv)
+        if L < 0.05:
+            return
+        phi = math.atan2(dv, du)
+        c = world((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+        box(bm, c, (L, thick, depth), rz @ Matrix.Rotation(phi, 3, "Z"))
+
+    corners = [(0.0, -wr / 2), (span, -wt / 2), (span, wt / 2), (0.0, wr / 2)]     # counter-clockwise in (u, v)
+    for i in range(4):
+        bar_box(frame, corners[i], corners[(i + 1) % 4], bar, dep)
+    inner = [(bar / 2, -wr / 2 + bar), (span - bar / 2, -wt / 2 + bar), (span - bar / 2, wt / 2 - bar),
+             (bar / 2, wr / 2 - bar)]
+    step = cell * math.sqrt(2.0)
+    for sgn in (1, -1):
+        dirv = (1 / math.sqrt(2), sgn / math.sqrt(2))
+        k = -12
+        while k <= 12:
+            p = (span / 2 + k * step / 2 * 1.0, 0.0)
+            seg = _clip_line(p, dirv, inner)
+            if seg:
+                p0 = (p[0] + dirv[0] * seg[0], p[1] + dirv[1] * seg[0])
+                p1 = (p[0] + dirv[0] * seg[1], p[1] + dirv[1] * seg[1])
+                bar_box(lattice, p0, p1, web, dep * 0.96)
+            k += 1
+    # Hinge block on the hull, the shaft into the fin's root bar, and the actuator fairing above.
+    box(frame, d * (r + 0.3) + Vector((0, 0, zc)), (0.6, 1.8, 2.4), rz)
+    box(frame, d * (r + 0.55) + Vector((0, 0, zc)), (gap + 0.2, 0.5, 0.5), rz)
+    box(frame, d * (r + 0.35) + Vector((0, 0, zc + 2.2)), (0.7, 1.3, 2.2), rz)
+
+
 def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_deg=None):
     """fin_angles_deg: where the grid fins stand around the hull, degrees from +X (default four at 45 + 90k).
     A V3 booster has three; the catch pins are only fitted with the four-fin layout."""
@@ -428,11 +499,7 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
     angles = [math.radians(d) for d in fin_angles_deg] if fin_angles_deg else \
         [math.pi / 4 + math.pi / 2 * i for i in range(4)]
     for a in angles:
-        c = Vector(((r + 1.9) * math.cos(a), (r + 1.9) * math.sin(a), h - 5.0))
-        rot = Matrix.Rotation(a, 3, "Z")
-        box(dark, c, (3.2, 0.25, 3.6), rot @ Matrix.Rotation(math.pi / 2, 3, "Z"))
-        for k in range(-3, 4):
-            box(dark, c + rot @ Vector((0, k * 0.45, 0)), (3.2, 0.05, 3.6))
+        grid_fin(dark, dark, a, r, h - GRID_FIN["down"])
     for s in (-1, 1):
         if not fin_angles_deg:
             box(steel, (0, s * (r + 0.6), h - 4.0), (0.9, 1.2, 0.65))
@@ -487,10 +554,34 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
         lathe(steel, [(r + 0.012, z - 0.025), (r + 0.012, z + 0.025)], (0, 0, 0), 96)
         z += 1.8
     lathe(tiles, [(r - 0.2, 2.6), (0.0, 2.6)], (0, 0, 0), 64)   # aft dome / engine bay floor
-    # Flaps: two aft, two forward, on the windward (tiled) side's edges.
+    # Flaps, each a thick plate standing out from the hull: tiled on its windward face, bare steel on its leeward
+    # face. The aft pair sit on the line between the tiled and bare halves; the smaller forward pair sit high on the
+    # nose and further round toward the leeward side, as on V2 and V3 ships.
+    def flap(phi, outline, thick):
+        dvec = Vector((math.cos(phi), math.sin(phi), 0.0))
+        tvec = Vector((-math.sin(phi), math.cos(phi), 0.0))
+        wind = tvec if tvec.x > 0 else -tvec
+        for bm_, o0, o1 in ((tiles, 0.0, thick / 2), (steel, -thick / 2, 0.0)):
+            top = [bm_.verts.new(dvec * u + Vector((0, 0, z)) + wind * o1) for (u, z) in outline]
+            bot = [bm_.verts.new(dvec * u + Vector((0, 0, z)) + wind * o0) for (u, z) in outline]
+            bm_.faces.new(top)
+            bm_.faces.new(list(reversed(bot)))
+            for i in range(len(outline)):
+                j = (i + 1) % len(outline)
+                bm_.faces.new((bot[i], bot[j], top[j], top[i]))
+
+    aft = [(r + 0.1, 1.2), (r + 3.4, 1.4), (r + 3.9, 1.9), (r + 3.9, 7.2), (r + 3.5, 7.9), (r + 0.1, 13.2)]
+    fz0, fz1 = h - 16.5, h - 7.0
+    root = [(ogive_r(fz1 - (fz1 - fz0) * k / 6, r, h, z_og) + 0.08, fz1 - (fz1 - fz0) * k / 6) for k in range(7)]
+    r0 = root[-1][0]
+    fwd = [root[-1], (r0 + 1.6, fz0 + 0.3), (r0 + 2.4, fz0 + 1.3), (r0 + 2.4, fz0 + 3.5),
+           (r0 + 1.8, fz0 + 4.9)] + root[:-1]
     for s in (-1, 1):
-        box(tiles, (0.0, s * (r + 1.9), 7.5), (0.6, 3.8, 12.0))
-        box(tiles, (-0.6, s * (r + 0.9), h - 9.0), (0.45, 2.0, 6.5))
+        flap(s * math.pi / 2, aft, 0.55)
+        flap(s * math.radians(112.0), list(reversed(fwd)) if s < 0 else fwd, 0.4)
+        a_cov = s * math.radians(100.0)                                   # aft flap actuator cover, leeward
+        box(steel, (math.cos(a_cov) * (r + 0.3), math.sin(a_cov) * (r + 0.3), 14.0), (0.6, 2.2, 2.8),
+            Matrix.Rotation(a_cov, 3, "Z"))
         box(steel, (0.6, s * (r + 0.35), h - 4.0), (0.8, 0.9, 0.6))     # catch pins
     for (x, y, vac) in ship_layout():
         raptor(bells, hw, x, y, 0.0, VEHICLE["rvac_exit_r"] if vac else VEHICLE["sl_exit_r"],
