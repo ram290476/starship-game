@@ -254,14 +254,14 @@ including the new `ship_leeward` and `booster_top` views.
 ### Ship heat shield tiles (Dec 2026)
 
 The ship's windward half is covered in about 13,000 individual tiles, each its own slab with a gap round it so the
-paler felt shows between them (`tile_ship_body` and `tile_flap` in `starship_scene.py`):
+thin dark gap round it (`tile_ship_body` and `tile_flap` in `starship_scene.py`). Where the tile shapes change, the
+small tiles sit a little lower and tuck under the larger ones, so no gap opens at the transitions:
 
 - **Body:** black hexagons about 0.3 m across their flats, each a slightly different shade, with the odd paler
   replacement tile.
 - **Seams:** small hexagons along the jagged edge where the tiles meet the bare steel, and in bands across the ring
   seams, as on Ship 43 rolling to the pad (Dec 19, 2026).
-- **Flaps:** larger hexagons with wide pale gaps, as SpaceX's "Don't Panic" documentary shows on Ship 42, with small
-  ones filling the band round each flap's edges.
+- **Flaps:** the body's hexagons edge to edge, with small ones filling the band round each flap's edges.
 - **Nose tip:** rings of fitted four-sided tiles where hexagons would get too narrow.
 
 Tile sizes and band spacing are estimates from video. `vehicle_stills.py` renders the close-ups: `tiles_windward`,

@@ -93,7 +93,7 @@ def mat_tile_array(name="HeatshieldTile"):
     ramp.color_ramp.elements[1].position = 0.92
     ramp.color_ramp.elements[1].color = (0.05, 0.048, 0.047, 1)
     e = ramp.color_ramp.elements.new(1.0)
-    e.color = (0.16, 0.15, 0.14, 1)                       # the odd paler replacement tile
+    e.color = (0.075, 0.072, 0.07, 1)                     # the odd slightly paler replacement tile
     nt.links.new(attr.outputs["Fac"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     rough = nt.nodes.new("ShaderNodeMapRange")
@@ -114,12 +114,12 @@ def mat_tile_array(name="HeatshieldTile"):
 
 
 def mat_tiles(name="Heatshield"):
-    """The felt and bare steel under the tiles: what shows in the gaps between them, paler than the tiles."""
+    """The backing under the tiles: dark, so the thin gaps between tiles read as shadow lines."""
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     nt, out = _nodes(m)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = (0.42, 0.41, 0.39, 1)
-    bsdf.inputs["Roughness"].default_value = 0.95
+    bsdf.inputs["Base Color"].default_value = (0.03, 0.03, 0.032, 1)
+    bsdf.inputs["Roughness"].default_value = 0.9
     tc = nt.nodes.new("ShaderNodeTexCoord")
     vor = nt.nodes.new("ShaderNodeTexVoronoi")
     vor.feature = "DISTANCE_TO_EDGE"
@@ -605,10 +605,10 @@ def ogive_r(z, r, h, z_start):
 # --- Heat-shield tiles -------------------------------------------------------------------------------------------
 # Each tile is its own small slab with a gap round it, so the paler felt shows between them as on the real ship.
 # Sizes are estimates: about 18,000 tiles over the windward half puts a body tile near 0.3 m across its flats.
-# SpaceX's "Don't Panic" documentary (Dec 2026) shows Ship 42's flaps covered in larger hexagons with wide pale gaps,
-# and smaller tiles along the jagged edge where the tiles meet the bare steel.
-TILE = {"a": 0.175, "gap": 0.014, "thick": 0.05, "seam_band": 0.55, "seam_a": 0.085,
-        "flap_a": 0.30, "flap_stretch": 1.0, "flap_band": 0.36, "flap_gap": 0.035, "tip_r": 1.35, "tip_row": 0.3}
+# The tiles sit almost edge to edge, so only thin dark lines show between them; the flaps carry the same hexagons
+# as the body, with smaller tiles along the jagged edge where the tiles meet the bare steel and round each flap.
+TILE = {"a": 0.175, "gap": 0.0045, "thick": 0.05, "seam_band": 0.55, "seam_a": 0.085,
+        "flap_a": 0.175, "flap_stretch": 1.0, "flap_band": 0.2, "flap_gap": 0.0045, "tip_r": 1.35, "tip_row": 0.3}
 
 
 def _hex_lattice(u0, u1, v0, v1, a, stretch=1.0):
@@ -627,7 +627,7 @@ def _tile(bm, shade_layer, rnd, centre, corners, mapf, gap, thick):
     cu, cv = centre
     size = max(math.hypot(x - cu, y - cv) for x, y in corners)
     k0 = max(0.5, 1.0 - gap / size)
-    k1 = max(0.4, k0 - 0.35 * thick / size)
+    k1 = max(0.4, k0 - 0.08 * thick / size)
     base, top = [], []
     for x, y in corners:
         p0, n0 = mapf(cu + (x - cu) * k0, cv + (y - cv) * k0)
@@ -635,7 +635,7 @@ def _tile(bm, shade_layer, rnd, centre, corners, mapf, gap, thick):
         base.append(bm.verts.new(p0))
         top.append(bm.verts.new(p1 + n1 * thick))
     shade = rnd.random() ** 1.6 * 0.9
-    if rnd.random() < 0.006:
+    if rnd.random() < 0.002:
         shade = 1.0                                      # a few paler replacement tiles
     faces = [bm.faces.new(top)]
     for i in range(len(top)):
@@ -687,26 +687,24 @@ class _Taken:
 
 
 def _fill_small(bm, layer, rnd, taken, u0, u1, v0, v1, ok, mapf):
-    """Small hexagons wherever ok() allows and no larger tile already sits."""
+    """Small hexagons wherever ok() allows and no larger tile covers their centre. They sit a little lower, so where
+    one runs under a larger tile's edge it tucks beneath it and no gap is left where the tile shapes change."""
     t = TILE
     for c, cs in _hex_lattice(u0, u1, v0, v1, t["seam_a"]):
-        if not ok(cs):
+        if not ok(cs) or taken.hits([c]):
             continue
-        probe = [c] + [(c[0] + (x - c[0]) * 0.75, c[1] + (y - c[1]) * 0.75) for x, y in cs]
-        if taken.hits(probe):
-            continue
-        _tile(bm, layer, rnd, c, cs, mapf, t["gap"], t["thick"])
+        _tile(bm, layer, rnd, c, cs, mapf, t["gap"], t["thick"] * 0.8)
 
 
 def tile_flap(bm, layer, rnd, outline, mapf):
-    """A flap's tiles: larger hexagons with wide gaps, and small ones filling the band round its edges."""
+    """A flap's tiles: the body's hexagons edge to edge, and small ones filling the band round its edges."""
     t = TILE
     us, vs = [p[0] for p in outline], [p[1] for p in outline]
     taken = _Taken(t["flap_a"] * 2)
     for c, cs in _hex_lattice(min(us), max(us), min(vs), max(vs), t["flap_a"], t["flap_stretch"]):
         if all(_in_poly(q, outline) for q in cs) and min(_edge_dist(q, outline) for q in cs) >= t["flap_band"] * 0.5:
             _tile(bm, layer, rnd, c, cs, mapf, t["flap_gap"], t["thick"])
-            taken.add(c, t["flap_a"] * 0.93)
+            taken.add(c, t["flap_a"] * 0.8)
     _fill_small(bm, layer, rnd, taken, min(us), max(us), min(vs), max(vs),
                 lambda cs: all(_in_poly(q, outline) for q in cs), mapf)
 
@@ -739,12 +737,12 @@ def tile_ship_body(bm, layer, rnd, r, h, z_og, z0):
         return all(lo <= v <= z_tip and abs(u) <= radius(v) * math.pi / 2 - margin for u, v in cs)
 
     for c, cs in _hex_lattice(-umax, umax, lo, z_tip, t["a"]):
-        if not inside(cs, t["seam_band"]) or max(v for _, v in cs) > z_tip - 0.3:
+        if not inside(cs, t["seam_band"]) or max(v for _, v in cs) > z_tip - 0.05:
             continue
         if any(abs(v - zb) < t["seam_band"] * 0.45 for _, v in cs for zb in bands):
             continue
         _tile(bm, layer, rnd, c, cs, mapf, t["gap"], t["thick"])
-        taken.add(c, t["a"] * 0.93)
+        taken.add(c, t["a"] * 0.8)
     _fill_small(bm, layer, rnd, taken, -umax, umax, lo, z_tip, lambda cs: inside(cs, 0.02), mapf)
 
     # Nose tip: rings of fitted four-sided tiles, fewer to a ring as the nose narrows.
@@ -798,8 +796,13 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
                 if a_[i].co != a_[i + 1].co or b_[i].co != b_[i + 1].co:
                     bm.faces.new((a_[i], a_[i + 1], b_[i + 1], b_[i]))
     z = z_skirt + 1.8
-    while z < z_og:
-        lathe(steel, [(r + 0.012, z - 0.025), (r + 0.012, z + 0.025)], (0, 0, 0), 96)
+    while z < z_og:                       # weld lines, on the bare steel half only (the tiles cover the other)
+        ring = [(math.cos(math.pi / 2 + math.pi * i / 48), math.sin(math.pi / 2 + math.pi * i / 48))
+                for i in range(49)]
+        lo_ = [steel.verts.new(((r + 0.012) * c, (r + 0.012) * s_, z - 0.025)) for c, s_ in ring]
+        hi_ = [steel.verts.new(((r + 0.012) * c, (r + 0.012) * s_, z + 0.025)) for c, s_ in ring]
+        for i in range(48):
+            steel.faces.new((lo_[i], lo_[i + 1], hi_[i + 1], hi_[i]))
         z += 1.8
     lathe(tiles, [(r - 0.2, 2.6), (0.0, 2.6)], (0, 0, 0), 64)   # aft dome / engine bay floor
     tile_ship_body(heat, shade, rnd, r, h, z_og, z_skirt + 0.5)
