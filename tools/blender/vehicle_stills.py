@@ -16,6 +16,8 @@ views = {
   "ship_flaps": ("ship", (60.0, -55.0, 28.0), (0.0, 0.0, 26.0), 30.0),
   "forward_flap": ("ship", (14.0, -26.0, 44.0), (0.0, -4.0, 40.0), 35.0),
   "aft_flap": ("ship", (16.0, -24.0, 9.0), (0.0, -6.0, 7.5), 30.0),
+  "ship_leeward": ("ship", (-62.0, -80.0, 24.0), (0.0, 0.0, 25.0), 30.0),
+  "booster_top": ("booster", (-22.0, -30.0, 78.0), (0.0, 0.0, 64.0), 30.0),
 }
 names = sys.argv[sys.argv.index("--") + 2].split(",") if len(sys.argv) > sys.argv.index("--") + 2 else list(views)
 for n in names:

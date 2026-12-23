@@ -234,3 +234,19 @@ The cloud render (no GPU) was 640x360 at 16 samples; 4K needs the Mac.
 
 The Unreal side (C++ changes, the setup script and the Movie Render Queue runs) has not been built or run: the
 session that wrote it had no Unreal editor. Build on the Mac mini first (`zsh tools/mac/build_mac.sh`).
+
+### Booster and ship details from the X Pulse teardowns (Dec 2026)
+
+Two fan-made 3D teardowns on X (X Pulse, Booster 23 on Dec 22 and the ship on Dec 23, 2026) are used alongside
+SpaceX's own photos:
+
+- **Grid fins:** three per booster, two directly opposite each other so they land on the two catch arms and one
+  halfway between, leaving one side open (`BOOSTER_FIN_ANGLES`). Each is a rounded six-sided lattice panel, widest
+  across its middle, on a short stalk.
+- **Hot-staging ring:** an open V-truss between two rings, with the top dome showing through.
+- **Ship aft flaps:** long, thin plates about 17 m long down the lower body, with a hinge fairing and actuator housing.
+- **Ship forward flaps:** slim and swept back along the nose, 140 degrees apart on the leeward side.
+- **Ship details:** a raceway up the leeward side and the payload door.
+
+Sizes are estimates read from the videos; SpaceX publishes no drawings. `vehicle_stills.py` renders close-ups,
+including the new `ship_leeward` and `booster_top` views.

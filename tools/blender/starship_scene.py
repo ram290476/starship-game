@@ -38,6 +38,7 @@ MOUNT_H = 20.0                # launch mount ring height (Pad B), game assumptio
 # V3 grid fins: three, their centres about 8.6 m below the booster's top and standing about 4.5 m out from the hull
 # (SpaceX's Booster 23 photos, Dec 2026); their shape after SpaceX's photos of the first V3 fin (Aug 13, 2025).
 # Width, depth and cell size are estimates.
+BOOSTER_FIN_ANGLES = (0.0, 90.0, 180.0)   # two fins opposite each other on the catch arms, one between
 GRID_FIN = {"span": 4.5, "gap": 0.5, "w_root": 5.6, "depth": 0.7, "down": 8.6, "cell": 0.85, "web": 0.03}
 TOWER = {"h": 145.0, "w": 12.0, "pos": (0.0, 35.0), "arm_len": 29.0}   # kit_dims: 12 m wide, ~143-145 m tall
 
@@ -437,8 +438,9 @@ def grid_fin(frame, lattice, a, r, zc, g=None):
     """One V3 grid fin standing out from the hull at angle a (radians) with its centre at height zc, after SpaceX's
     photos of the first V3 fin (Aug 13, 2025): no outer frame, just a lattice of large diamond cells whose thin
     webs have scalloped edges, deepest where they cross, so the outline is the cut cells' wavy edge. Seen face on
-    it is widest at the root and rounds off to the tip. At the root, a solid mounting plate with the new catch point
-    on top, and a short shaft collar to the hull; the shaft and actuator are inside the tank, as SpaceX says."""
+    it is a rounded six-sided panel, narrower at the root and the tip than across its middle, as in the X Pulse
+    Booster 23 teardown (Dec 22, 2026). At the root, a solid mounting plate with the new catch point on top, and a
+    short stalk to the hull; the shaft and actuator are inside the tank, as SpaceX says."""
     g = g or GRID_FIN
     span, gap, wr, dep, cell, web = (g[k] for k in ("span", "gap", "w_root", "depth", "cell", "web"))
     d, t = Vector((math.cos(a), math.sin(a), 0.0)), Vector((-math.sin(a), math.cos(a), 0.0))
@@ -448,16 +450,18 @@ def grid_fin(frame, lattice, a, r, zc, g=None):
     def world(u, v, w=0.0):
         return d * (r + gap + u) + t * v + Vector((0, 0, zc + w))
 
-    # Outline, counter-clockwise in (u, v): a half superellipse, widest at the root.
-    pexp, n = 2.4, 24
-    outline = [(plate, -wr / 2)]
-    for i in range(1, n):
-        th = -math.pi / 2 + math.pi * i / n
-        c, sn = math.cos(th), math.sin(th)
-        u = plate + (span - plate) * abs(c) ** (2 / pexp)
-        v = wr / 2 * math.copysign(abs(sn) ** (2 / pexp), sn)
-        outline.append((u, v))
-    outline.append((plate, wr / 2))
+    # Outline, counter-clockwise in (u, v): a six-sided panel, widest across its middle, with rounded corners.
+    hexa = [(plate, -wr * 0.30), (plate + (span - plate) * 0.42, -wr / 2), (span, -wr * 0.27),
+            (span, wr * 0.27), (plate + (span - plate) * 0.42, wr / 2), (plate, wr * 0.30)]
+    outline = []
+    for i, cur in enumerate(hexa):
+        prv, nxt = hexa[i - 1], hexa[(i + 1) % len(hexa)]
+        for k in range(4):                     # a short arc through each corner, cut at 18% of each side
+            f = k / 3
+            a0 = (cur[0] + (prv[0] - cur[0]) * 0.18, cur[1] + (prv[1] - cur[1]) * 0.18)
+            a1 = (cur[0] + (nxt[0] - cur[0]) * 0.18, cur[1] + (nxt[1] - cur[1]) * 0.18)
+            outline.append(((1 - f) ** 2 * a0[0] + 2 * f * (1 - f) * cur[0] + f * f * a1[0],
+                            (1 - f) ** 2 * a0[1] + 2 * f * (1 - f) * cur[1] + f * f * a1[1]))
 
     step = cell * math.sqrt(2.0)
     fams = []
@@ -504,15 +508,17 @@ def grid_fin(frame, lattice, a, r, zc, g=None):
                 for (a0, b0), (a1, b1) in zip(vs, vs[1:]):
                     lattice.faces.new((a0, a1, b1, b0))
     # Root plate with the catch point on top, and the shaft collar to the hull.
-    box(frame, world(plate / 2, 0.0), (plate, wr, dep * 1.15), rz)
+    box(frame, world(plate / 2, 0.0), (plate, wr * 0.62, dep * 1.15), rz)
     box(frame, world(plate / 2, 0.0, dep * 0.58 + 0.25), (0.6, 1.2, 0.5), rz)          # catch point
     lathe_c = d * (r + gap / 2 + 0.05) + Vector((0, 0, zc))
-    box(frame, lathe_c, (gap + 0.1, 0.7, 0.7), rz)
+    box(frame, lathe_c, (gap + 0.1, 0.9, 0.9), rz)                                      # short stalk
+    box(frame, d * (r + 0.06) + Vector((0, 0, zc)), (0.12, 1.6, 1.6), rz)                  # its flange on the hull
 
 
 def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_deg=None):
-    """fin_angles_deg: where the grid fins stand around the hull, degrees from +X. A V3 booster has three
-    (the default, as in SpaceX's Booster 23 photos)."""
+    """fin_angles_deg: where the grid fins stand around the hull, degrees from +X. A V3 booster has three: two
+    opposite each other, which land on the catch arms, and one halfway between, leaving one side open (the default,
+    as in SpaceX's Booster 23 photos and the X Pulse Booster 23 teardown)."""
     r = VEHICLE["diameter"] / 2
     h = VEHICLE["booster_h"]
     drop = VEHICLE["booster_drop"]
@@ -521,14 +527,23 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
     # Aft skirt edge and thrust puck: the plate the engines hang from, seen from below.
     lathe(dark, [(r, drop), (r - 0.25, drop + 0.05), (r - 0.25, drop + 0.4)], (0, 0, 0), 96)
     lathe(dark, [(r - 0.25, 2.9), (0.0, 2.9)], (0, 0, 0), 64)
-    # Hot-staging ring: dark vented band at the top.
-    lathe(dark, [(r, h - 3.0), (r, h)], (0, 0, 0), 96, cap_top=True)
-    for i in range(24):
-        a = 2 * math.pi * i / 24
-        box(steel, (r * math.cos(a), r * math.sin(a), h - 1.5), (0.35, 0.35, 2.2),
-            Matrix.Rotation(a, 3, "Z"))
+    # Hot-staging ring: an open V-truss between two rings, with the top dome showing through, as in the
+    # X Pulse Booster 23 teardown, so the ship's engines can fire through it at staging.
+    lathe(steel, [(r, h - 3.0), (r, h - 2.65), (r - 0.35, h - 2.65), (r - 0.35, h - 3.0)], (0, 0, 0), 96)
+    lathe(steel, [(r, h - 0.35), (r, h), (r - 0.35, h), (r - 0.35, h - 0.35)], (0, 0, 0), 96)
+    lathe(steel, [(r - 0.3, h - 3.0)] + [((r - 0.3) * math.cos(k * math.pi / 16), h - 3.0 +
+          1.9 * math.sin(k * math.pi / 16)) for k in range(1, 9)], (0, 0, 0), 64)   # top dome
+    nv = 20
+    for i in range(nv):
+        a0, a1 = 2 * math.pi * i / nv, 2 * math.pi * (i + 0.5) / nv
+        a2 = 2 * math.pi * (i + 1) / nv
+        lo0 = Vector(((r - 0.18) * math.cos(a0), (r - 0.18) * math.sin(a0), h - 2.65))
+        hi = Vector(((r - 0.18) * math.cos(a1), (r - 0.18) * math.sin(a1), h - 0.35))
+        lo1 = Vector(((r - 0.18) * math.cos(a2), (r - 0.18) * math.sin(a2), h - 2.65))
+        beam(steel, lo0, hi, 0.26)
+        beam(steel, hi, lo1, 0.26)
     # Grid fins, catch pins, chines.
-    angles = [math.radians(d) for d in (fin_angles_deg or (90.0, 210.0, 330.0))]
+    angles = [math.radians(d) for d in (fin_angles_deg or BOOSTER_FIN_ANGLES)]
     for a in angles:
         grid_fin(dark, dark, a, r, h - GRID_FIN["down"])
     for s in (-1, 1):
@@ -585,7 +600,9 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
     lathe(tiles, [(r - 0.2, 2.6), (0.0, 2.6)], (0, 0, 0), 64)   # aft dome / engine bay floor
     # Flaps, each a thick plate standing out from the hull: tiled on its windward face, bare steel on its leeward
     # face. The aft pair sit on the line between the tiled and bare halves; the smaller forward pair sit high on the
-    # nose and further round toward the leeward side, as on V2 and V3 ships.
+    # nose and further round toward the leeward side, 140 degrees apart. Shapes after the X Pulse ship teardown
+    # (Dec 23, 2026): the aft flaps are long, thin plates about 17 m long down the lower body, and the forward
+    # flaps slim and swept back along the nose.
     def flap(phi, outline, thick):
         dvec = Vector((math.cos(phi), math.sin(phi), 0.0))
         tvec = Vector((-math.sin(phi), math.cos(phi), 0.0))
@@ -599,19 +616,29 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
                 j = (i + 1) % len(outline)
                 bm_.faces.new((bot[i], bot[j], top[j], top[i]))
 
-    aft = [(r + 0.1, 1.2), (r + 3.4, 1.4), (r + 3.9, 1.9), (r + 3.9, 7.2), (r + 3.5, 7.9), (r + 0.1, 13.2)]
-    fz0, fz1 = h - 16.5, h - 7.0
-    root = [(ogive_r(fz1 - (fz1 - fz0) * k / 6, r, h, z_og) + 0.08, fz1 - (fz1 - fz0) * k / 6) for k in range(7)]
+    aft = [(r + 0.1, 1.0), (r + 2.3, 1.05), (r + 2.8, 1.5), (r + 2.8, 11.5), (r + 2.4, 13.8), (r + 1.2, 16.4),
+           (r + 0.1, 18.1)]
+    fz0, fz1 = h - 17.5, h - 6.5
+    root = [(ogive_r(fz1 - (fz1 - fz0) * k / 8, r, h, z_og) + 0.08, fz1 - (fz1 - fz0) * k / 8) for k in range(9)]
     r0 = root[-1][0]
-    fwd = [root[-1], (r0 + 1.6, fz0 + 0.3), (r0 + 2.4, fz0 + 1.3), (r0 + 2.4, fz0 + 3.5),
-           (r0 + 1.8, fz0 + 4.9)] + root[:-1]
+    fwd = [root[-1], (r0 + 1.3, fz0 + 0.3), (r0 + 1.9, fz0 + 1.2), (r0 + 1.75, fz0 + 5.5),
+           (r0 + 1.0, fz0 + 9.2)] + root[:-1]
     for s in (-1, 1):
-        flap(s * math.pi / 2, aft, 0.55)
-        flap(s * math.radians(112.0), list(reversed(fwd)) if s < 0 else fwd, 0.4)
-        a_cov = s * math.radians(100.0)                                   # aft flap actuator cover, leeward
-        box(steel, (math.cos(a_cov) * (r + 0.3), math.sin(a_cov) * (r + 0.3), 14.0), (0.6, 2.2, 2.8),
+        flap(s * math.pi / 2, aft, 0.4)
+        flap(s * math.radians(110.0), list(reversed(fwd)) if s < 0 else fwd, 0.35)
+        a_cov = s * math.radians(98.0)                                    # aft flap hinge fairing, leeward
+        box(steel, (math.cos(a_cov) * (r + 0.25), math.sin(a_cov) * (r + 0.25), 9.5), (0.5, 1.1, 17.0),
             Matrix.Rotation(a_cov, 3, "Z"))
+        box(steel, (math.cos(a_cov) * (r + 0.35), math.sin(a_cov) * (r + 0.35), 19.0), (0.7, 2.0, 2.6),
+            Matrix.Rotation(a_cov, 3, "Z"))                               # aft flap actuator housing
         box(steel, (0.6, s * (r + 0.35), h - 4.0), (0.8, 0.9, 0.6))     # catch pins
+    # Raceway: the conduit running up the leeward side, and the payload door, as in the teardown.
+    a_rw = math.radians(-145.0)
+    box(steel, (math.cos(a_rw) * (r + 0.18), math.sin(a_rw) * (r + 0.18), (3.0 + z_og) / 2),
+        (0.36, 0.55, z_og - 3.0), Matrix.Rotation(a_rw, 3, "Z"))
+    a_pz = math.radians(180.0)
+    box(hw, (math.cos(a_pz) * (r + 0.03), math.sin(a_pz) * (r + 0.03), z_og - 4.5), (0.1, 4.2, 1.2),
+        Matrix.Rotation(a_pz, 3, "Z"))
     for (x, y, vac) in ship_layout():
         raptor(bells, hw, x, y, 0.0, VEHICLE["rvac_exit_r"] if vac else VEHICLE["sl_exit_r"],
                VEHICLE["rvac_len"] if vac else VEHICLE["raptor_len"], vac=vac)
