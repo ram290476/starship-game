@@ -1094,10 +1094,16 @@ def shot_ship_orbit():
     return pose
 
 
+DEPLOY_DOWN = (-0.46, 0.18, -0.87)   # toward the Earth's centre in the deploy shot (out of frame, below the camera)
+
+
 def shot_pez_deploy():
     """All 24 Starlink V3s leave the Pez slot one after another, drift out in a line and open their arrays, then link
-    to ground gateways. Sat size, stack count, deploy timing and gateway sites are ASSUMED (flight16_pez)."""
-    pez.light_orbit(down=(-0.46, 0.18, -0.87), sun_from=(-0.48, -0.58, 0.66), seed=2.1)
+    to ground gateways. Sat size, stack count, deploy timing and gateway sites are ASSUMED (flight16_pez).
+
+    Background (Ram's v2 note): only the black of the sky, with Starship and the light from the satellites. No Earth
+    or limb in frame; each satellite carries a glowing light, and the gateway beams run down out of frame."""
+    pez.light_black_sky(sun_from=(-0.48, -0.58, 0.66))
     stack = Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
     hide_booster(stack)
     stack.ship_root.location = (0, 0, 0)
@@ -1107,7 +1113,11 @@ def shot_pez_deploy():
     sats = hardware["sats"]
     pez.stack_in_bay(sats, first_out=0.35)
     if GATEWAY_LINKS:
-        pez.add_gateway_links(hardware)
+        centre = Vector(DEPLOY_DOWN).normalized() * (sky.RE + 275e3)
+        pez.add_gateway_links(hardware, centre=centre, show_gateways=False, tail=True)
+    pez.add_sat_beacons(hardware)
+    # With no Earth to reflect, the steel needs a big soft light behind the camera to read against the black.
+    pez.area("ShipKey", (-70.0, -190.0, 95.0), (-2.0, 0.0, 30.0), (70.0, 70.0), 6.0e5, (1.0, 0.97, 0.93))
     span = pez.deploy_duration()
 
     def pose(t):
@@ -1116,6 +1126,7 @@ def shot_pez_deploy():
         pez.set_door_open(hardware, 1.0)
         pez.pose_deployed_sats(sats, t, T_DEPLOY, hardware=hardware)
         pez.pose_gateway_links(hardware, t, T_DEPLOY)
+        pez.pose_sat_beacons(hardware, sats, t, T_DEPLOY)
         _noise_w(t)
         # Start close on the slot as the first ones come out, then pull back and pan along the train, so the line
         # of satellites reads across the frame with the ship at the right; the first ones drift off the left edge.

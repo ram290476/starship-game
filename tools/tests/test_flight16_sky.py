@@ -63,6 +63,21 @@ class TestFlight16Sky(unittest.TestCase):
         self.assertLess(sky.GULF_COAST_X, -20000.0)
         self.assertEqual(sky.PAD_SUN, (12.0, 40.0))
 
+    def test_deploy_background_is_black_sky_with_lit_satellites(self):
+        # Ram's v2 note: the deploy's background is the black of the sky, Starship and the light from the satellites.
+        self.assertEqual(sky.BLACK_SKY, (0.0, 0.0, 0.0))
+        film = (REPO / "tools/blender/flight16_film.py").read_text(encoding="utf-8")
+        deploy = film[film.index("def shot_pez_deploy"):film.index("def shot_ship_landing")]
+        self.assertIn("pez.light_black_sky(", deploy)
+        self.assertNotIn("light_orbit", deploy)                                    # no Earth or limb in frame
+        self.assertIn("show_gateways=False", deploy)                               # no ground glows floating in black
+        self.assertIn("pez.add_sat_beacons(hardware)", deploy)
+        self.assertIn("pez.pose_sat_beacons(", deploy)
+        orbit = film[film.index("def shot_ship_orbit"):film.index("def shot_pez_deploy")]
+        self.assertIn("pez.light_orbit(", orbit)                                   # the door shot keeps its Earth
+        pez = (REPO / "tools/blender/flight16_pez.py").read_text(encoding="utf-8")
+        self.assertIn("sky.black_sky_world(sun_from", pez)
+
 
 if __name__ == "__main__":
     unittest.main()
