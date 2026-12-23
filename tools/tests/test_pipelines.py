@@ -1757,10 +1757,10 @@ class TestFlight16Film(unittest.TestCase):
         import ast
         tree = ast.parse(self.SRC)
         names = {"lerp_keys", "booster_engines_lit", "ship_engines_lit", "liftoff_height", "fin_spots",
-                 "catch_base_z", "ship_catch_base_z", "arm_closure"}
+                 "catch_base_z", "ship_catch_base_z", "arm_closure", "plasma_heat", "flip_tilt_deg"}
         keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
         keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
-            getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE")
+            getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE", "SHOTS_T0")
             for t in n.targets)] + keep
         ns: dict = {"math": math, "MOUNT_H": 20.0, "BOOSTER_H": 72.0, "TOWER": {"h": 145.0, "w": 15.0, "pos": (0.0, 28.0)}}
         exec(compile(ast.Module(body=keep, type_ignores=[]), "flight16_film", "exec"), ns)
@@ -1812,14 +1812,61 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(names[0], "deluge")
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         self.assertEqual(names[names.index("catch") + 1], "ship_orbit")  # orbit after the booster catch
-        self.assertEqual(names[-3:], ["pez_deploy", "ship_landing", "ship_catch"])
+        # After the deploy the ship comes home: deorbit burn, re-entry, the flip, landing burn, catch.
+        ret = ["deorbit_burn", "reentry", "reentry_flapcam", "ship_flip", "ship_landing", "ship_catch"]
+        self.assertEqual(names[-len(ret):], ret)
+        self.assertLess(names.index("pez_deploy"), names.index("deorbit_burn"))
         self.assertEqual(names[-1], "ship_catch")
+        starts = [a for (_, a, _) in shots]
+        self.assertEqual(starts, sorted(starts))                        # the shots follow mission time
         for (_, a, b) in shots:
             self.assertLess(a, b)
         for name, _, _ in shots:
             self.assertIn(f'"{name}": shot_{name}', self.SRC)
         self.assertIn("build_ship_plume", self.SRC)
         self.assertNotIn("ss.build_plume((0, 0, 0), eng, ship_len", self.SRC)
+
+    def test_ship_return_deorbit_reentry_flip(self):
+        ns = self._ns()
+        s, heat, tilt = ns["ship_engines_lit"], ns["plasma_heat"], ns["flip_tilt_deg"]
+        d0, d1 = ns["T_DEORBIT"]
+        self.assertEqual(s(d0 - 1.0), [])                               # coasting after the deploy
+        self.assertEqual(s(d0 + 1.0), [3, 4, 5])                        # deorbit burn on the three vacuum engines
+        self.assertEqual(s(d1 + 1.0), [])
+        self.assertLess(ns["T_DEPLOY"], d0)
+        self.assertLess(d1, ns["T_ENTRY"])
+        a, peak, b = ns["T_PLASMA"]
+        self.assertLessEqual(ns["T_ENTRY"], a)
+        self.assertEqual(heat(a - 1.0), 0.0)
+        self.assertAlmostEqual(heat(peak), 1.0)
+        self.assertEqual(heat(b + 1.0), 0.0)
+        self.assertLess(b, ns["T_FLIP"])                                # the glow is gone before the flip
+        self.assertEqual(tilt(ns["T_FLIP"] - 1.0), ns["BELLY_TILT_DEG"])  # falling on its belly
+        self.assertEqual(tilt(ns["T_FLIP"] + ns["FLIP_TAKES"] + 0.1), 0.0)   # upright for the landing burn
+        self.assertLessEqual(ns["T_FLIP"], ns["T_SHIP_LANDING_3"])
+        self.assertLess(ns["T_SHIP_LANDING_3"], ns["T_FLIP"] + ns["FLIP_TAKES"])  # engines relight during the flip
+        lk = ns["lerp_keys"]
+        self.assertGreater(lk(ns["SHIP_SPEED"], peak), 15000)          # still hypersonic at peak heating
+        self.assertLess(lk(ns["SHIP_SPEED"], ns["T_FLIP"]), 400)       # belly-flop speed before the flip
+        self.assertAlmostEqual(lk(ns["SHIP_ALT"], d0), 275)
+
+    def test_plasma_module(self):
+        src = (REPO / "tools/blender/flight16_plasma.py").read_text(encoding="utf-8")
+        for name in ("def build_plasma", "def set_plasma", "def flow_dir", "ENTRY_AOA_DEG"):
+            self.assertIn(name, src)
+        self.assertIn("plasma.build_plasma", self.SRC)
+        self.assertIn("plasma.set_plasma", self.SRC)
+        sys.path.insert(0, str(REPO / "tools" / "blender"))
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            self.skipTest("pillow not installed")
+        import flight16_finish as ff
+        names = [n for _, n in ff.MILESTONES]
+        for n in ("DEORBIT BURN", "ENTRY", "LANDING FLIP"):
+            self.assertIn(n, names)
+        times = [t for t, _ in ff.MILESTONES]
+        self.assertEqual(times, sorted(times))
 
     def test_ship_catch_lands_the_pins_on_the_rails(self):
         ns = self._ns()
