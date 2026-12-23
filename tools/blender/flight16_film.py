@@ -112,7 +112,7 @@ T_CATCH = 386.0          # booster in the chopsticks (the broadcast shows it hel
 T_SECO = 510.0           # ship engines cut off (overlay milestone; game assumption)
 T_DOOR = 3180.0          # payload door opens in orbit (game assumption, T+ 00:53:00)
 T_DEPLOY = 3240.0        # Pez dispenser starts sliding Starlink V3s out (game assumption)
-GATEWAY_LINKS = True     # beams from opened satellites to ground gateways (film dressing; False drops them)
+GATEWAY_LINKS = False    # signal beams from the satellites (film dressing). Off: Ram asked for just the deploy, no signals (Dec 23)
 T_SHIP_LANDING_3 = 5436.0  # ship landing burn on 3 sea-level Raptors (game assumption)
 T_SHIP_LANDING_2 = 5448.0
 T_SHIP_LANDING_1 = 5454.0
@@ -1098,11 +1098,11 @@ DEPLOY_DOWN = (-0.46, 0.18, -0.87)   # toward the Earth's centre in the deploy s
 
 
 def shot_pez_deploy():
-    """All 24 Starlink V3s leave the Pez slot one after another, drift out in a line and open their arrays, then link
-    to ground gateways. Sat size, stack count, deploy timing and gateway sites are ASSUMED (flight16_pez).
+    """All 24 Starlink V3s leave the Pez slot one after another, drift out in a line and open their arrays.
+    Sat size, stack count and deploy timing are ASSUMED (flight16_pez).
 
     Background (Ram's v2 note): only the black of the sky, with Starship and the light from the satellites. No Earth
-    or limb in frame; each satellite carries a glowing light, and the gateway beams run down out of frame."""
+    or limb in frame; each satellite carries a glowing light. Signal beams to gateways are off (GATEWAY_LINKS)."""
     pez.light_black_sky(sun_from=(-0.48, -0.58, 0.66))
     stack = Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
     hide_booster(stack)
