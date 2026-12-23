@@ -10,7 +10,9 @@ ASSUMED, not published figures (kept labelled):
   DOOR   opening 7.0 m wide x 0.95 m high, centred 30.6 m up the ship
   SAT    folded 6.6 x 3.3 m, stacked every 0.25 m
   WING   two wings of ten 1.6 x 3.1 m panels
-  N_STACK  26, Flight 14's reported deploy count, used here as the Flight 16 stack assumption
+  N_STACK  24, the full load Ram asked to see deployed (Flight 14 reportedly carried 26)
+  DEPLOY   film timing: one satellite every 0.75 s at 8.5 m/s, so the train spaces out ~6.4 m apart;
+           real Starlink releases are about 68 s apart, so this is compressed for the film
   door motion: in 0.30 m, then up 1.10 m behind the skin
   orbit shots: curved Earth at the film's 275 km, not the stills' 250 km
 """
@@ -32,7 +34,7 @@ Z_SKIRT = 0.9
 DOOR = {"z": 30.6, "w": 7.0, "h": 0.95, "rc": 0.14, "in": 0.30, "up": 1.10}   # ASSUMED; w is the straight-line width
 SAT = {"w": 6.6, "d": 3.3, "body": 0.15, "fold": 0.07, "pitch": 0.25}         # ASSUMED stowed size (w across the slot)
 WING = {"n": 10, "len": 1.6, "w": 3.1}                                        # ASSUMED: two wings of ten panels
-N_STACK = 26                                  # as many as Flight 14 is reported to have deployed
+N_STACK = 24                                  # the full load Ram asked to see go out, one after another
 TRACK_Z = 30.46                               # underside of the satellite that is next out
 BAY = (27.6, 41.0)                            # the part of the hull given an inside
 CUT = (119.0, 241.0, 31.42, 39.2)             # cutaway window: degrees, degrees, z, z
@@ -566,12 +568,29 @@ def sat_deployed(loc, rot=(0, 0, 0), unfold=1.0, tilt=0.0):
         ss.beam(bm, (0, -0.15, 0), (0, 0.1, 0), 0.16)
         ss.new_obj("Yoke", bm, M("alu"), smooth=False).parent = arm
         y, z = 0.93, 0.0
+        panels = []
         for i in range(WING["n"]):
             a = half if i % 2 == 0 else -half
             p = link(sat_mesh("panel"), "ArrayPanel", arm)
             p.location, p.rotation_euler = (0, y, z), (a, 0, 0)
             y, z = y + WING["len"] * math.cos(a), z + WING["len"] * math.sin(a)
+            panels.append(p)
+        _WINGS.setdefault(bus.name, []).append(panels)
     return bus
+
+
+_WINGS = {}     # bus name -> the two wings' panels, root first (children order isn't guaranteed)
+
+
+def set_unfold(bus, unfold):
+    """Open both wings' zigzag: 0 folded flat on the bus, 1 open (3 degrees off flat)."""
+    half = math.radians(88.0 - 85.0 * min(1.0, max(0.0, unfold)))
+    for panels in _WINGS.get(bus.name, []):
+        y, z = 0.93, 0.0
+        for k, p in enumerate(panels):
+            a = half if k % 2 == 0 else -half
+            p.location, p.rotation_euler = (0.0, y, z), (a, 0.0, 0.0)
+            y, z = y + WING["len"] * math.cos(a), z + WING["len"] * math.sin(a)
 
 
 def stack_in_dispenser(first_out=0.0, n=N_STACK):
@@ -736,7 +755,8 @@ ASSUMPTIONS = {
     "sat_folded_m": (SAT["w"], SAT["d"], SAT["pitch"]),
     "wing_panels": (WING["n"], WING["len"], WING["w"]),
     "stack": N_STACK,
-    "stack_basis": "Flight 14 reported count; ASSUMED for Flight 16",
+    "stack_basis": "24 deployed, as Ram asked; ASSUMED for Flight 16",
+    "deploy_timing": "one every 0.75 s at 8.5 m/s (film timing; real releases ~68 s apart)",
     "orbit_km": 275,
     "door_motion": "in 0.30 m then up 1.10 m behind the skin (ASSUMED)",
 }
@@ -759,7 +779,7 @@ def attach_payload_hardware(ship_root, cut=False, lights=True):
         "cut": cut,
         "placeholder": False,
         "assumptions": ASSUMPTIONS,
-        "note": "ASSUMED door 7.0 x 0.95 m at z=30.6; stack 26 from Flight 14 report",
+        "note": "ASSUMED door 7.0 x 0.95 m at z=30.6; stack of 24",
     }
 
 
@@ -801,60 +821,208 @@ def _set_hidden(ob, hidden):
         c.hide_render = hidden
 
 
-def pose_deployed_sats(sats, t, t0, interval=0.85, hardware=None):
-    """Slide sats out of the slot, then unfold the arrays. Spacing is condensed for the film shot.
+# Film timing for the deploy, ASSUMED. Real Starlink releases are about 68 s apart; the film compresses that so the
+# whole stack of 24 goes out in one shot. Each satellite leaves the slot at SPEED and keeps drifting, so the ones out
+# first are furthest away and the stack reads as a train in a line, ~GAP * SPEED apart, never on top of each other.
+DEPLOY = {
+    "gap": 0.75,          # s between releases
+    "speed": 8.5,         # m/s out of the slot (film timing)
+    "rise": 0.35,         # m/s slow climb, so the line doesn't hide behind itself
+    "scatter": 0.12,      # m/s of random sideways drift per satellite
+    "spin": 2.5,          # deg/s of random tumble at most
+    "drop": (0.46, 0.70), # s after a release: the stack steps down one satellite onto the track
+    "unfold_at": 1.9,     # s after release the arrays start to open (about 16 m out)
+    "unfold_for": 1.7,    # s to open fully
+}
 
-    Real deploys are about 68 s apart; this interval is film timing only.
-    """
+
+def deploy_state(i, t, t0):
+    """Where satellite i is at time t (deploy starts at t0), in ship axes: (released, location, rotation, unfold).
+
+    Pure maths, no Blender, so tests can check the spacing."""
+    rel = t0 + i * DEPLOY["gap"]
+    age = t - rel
+    if age < 0.0:
+        return False, None, None, 0.0
+    rng = random.Random(1000 + i)
+    side, rise = rng.uniform(-1, 1) * DEPLOY["scatter"], DEPLOY["rise"] * rng.uniform(0.8, 1.2)
+    spin = [rng.uniform(-1, 1) * DEPLOY["spin"] for _ in range(3)]
+    x0 = -0.35 if i == 0 else 0.0                                # the first one waits part-way out on the track
+    if age < 0.12:                                               # the dispenser's push: up to speed in 0.12 s
+        x = x0 - DEPLOY["speed"] * age * age / 0.24
+    else:
+        x = x0 - DEPLOY["speed"] * (age - 0.06)
+    drift = max(0.0, age - 0.5)                                  # free of the slot, the drift starts
+    loc = (x, side * drift, TRACK_Z + rise * drift)
+    rot = tuple(math.radians(w * drift) for w in spin)
+    unfold = (age - DEPLOY["unfold_at"]) / DEPLOY["unfold_for"]
+    unfold = min(1.0, max(0.0, unfold))
+    return True, loc, rot, unfold * unfold * (3.0 - 2.0 * unfold)
+
+
+def stack_drop(t, t0, n):
+    """How many satellites the waiting stack has stepped down by at time t (smoothly)."""
+    d0, d1 = DEPLOY["drop"]
+    k = 0.0
+    for j in range(n):
+        u = (t - (t0 + j * DEPLOY["gap"] + d0)) / (d1 - d0)
+        if u <= 0.0:
+            break
+        u = min(1.0, u)
+        k += u * u * (3.0 - 2.0 * u)
+    return k
+
+
+def deploy_duration(n=N_STACK):
+    """Seconds from the first release until the last satellite's arrays are fully open."""
+    return (n - 1) * DEPLOY["gap"] + DEPLOY["unfold_at"] + DEPLOY["unfold_for"]
+
+
+def pose_deployed_sats(sats, t, t0, interval=None, hardware=None):
+    """Release the stack one satellite at a time through the slot; each drifts out in a line and then opens its arrays.
+
+    interval is kept for older callers; DEPLOY["gap"] sets the film timing."""
     parent = sats[0].parent if sats else None
+    drop = stack_drop(t, t0, len(sats))
     n_out = 0
     for i, ob in enumerate(sats):
-        start = t0 + i * interval
-        u = (t - start) / max(0.2, interval)
-        if u <= 0.0:
+        out, loc, rot, unfold = deploy_state(i, t, t0)
+        dep = hardware["deployed"].get(i) if hardware is not None else None
+        if not out:                                              # still in the stack, which steps down as each leaves
             _set_hidden(ob, False)
-            # Stack stays put until its turn; the lowest waiting sat sits on the track.
-            ahead = max(0.0, (t - (t0 + (i - 1) * interval)) / max(0.2, interval)) if i else 0.0
-            slide = 0.55 * min(1.0, ahead) if i == 0 or ahead > 0 else 0.0
-            if i == 0:
-                slide = 0.35
-            ob.location = (-slide if i == 0 else 0.0, 0.0, TRACK_Z + i * SAT["pitch"])
-            if hardware is not None and i in hardware["deployed"]:
-                _set_hidden(hardware["deployed"][i], True)
+            ob.location = (-0.35 if i == 0 else 0.0, 0.0, TRACK_Z + max(0.0, i - drop) * SAT["pitch"])
+            ob.rotation_euler = (0.0, 0.0, 0.0)
+            if dep is not None:
+                _set_hidden(dep, True)
             continue
         n_out += 1
-        u = min(1.6, u)
-        ease = min(1.0, u)
-        ease = ease * ease * (3.0 - 2.0 * ease)
-        dist = 4.2 + 16.0 * ease + 10.0 * max(0.0, u - 1.0)
-        loc = (-dist, 0.12 * i, TRACK_Z + 0.15 * i + 0.25 * ease)
-        rot = (math.radians(2.0 * i), math.radians(-3.0 * ease), math.radians(1.5 * i))
-        if u < 0.45 or hardware is None:
+        if unfold <= 0.0 or hardware is None:                    # flat and folded, sliding out
             _set_hidden(ob, False)
-            ob.location = loc
-            ob.rotation_euler = rot
-            if hardware is not None and i in hardware["deployed"]:
-                _set_hidden(hardware["deployed"][i], True)
-        else:
-            _set_hidden(ob, True)
-            bus = _deployed_for(hardware, i, parent)
-            _set_hidden(bus, False)
-            bus.location = loc
-            bus.rotation_euler = rot
-            unfold = min(1.0, max(0.0, (u - 0.45) / 0.7))
-            # Rebuild wing pose by scaling the existing panels' fold angle.
-            half = math.radians(88.0 - 85.0 * unfold)
-            for arm in bus.children:
-                y = z = None
-                panels = [c for c in arm.children if c.name.startswith("ArrayPanel")]
-                y, z = 0.93, 0.0
-                for k, p in enumerate(panels):
-                    a = half if k % 2 == 0 else -half
-                    p.location = (0.0, y, z)
-                    p.rotation_euler = (a, 0.0, 0.0)
-                    y = y + WING["len"] * math.cos(a)
-                    z = z + WING["len"] * math.sin(a)
+            ob.location, ob.rotation_euler = loc, rot
+            if dep is not None:
+                _set_hidden(dep, True)
+            continue
+        _set_hidden(ob, True)
+        bus = _deployed_for(hardware, i, parent)
+        _set_hidden(bus, False)
+        bus.location, bus.rotation_euler = loc, rot
+        set_unfold(bus, unfold)
     return n_out
+
+
+# --- Signal links to ground gateways (optional, film dressing) ----------------------------------------------------------
+def _beam_material():
+    m = bpy.data.materials.get("SignalBeam")
+    if m:
+        return m
+    m = bpy.data.materials.new("SignalBeam")
+    nt, out = ss._nodes(m)
+    N, Lk = nt.nodes.new, nt.links.new
+    tc, info = N("ShaderNodeTexCoord"), N("ShaderNodeObjectInfo")
+    sep = N("ShaderNodeSeparateXYZ")
+    Lk(tc.outputs["Object"], sep.inputs[0])                      # z runs 0 at the satellite to 1 at the gateway
+    phase = N("ShaderNodeValue")
+    phase.name = "Phase"
+    def math_(op, a, b):
+        n = N("ShaderNodeMath")
+        n.operation = op
+        for k, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[k].default_value = v
+            else:
+                Lk(v, n.inputs[k])
+        return n.outputs[0]
+    # A pulse travels down each beam toward the Earth; a log scale keeps it visible near the satellite.
+    z = math_("POWER", sep.outputs["Z"], 0.18)
+    u = math_("FRACT", math_("SUBTRACT", math_("ADD", z, info.outputs["Random"]), phase.outputs[0]), 0.0)
+    pulse = math_("POWER", math_("SUBTRACT", 1.0, math_("ABSOLUTE", math_("SUBTRACT", u, 0.5), 0.0)), 18.0)
+    bw = N("ShaderNodeRGBToBW")
+    Lk(info.outputs["Color"], bw.inputs[0])                      # object colour carries the fade in
+    strength = math_("MULTIPLY", math_("ADD", 0.35, math_("MULTIPLY", pulse, 7.0)), bw.outputs[0])
+    em = N("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (0.18, 0.62, 1.0, 1)
+    Lk(strength, em.inputs["Strength"])
+    tr = N("ShaderNodeBsdfTransparent")
+    add = N("ShaderNodeAddShader")
+    Lk(tr.outputs[0], add.inputs[0])
+    Lk(em.outputs[0], add.inputs[1])
+    Lk(add.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def _camera_only(ob):
+    for k in ("visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission", "visible_volume_scatter"):
+        ss.setp(ob, k, False)
+
+
+GATEWAYS = [(-140e3, 30e3), (-60e3, -70e3), (-190e3, -120e3), (20e3, 60e3), (-100e3, 140e3), (-230e3, 10e3)]
+# Ground gateway sites, ASSUMED film dressing: metres across the ground from the deploy's nadir point (x, y in
+# ship axes), so their beams fall inside the deploy shot's frame. Not real SpaceX gateway locations.
+
+
+def add_gateway_links(hardware, earth_name="Earth"):
+    """Thin beams from each opened satellite to a ground gateway, and a glow at each gateway. Film dressing only."""
+    earth = bpy.data.objects[earth_name]
+    c = earth.location.copy()
+    re = 6.371e6
+    nadir = -c.normalized()                                      # up at the deploy point
+    ax = Vector((1, 0, 0))
+    ax = (ax - nadir * ax.dot(nadir)).normalized()
+    ay = nadir.cross(ax)
+    gws = []
+    for k, (gx, gy) in enumerate(GATEWAYS):
+        p = c + (nadir * re + ax * gx + ay * gy).normalized() * re
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1800.0)
+        g = ss.new_obj(f"Gateway_{k}", bm, _beam_material())
+        g.location, g.color = p, (0, 0, 0, 1)
+        _camera_only(g)
+        gws.append(g)
+    beams = []
+    for i in range(N_STACK):
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=False, segments=10, radius1=0.03, radius2=110.0, depth=1.0,
+                              matrix=Matrix.Translation((0, 0, 0.5)))
+        b = ss.new_obj(f"SignalBeam_{i:02d}", bm, _beam_material())
+        b.color = (0, 0, 0, 1)
+        b.hide_render = True
+        _camera_only(b)
+        beams.append(b)
+    hardware["links"] = {"beams": beams, "gateways": gws}
+    return hardware["links"]
+
+
+def pose_gateway_links(hardware, t, t0, period=1.6):
+    """Beams fade in after a satellite's arrays are open; each locks onto one gateway."""
+    links = hardware.get("links")
+    if not links:
+        return
+    bpy.context.view_layer.update()
+    nodes = bpy.data.materials["SignalBeam"].node_tree.nodes
+    nodes["Phase"].outputs[0].default_value = (t / period) % 1.0
+    glow = [0.0] * len(links["gateways"])
+    for i, beam in enumerate(links["beams"]):
+        out, _, _, unfold = deploy_state(i, t, t0)
+        bus = hardware["deployed"].get(i)
+        fade = 0.0
+        if out and unfold >= 1.0 and bus is not None:
+            age_open = t - (t0 + i * DEPLOY["gap"] + DEPLOY["unfold_at"] + DEPLOY["unfold_for"])
+            fade = min(1.0, max(0.0, (age_open - 0.2) / 0.8))
+        if fade <= 0.0:
+            beam.hide_render = True
+            continue
+        g = links["gateways"][i % len(links["gateways"])]
+        s = bus.matrix_world.translation
+        d = g.location - s
+        beam.hide_render = False
+        beam.location = s
+        beam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        beam.scale = (1.0, 1.0, d.length)
+        beam.color = (fade, fade, fade, 1)
+        glow[i % len(glow)] = max(glow[i % len(glow)], fade)
+    for g, f in zip(links["gateways"], glow):
+        g.color = (f, f, f, 1)
+        g.hide_render = f <= 0.0
 
 
 def light_orbit(down=(-0.42, 0.28, -0.87), sun_from=(-0.50, -0.58, 0.64), seed=2.1):

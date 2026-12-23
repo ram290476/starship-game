@@ -1850,7 +1850,7 @@ class TestFlight16Film(unittest.TestCase):
         self.assertIn("def build_door", src)
         self.assertIn("def build_bay", src)
         self.assertIn("def sat_deployed", src)
-        self.assertIn("N_STACK = 26", src)
+        self.assertIn("N_STACK = 24", src)
         self.assertIn("ASSUMED", src)
         self.assertIn("7.0 m", src)
         self.assertIn("6.6", src)
@@ -1861,6 +1861,37 @@ class TestFlight16Film(unittest.TestCase):
         self.assertIn("pez.pose_deployed_sats", film)
         self.assertIn("pez.light_orbit", film)
         self.assertNotIn("N_PLACEHOLDER_SATS", film)
+
+    def test_starlink_deploy_goes_out_in_a_line(self):
+        """All 24 leave one after another and drift apart in a train; nobody overlaps; arrays open after leaving."""
+        import ast
+        src = (REPO / "tools/blender/flight16_pez.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        want = {"deploy_state", "stack_drop", "deploy_duration"}
+        keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
+            getattr(t, "id", "") in ("DEPLOY", "N_STACK", "TRACK_Z", "SAT") for t in n.targets)]
+        keep += [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in want]
+        import random as _random
+        ns: dict = {"math": math, "random": _random}
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "flight16_pez", "exec"), ns)
+        n, gap = ns["N_STACK"], ns["DEPLOY"]["gap"]
+        self.assertEqual(n, 24)
+        t_end = ns["deploy_duration"]()
+        shots = dict((x[0], (x[1], x[2])) for x in self._ns()["SHOTS"])
+        t_dep = self._ns()["T_DEPLOY"]
+        self.assertLessEqual(t_dep + t_end, shots["pez_deploy"][1])      # every array is open before the cut
+        for t in (t_dep + 3.0, t_dep + 10.0, t_end + t_dep):
+            out = [ns["deploy_state"](i, t, t_dep) for i in range(n)]
+            locs = [s[1] for s in out if s[0]]
+            for a, b in zip(locs, locs[1:]):                          # the earlier one is always further out
+                self.assertLess(a[0], b[0])
+                self.assertGreater(b[0] - a[0], ns["SAT"]["d"] + 1.0)  # clear gap: they never merge
+        self.assertTrue(all(ns["deploy_state"](i, t_dep + t_end, t_dep)[0] for i in range(n)))  # all 24 out
+        self.assertAlmostEqual(ns["deploy_state"](n - 1, t_dep + t_end, t_dep)[3], 1.0)
+        self.assertEqual(ns["deploy_state"](0, t_dep + 0.5, t_dep)[3], 0.0)  # still folded leaving the slot
+        # The stack steps down a satellite before the next release, so each one leaves through the slot.
+        for j in range(n - 1):
+            self.assertAlmostEqual(ns["stack_drop"](t_dep + (j + 1) * gap - 1e-6, t_dep, n), j + 1, places=3)
 
     def test_overlay_draws(self):
         sys.path.insert(0, str(REPO / "tools" / "blender"))
