@@ -42,7 +42,7 @@ HULL_R = 4.5                               # Super Heavy radius (9 m diameter)
 TOWER_STEEL = (0.46, 0.46, 0.47)           # bare grey steel, as the tower and arms look in the Booster 23 photos
 
 # --- The catch (Pad 2, V3 booster). Game assumptions shaped by SpaceX's Booster 23 photos and the Flight 16 replay. ---
-FIN_ANGLES_DEG = (90.0, 210.0, 330.0)      # a V3 booster has three grid fins; two face the arms, one the tower
+FIN_ANGLES_DEG = (0.0, 90.0, 180.0)        # as starship_scene.BOOSTER_FIN_ANGLES: two fins opposite, on the arms, one between
 FIN_SPAN = 4.5                             # grid fins as starship_scene.GRID_FIN (Booster 23 photos): radial span,
 FIN_GAP = 0.5                              # gap to the hull,
 FIN_DEPTH = 0.7                            # depth along the booster,
@@ -65,12 +65,12 @@ ARMS_CLOSE = (4.5, 1.5)                    # start closing this long before cont
 
 
 def fin_spots():
-    """(x, y, x_min, x_max) of each grid fin's centre and its tangential span, in the booster's own frame."""
+    """(x, y, x_min, x_max) of each grid fin's centre and how far it reaches across x, in the booster's own frame."""
     out = []
     for d in FIN_ANGLES_DEG:
         a = math.radians(d)
         cx, cy = FIN_R * math.cos(a), FIN_R * math.sin(a)
-        tx = abs(math.sin(a)) * FIN_W / 2
+        tx = abs(math.sin(a)) * FIN_W / 2 + abs(math.cos(a)) * FIN_SPAN / 2
         out.append((cx, cy, cx - tx, cx + tx))
     return out
 
