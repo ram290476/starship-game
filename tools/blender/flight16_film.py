@@ -5,9 +5,9 @@ then 5) and the booster catch in the chopsticks. After the booster is caught the
 opens the payload door, the Pez dispenser deploys Starlink V3 satellites, then the ship returns and is caught
 on the tower.
 
-The ship's plume is six distinct Raptor jets, smaller than Super Heavy's 33-engine column. The orbital door and
-Starlink V3 meshes load from tools/blender/flight16_pez.py when finished assets are present; otherwise those
-shots use labelled placeholder geometry so the sequence can be timed.
+The ship's plume is six distinct Raptor jets, smaller than Super Heavy's 33-engine column. The orbital door,
+Pez dispenser and Starlink V3 satellites are built in code by tools/blender/flight16_pez.py. Door size,
+satellite size and the 26-sat stack are ASSUMED and labelled there.
 
 The launch site is rebuilt after Pad 2 at Starbase as the broadcast shows it: a square lattice tower with a big
 X-brace on every face of each module, a carriage with two truss chopsticks and orange catch rails, the ship quick
@@ -665,20 +665,21 @@ def build_trench_steam(seed=11, pad_ring=True, trench_from=20.0):
 def tint_methalox():
     """Methane-oxygen exhaust in daylight, as in SpaceX's Booster 23 photos: white-yellow at the bells, then a
     translucent pink-violet column rather than a sooty orange one."""
-    m = bpy.data.materials.get("PlumeVolume")
-    if not m or m.get("methalox"):
-        return
-    for n in m.node_tree.nodes:
-        if n.type == "VALTORGB":
-            for e in n.color_ramp.elements:
-                p = e.position
-                if p < 0.2:
-                    e.color = (0.32, 0.12, 0.38, 1)
-                elif p < 0.55:
-                    e.color = (0.85, 0.35, 0.62, 1)
-                elif p < 0.9:
-                    e.color = (1.0, 0.72, 0.62, 1)
-    m["methalox"] = True
+    for name in ("PlumeVolume", "ShipPlumeVolume"):
+        m = bpy.data.materials.get(name)
+        if not m or m.get("methalox"):
+            continue
+        for n in m.node_tree.nodes:
+            if n.type == "VALTORGB":
+                for e in n.color_ramp.elements:
+                    p = e.position
+                    if p < 0.2:
+                        e.color = (0.32, 0.12, 0.38, 1)
+                    elif p < 0.55:
+                        e.color = (0.85, 0.35, 0.62, 1)
+                    elif p < 0.9:
+                        e.color = (1.0, 0.72, 0.62, 1)
+        m["methalox"] = True
 
 
 class Stack:
@@ -841,7 +842,8 @@ def telemetry(t):
 
 
 def _noise_w(t, speed_steam=0.15, speed_plume=1.5):
-    for name, speed in (("Steam", speed_steam), ("PlumeVolume", speed_plume), ("DelugeMist", 0.4)):
+    for name, speed in (("Steam", speed_steam), ("PlumeVolume", speed_plume), ("ShipPlumeVolume", speed_plume),
+                        ("DelugeMist", 0.4)):
         m = bpy.data.materials.get(name)
         if m and "noise_node" in m:
             m.node_tree.nodes[m["noise_node"]].inputs["W"].default_value = t * speed
@@ -1005,18 +1007,19 @@ def shot_hot_staging():
 def shot_ship_ascent():
     """Ship pulling away after hot staging, six distinct Raptor jets, booster falling behind."""
     high_world(72000, 22, 140)
-    stack = Stack(sea_level=False, booster_len=50.0, ship_len=48.0, ship_sea_level=False)
+    stack = Stack(sea_level=False, booster_len=50.0, ship_len=22.0, ship_sea_level=False)
 
     def pose(t):
         sep = max(0.0, t - T_STAGE_SEP - 0.6)
         stack.ship_root.location = (0, 0, BOOSTER_H + 8.0 + 3.0 * sep + 1.2 * sep * sep)
-        stack.booster_root.location = (22.0 * sep, 10.0 * sep, -18.0 * sep)
+        stack.booster_root.location = (10.0 * sep, 4.0 * sep, -14.0 * sep)
         stack.booster_root.rotation_euler = (math.radians(10.0 + 8.0 * sep), 0, 0)
         stack.show(booster_key(t), ship_key(t), 1.0)
         _noise_w(t)
         ship_z = stack.ship_root.location.z
-        # Far enough back to keep the whole ship and the six-jet plume in frame.
-        track((-125.0, -155.0, ship_z - 18.0), (0.0, 0.0, ship_z + 2.0), 28.0)
+        # From below and to the side, so the six bells and six jets separate. The booster is
+        # still nearby early in the shot, and its wider column is the scale reference.
+        track((-108.0, -132.0, ship_z - 28.0), (0.0, 0.0, ship_z + 6.0), 28.0)
     return pose
 
 
@@ -1104,12 +1107,12 @@ def shot_catch():
 
 
 def shot_ship_orbit():
-    """Ship in a 275 km orbit. Payload door opens. Door mesh is a placeholder until finished assets land."""
-    high_world(275000, 35, 90)
+    """Ship in a 275 km orbit. Payload door opens on the Pez slot. Door size is ASSUMED."""
+    pez.light_orbit(down=(-0.08, 0.40, -0.91), sun_from=(-0.62, -0.70, 0.44), seed=1.3)
     stack = Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
     hide_booster(stack)
     stack.ship_root.location = (0, 0, 0)
-    stack.ship_root.rotation_euler = (math.radians(82.0), 0.0, math.radians(18.0))
+    stack.ship_root.rotation_euler = (0.0, 0.0, 0.0)
     hardware = pez.attach_payload_hardware(stack.ship_root)
 
     def pose(t):
@@ -1117,31 +1120,37 @@ def shot_ship_orbit():
         stack.show(None, None, 1.0)
         door = min(1.0, max(0.0, (t - T_DOOR) / 3.0))
         pez.set_door_open(hardware, door)
+        pez.stack_in_bay(hardware["sats"], first_out=0.7 * door)
         _noise_w(t)
-        track((-70.0, -55.0, 18.0), (0.0, 0.0, 22.0), 40.0)
+        # Close on the leeward door, as the door stills: ship upright, Earth limb behind.
+        k = min(1.0, max(0.0, (t - (T_DOOR - 2.0)) / 6.0))
+        track((-22.0 + 4.0 * k, -8.0 - 2.0 * k, 32.4), (-2.4, 0.2, 31.0), 27.0)
     pose.pez_hardware = hardware
     return pose
 
 
 def shot_pez_deploy():
-    """Pez dispenser slides Starlink V3s out of the open door. Satellites are placeholders until finished assets land."""
-    high_world(275000, 35, 90)
+    """Pez dispenser slides Starlink V3s out of the open door. Sat size and stack count are ASSUMED."""
+    pez.light_orbit(down=(-0.46, 0.18, -0.87), sun_from=(-0.48, -0.58, 0.66), seed=2.1)
     stack = Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
     hide_booster(stack)
     stack.ship_root.location = (0, 0, 0)
-    stack.ship_root.rotation_euler = (math.radians(82.0), 0.0, math.radians(18.0))
+    stack.ship_root.rotation_euler = (0.0, 0.0, 0.0)
     hardware = pez.attach_payload_hardware(stack.ship_root)
     pez.set_door_open(hardware, 1.0)
-    sats = [pez.attach_starlink(i, stack.ship_root) for i in range(pez.N_PLACEHOLDER_SATS)]
-    pez.stack_in_bay(sats)
+    sats = hardware["sats"]
+    pez.stack_in_bay(sats, first_out=0.4)
 
     def pose(t):
         hide_booster(stack)
         stack.show(None, None, 1.0)
         pez.set_door_open(hardware, 1.0)
-        pez.pose_deployed_sats(sats, t, T_DEPLOY, interval=1.3)
+        pez.pose_deployed_sats(sats, t, T_DEPLOY, interval=0.85, hardware=hardware)
         _noise_w(t)
-        track((-78.0, -48.0, 16.0), (-8.0, 0.0, 24.0), 38.0)
+        # Pull back as the satellites leave, so the open arrays, the whole ship and the Earth limb read.
+        k = min(1.0, max(0.0, (t - T_DEPLOY) / 4.0))
+        track((-56.0 - 14.0 * k, -52.0 - 16.0 * k, 50.0 + 6.0 * k),
+              (-16.0 - 4.0 * k, 0.0, 24.0), 23.0)
     pose.pez_hardware = hardware
     pose.pez_sats = sats
     return pose

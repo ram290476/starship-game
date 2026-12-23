@@ -1834,24 +1834,33 @@ class TestFlight16Film(unittest.TestCase):
         src = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
         self.assertIn("def build_ship_plume", src)
         self.assertIn("def ship_plume_metrics", src)
-        # Six RVac/SL jets: outer vacuum bells at 2.75 m plus a ~1.85 m vacuum bloom stay near the 9 m hull.
-        cluster_d = 2.0 * (2.75 + 1.85)
-        self.assertLess(cluster_d, 10.0)                               # about the ship's own diameter
+        # Six RVac/SL jets: outer vacuum bells at 2.75 m plus a 1.12 m vacuum bloom stay inside the 9 m hull.
+        cluster_d = 2.0 * (2.75 + 1.12)
+        self.assertLess(cluster_d, 9.0)                                # inside the ship's own diameter
         booster_end_d = 2.0 * (3.85 + 0.7) * 3.1                        # current booster envelope at the far end
-        self.assertLess(cluster_d, booster_end_d)
+        self.assertLess(cluster_d, booster_end_d * 0.5)                # clearly smaller than the booster column
+        self.assertIn("ShipPlumeVolume", src)
+        self.assertIn("ShipPlumeJet", src)
+        self.assertIn("min(length, 22.0)", src)
 
-    def test_pez_integration_point_and_placeholders(self):
+    def test_pez_door_dispenser_and_starlink_are_built_in_code(self):
         src = (REPO / "tools/blender/flight16_pez.py").read_text(encoding="utf-8")
-        self.assertIn("FLIGHT16_PEZ_ASSETS", src)
-        self.assertIn("ship_payload_door.glb", src)
-        self.assertIn("starlink_v3.glb", src)
         self.assertIn("def attach_payload_hardware", src)
-        self.assertIn("def attach_starlink", src)
-        self.assertIn("PLACEHOLDER", src)
-        self.assertIn("waiting on finished Pez door and Starlink V3 renders", src)
+        self.assertIn("def open_up_ship", src)
+        self.assertIn("def build_door", src)
+        self.assertIn("def build_bay", src)
+        self.assertIn("def sat_deployed", src)
+        self.assertIn("N_STACK = 26", src)
+        self.assertIn("ASSUMED", src)
+        self.assertIn("7.0 m", src)
+        self.assertIn("6.6", src)
+        self.assertNotIn("PLACEHOLDER", src)
+        self.assertNotIn(".blend", src)
         film = self.SRC
         self.assertIn("pez.attach_payload_hardware", film)
-        self.assertIn("pez.attach_starlink", film)
+        self.assertIn("pez.pose_deployed_sats", film)
+        self.assertIn("pez.light_orbit", film)
+        self.assertNotIn("N_PLACEHOLDER_SATS", film)
 
     def test_overlay_draws(self):
         sys.path.insert(0, str(REPO / "tools" / "blender"))
