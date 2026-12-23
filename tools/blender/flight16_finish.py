@@ -25,7 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import finish_stills  # noqa: E402
 
 MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (160, "STAGE SEP"), (168, "BOOSTBACK"), (386, "SUPER HEAVY LANDING"),
-              (510, "SECO"), (3240, "PAYLOAD DEPLOY"), (5460, "SHIP LANDING")]
+              (510, "SECO"), (3240, "PAYLOAD DEPLOY"), (4300, "DEORBIT BURN"), (4920, "ENTRY"),
+              (5435, "LANDING FLIP"), (5460, "SHIP LANDING")]
 FLIGHT = "STARSHIP FLIGHT 16"
 
 
