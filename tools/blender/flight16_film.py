@@ -39,6 +39,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import starship_scene as ss  # noqa: E402
 import flight16_pez as pez  # noqa: E402
+import flight16_sky as sky  # noqa: E402
 
 MOUNT_H = ss.MOUNT_H
 # Pad 2: the tower stands closer to the mount than Pad 1's, so its chopsticks are about 10 m shorter (NSF, Aug 2025).
@@ -369,16 +370,17 @@ def build_pad2():
 
 
 def pad_ground():
-    """The flats and the site around the pad, lowered to sit just under the apron's grade."""
+    """The flats, lagoons, beach and Gulf around the pad out to the horizon (flight16_sky.mat_coast), lowered to sit
+    just under the apron's grade, so the ground reads the same from the launch cameras and from above."""
     for ob in ss.build_ground(wet=0.5):        # damp, not flooded: puddles, not a mirror
-        if ob.name.startswith("Pad"):
-            bpy.data.objects.remove(ob)          # the apron in build_pad2 is the pad's surface
+        if ob.name.startswith("Pad") or ob.name.startswith("Sea"):
+            bpy.data.objects.remove(ob)          # the apron in build_pad2 is the pad's surface; the Gulf is in the coast
         elif ob.name.startswith("Land"):
             # The flats, as a frame around the apron: a whole plane at this height would cut across the trench.
-            mat, z = ob.active_material, ob.location.z + APRON_Z - 1.5
+            mat, z = sky.mat_coast(), ob.location.z + APRON_Z - 1.5
             bpy.data.objects.remove(ob)
             bm = bmesh.new()
-            outer, inner = 3000.0, 100.0
+            outer, inner = 60000.0, 100.0        # out to the horizon seen from the ship's landing approach
             for (xa, xb, ya, yb) in ((-outer, outer, inner, outer), (-outer, outer, -outer, -inner),
                                      (-outer, -inner, -inner, inner), (inner, outer, -inner, inner)):
                 _quad(bm, [(xa, ya, z), (xb, ya, z), (xb, yb, z), (xa, yb, z)])
@@ -758,8 +760,8 @@ def hide_ship(stack):
 
 
 # --- Shots ------------------------------------------------------------------------------------------------------------
-def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=(12, 40)):
-    ss.build_world(*sun, 1.0)
+def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=sky.PAD_SUN):
+    sky.pad_world(*sun)
     pad_ground()
     build_pad2()
     build_tower2()
@@ -932,52 +934,12 @@ def shot_clear_tower():
     return pose
 
 
-def mat_earth():
-    """The ground seen from 60-100 km: ocean, coast and cloud decks from noise (the Gulf east of Starbase)."""
-    m = bpy.data.materials.get("Earth") or bpy.data.materials.new("Earth")
-    nt, out = ss._nodes(m)
-    b = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    b.inputs["Roughness"].default_value = 0.6
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    land = nt.nodes.new("ShaderNodeTexNoise")
-    land.inputs["Scale"].default_value = 40.0
-    land.inputs["Detail"].default_value = 10.0
-    cloud = nt.nodes.new("ShaderNodeTexNoise")
-    cloud.inputs["Scale"].default_value = 260.0
-    cloud.inputs["Detail"].default_value = 12.0
-    for n in (land, cloud):
-        nt.links.new(tc.outputs["Generated"], n.inputs["Vector"])
-    lr = nt.nodes.new("ShaderNodeValToRGB")
-    lr.color_ramp.elements[0].position, lr.color_ramp.elements[0].color = 0.6, (0.015, 0.05, 0.11, 1)
-    lr.color_ramp.elements[1].position, lr.color_ramp.elements[1].color = 0.63, (0.33, 0.29, 0.2, 1)
-    nt.links.new(land.outputs["Fac"], lr.inputs["Fac"])
-    cr = nt.nodes.new("ShaderNodeMapRange")
-    cr.inputs["From Min"].default_value = 0.62
-    cr.inputs["From Max"].default_value = 0.75
-    nt.links.new(cloud.outputs["Fac"], cr.inputs["Value"])
-    mix = nt.nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    ins = {i.identifier: i for i in mix.inputs}               # by identifier: socket order differs across versions
-    outs = {o.identifier: o for o in mix.outputs}
-    nt.links.new(cr.outputs["Result"], ins["Factor_Float"])
-    nt.links.new(lr.outputs["Color"], ins["A_Color"])
-    ins["B_Color"].default_value = (0.85, 0.87, 0.9, 1)
-    nt.links.new(outs["Result_Color"], b.inputs["Base Color"])
-    nt.links.new(b.outputs["BSDF"], out.inputs["Surface"])
-    return m
-
-
-def high_world(alt_m, sun_el=25, sun_az=120):
-    """Upper-atmosphere sky (Nishita at altitude) over an Earth surface alt_m below the vehicle."""
-    sun = ss.build_world(sun_el, sun_az, 1.0, clouds=False)
-    sky = [n for n in bpy.context.scene.world.node_tree.nodes if n.type == "TEX_SKY"][0]
-    ss.setp(sky, "altitude", min(59000.0, alt_m * 0.5))            # half height keeps the deep blue of the broadcast's sky
-    bm = bmesh.new()
-    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=400000.0)
-    earth = ss.new_obj("Earth", bm, mat_earth(), smooth=False)
-    earth.location = (0.0, 150000.0, -alt_m)
-    sun.data.energy = 6.0
-    return sun
+def high_world(alt_m, sun_el=25, sun_az=120, down=(0.0, 0.0, -1.0), seed=0.0):
+    """Sky and Earth for a vehicle alt_m up (ascent, hot staging, boostback, re-entry): the sky darkens with altitude,
+    the limb glows on the sun's side and fades on the far side, and the Earth below is a true-size curved cap
+    (flight16_sky.altitude_world). Ram's v2 notes, Dec 23, 2026."""
+    return sky.altitude_world(alt_m, sky.sun_vector(sun_el, sun_az), down=down, seed=seed,
+                              coast_x=sky.GULF_COAST_X if alt_m < 150000.0 else None)
 
 
 def shot_hot_staging():
@@ -1018,9 +980,10 @@ def shot_ship_ascent():
         stack.show(booster_key(t), ship_key(t), 1.0)
         _noise_w(t)
         ship_z = stack.ship_root.location.z
-        # From below and to the side, so the six bells and six jets separate. The booster is
-        # still nearby early in the shot, and its wider column is the scale reference.
-        track((-108.0, -132.0, ship_z - 28.0), (0.0, 0.0, ship_z + 6.0), 28.0)
+        # From the side and a little below, so the six jets separate and the limb shows low in the frame: the
+        # sky black above, the limb bright on the sun's side (Ram's v2 notes). The booster is still nearby early
+        # in the shot, and its wider column is the scale reference.
+        track((-108.0, -132.0, ship_z - 8.0), (0.0, 0.0, ship_z + 2.0), 28.0)
     return pose
 
 
@@ -1051,7 +1014,7 @@ def shot_boostback():
 
 
 def shot_landing_burn():
-    pad_set(closure=0.0, qd=0.0, sun=(14, 60))
+    pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN)      # the launch's sky: the booster returns six minutes later
     stack = Stack(booster_len=70.0)
     for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
         o.hide_render = True
@@ -1070,12 +1033,13 @@ def shot_landing_burn():
             o.hide_render = True
         _grow_steam(steam, t, T_LANDING_5 - 2.0)
         _noise_w(t)
-        track((-160.0, -230.0, APRON_Z + 4.0), (0.0, 0.0, max(arm_z - 10.0, z + 40.0)), 35.0)
+        # From the launch's clear-the-tower camera position, so the sky and ground behind match the liftoff.
+        track((-180.0, -150.0, APRON_Z + 3.0), (0.0, 0.0, max(arm_z - 10.0, z + 40.0)), 35.0)
     return pose
 
 
 def shot_catch():
-    ss.build_world(14, 60, 1.0)
+    sky.pad_world(*sky.PAD_SUN)                         # same sky, sun and clouds as the launch shots
     pad_ground()
     build_pad2()
     build_tower2()
@@ -1167,7 +1131,7 @@ def shot_pez_deploy():
 
 def shot_ship_landing():
     """Ship descending over the tower on sea-level Raptors after the orbital deploy. Booster already destacked."""
-    pad_set(closure=0.0, qd=0.0, sun=(14, 60))
+    pad_set(closure=0.0, qd=0.0, sun=sky.SHIP_SUN)
     stack = Stack(booster_len=40.0, ship_len=16.0, ship_sea_level=True)
     hide_booster(stack)
     stack.ship_root.rotation_euler.z = SHIP_CATCH_YAW
@@ -1184,13 +1148,15 @@ def shot_ship_landing():
         hide_booster(stack)
         _grow_steam(steam, t, T_SHIP_LANDING_3)
         _noise_w(t)
-        track((-120.0, -95.0, APRON_Z + 18.0), (0.0, 0.0, z + 26.0), 32.0)
+        # From above and behind the ship, looking down past it at the tower, the beach and the Gulf out to the
+        # horizon: the Earth seen from above as the ship comes in (Ram's v2 notes, Dec 23, 2026).
+        track((-110.0, -80.0, z + 60.0), (0.0, 0.0, z + 22.0), 20.0)
     return pose
 
 
 def shot_ship_catch():
     """Ship catch pins settle onto the closed chopsticks. Same tower as the booster catch, booster already destacked."""
-    ss.build_world(14, 60, 1.0)
+    sky.pad_world(*sky.SHIP_SUN)
     pad_ground()
     build_pad2()
     build_tower2()

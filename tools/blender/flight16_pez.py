@@ -603,59 +603,12 @@ def stack_in_dispenser(first_out=0.0, n=N_STACK):
 
 # --- Space: the Earth, thin blue limb, sun and fill ------------------------------------------------------------------------
 def orbit_world(down, sun_from, alt=275e3, sun=6.0, seed=0.0, limb=1.0):
-    """down: direction to the Earth's centre. sun_from: direction toward the sun. The film's high_world is a flat plate
-    under a Nishita sky, right for 68-90 km; from orbit the Earth curves and the sky is black, so this keeps its
-    palette, sun (6.0) and AgX settings on a true-size sphere. Film altitude is 275 km (mission assumption);
+    """down: direction to the Earth's centre. sun_from: direction toward the sun. The sky, curved Earth and sun come
+    from flight16_sky.altitude_world, the same background as the film's high-altitude shots: a black sky, a thin
+    limb that glows toward the sun and fades on the far side. Film altitude is 275 km (mission assumption);
     the separate stills used 250 km, which is also ASSUMED."""
-    down, sun_from = Vector(down).normalized(), Vector(sun_from).normalized()
-    RE = 6.371e6
-    dip = math.acos(RE / (RE + alt))
-    w = bpy.data.worlds.new("Space")
-    bpy.context.scene.world = w
-    ss.setp(w, "use_nodes", True)
-    nt = w.node_tree
-    nt.nodes.clear()
-    out, bg = nt.nodes.new("ShaderNodeOutputWorld"), nt.nodes.new("ShaderNodeBackground")
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    dot = nt.nodes.new("ShaderNodeVectorMath")
-    dot.operation = "DOT_PRODUCT"
-    dot.inputs[1].default_value = -down
-    nt.links.new(tc.outputs["Generated"], dot.inputs[0])
-    asn = nt.nodes.new("ShaderNodeMath")
-    asn.operation = "ARCSINE"
-    nt.links.new(dot.outputs["Value"], asn.inputs[0])
-    mr = nt.nodes.new("ShaderNodeMapRange")
-    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = -dip, -dip + 0.075
-    nt.links.new(asn.outputs[0], mr.inputs["Value"])
-    cr = nt.nodes.new("ShaderNodeValToRGB")
-    e = cr.color_ramp.elements
-    e[0].position, e[0].color = 0.0, (0.42, 0.62, 0.95, 1)
-    e[1].position, e[1].color = 1.0, (0.0004, 0.0007, 0.0016, 1)
-    for p, c in ((0.12, (0.16, 0.34, 0.80, 1)), (0.32, (0.025, 0.075, 0.26, 1)), (0.6, (0.003, 0.008, 0.03, 1))):
-        e.new(p).color = c
-    nt.links.new(mr.outputs[0], cr.inputs[0])
-    nt.links.new(cr.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = limb
-    nt.links.new(bg.outputs[0], out.inputs[0])
-
-    bm = bmesh.new()                                           # the cap of the Earth in view, finely divided
-    q = (-down).to_track_quat("Z", "Y").to_matrix()
-    rings, segs, amax = 90, 256, dip * 1.12
-    prev = None
-    for i in range(rings + 1):
-        a = amax * max(i, 0.02) / rings
-        ring = [bm.verts.new(q @ Vector((math.sin(a) * math.cos(t), math.sin(a) * math.sin(t), math.cos(a))) * RE)
-                for t in (2 * math.pi * k / segs for k in range(segs))]
-        if prev:
-            for k in range(segs):
-                bm.faces.new((prev[k], ring[k], ring[(k + 1) % segs], prev[(k + 1) % segs]))
-        prev = ring
-    earth = ss.new_obj("Earth", bm, mat_orbit_earth(seed))
-    earth.location = down * (RE + alt)
-    so = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
-    bpy.context.collection.objects.link(so)
-    so.data.energy, so.data.angle, so.data.color = sun, math.radians(0.6), (1.0, 0.96, 0.90)
-    so.rotation_euler = sun_from.to_track_quat("Z", "Y").to_euler()
+    import flight16_sky as sky                                # Ram's v2 notes: limb lit on the sun side, dark away
+    return sky.altitude_world(alt, sun_from, down=down, seed=seed, sun=sun, glow=limb)
 
 
 def mat_orbit_earth(seed):
