@@ -117,6 +117,7 @@ def overlay(img: Image.Image, tm: dict) -> Image.Image:
         u = -1 + i / 30
         pts.append((cx + u * px, H - int(150 * k) + (u * u) * 26 * k))
     d.line(pts, fill=(255, 255, 255, 110), width=max(1, int(2 * k)))
+    last_x = None
     for ms, name in MILESTONES:
         u = (ms - t) / span
         if abs(u) > 1:
@@ -125,8 +126,10 @@ def overlay(img: Image.Image, tm: dict) -> Image.Image:
         done = ms <= t
         d.ellipse([x - 6 * k, y - 6 * k, x + 6 * k, y + 6 * k], outline=(255, 255, 255, 230), width=max(1, int(2 * k)),
                   fill=(255, 255, 255, 230) if done else (0, 0, 0, 160))
-        d.text((x, y - 18 * k), name, font=font(int(13 * k), True), fill=(255, 255, 255, 230 if done else 150),
-               anchor="mm")
+        crowded = last_x is not None and x - last_x < 110 * k      # close milestones: put this label under the arc
+        d.text((x, y + (18 if crowded else -18) * k), name, font=font(int(13 * k), True),
+               fill=(255, 255, 255, 230 if done else 150), anchor="mm")
+        last_x = None if crowded else x
     d.text((cx, H - int(92 * k)), clock(t), font=font(int(48 * k), True), fill=(255, 255, 255, 255), anchor="mm")
     d.text((cx, H - int(52 * k)), FLIGHT, font=font(int(15 * k), True), fill=(210, 210, 210, 230), anchor="mm")
     return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
