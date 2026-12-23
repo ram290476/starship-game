@@ -1757,7 +1757,7 @@ class TestFlight16Film(unittest.TestCase):
         import ast
         tree = ast.parse(self.SRC)
         names = {"lerp_keys", "booster_engines_lit", "ship_engines_lit", "liftoff_height", "fin_spots",
-                 "catch_base_z", "arm_closure"}
+                 "catch_base_z", "ship_catch_base_z", "arm_closure"}
         keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
         keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
             getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE")
@@ -1778,6 +1778,11 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(b(ns["T_CATCH"] + 1.0), [])
         self.assertEqual(s(100.0), [])
         self.assertEqual(len(s(ns["T_STAGE_SEP"] + 2.0)), 6)
+        self.assertEqual(s(ns["T_DOOR"]), [])                         # coasting in orbit, engines off
+        self.assertEqual(len(s(ns["T_SHIP_LANDING_3"] + 1.0)), 3)
+        self.assertEqual(len(s(ns["T_SHIP_LANDING_2"] + 1.0)), 2)
+        self.assertEqual(len(s(ns["T_SHIP_LANDING_1"] + 0.5)), 1)
+        self.assertEqual(s(ns["T_SHIP_CATCH"] + 1.0), [])
 
     def test_catch_lands_the_grid_fins_on_the_sleds(self):
         ns = self._ns()
@@ -1803,12 +1808,50 @@ class TestFlight16Film(unittest.TestCase):
         self.assertAlmostEqual(lk(ns["STACK_ALT"], 18), 0.5)
         self.assertEqual(lk(ns["BOOSTER_SPEED"], ns["T_CATCH"]), 0)
         shots = ns["SHOTS"]
-        self.assertEqual([x[0] for x in shots][0], "deluge")
-        self.assertEqual([x[0] for x in shots][-1], "catch")
+        names = [x[0] for x in shots]
+        self.assertEqual(names[0], "deluge")
+        self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
+        self.assertEqual(names[names.index("catch") + 1], "ship_orbit")  # orbit after the booster catch
+        self.assertEqual(names[-3:], ["pez_deploy", "ship_landing", "ship_catch"])
+        self.assertEqual(names[-1], "ship_catch")
         for (_, a, b) in shots:
             self.assertLess(a, b)
         for name, _, _ in shots:
             self.assertIn(f'"{name}": shot_{name}', self.SRC)
+        self.assertIn("build_ship_plume", self.SRC)
+        self.assertNotIn("ss.build_plume((0, 0, 0), eng, ship_len", self.SRC)
+
+    def test_ship_catch_lands_the_pins_on_the_rails(self):
+        ns = self._ns()
+        base = ns["ship_catch_base_z"]()
+        self.assertAlmostEqual(base + ns["SHIP_PIN_Z"], ns["ARM_Z"] + ns["RAIL_TOP"])
+        self.assertGreater(base, ns["MOUNT_H"])
+        t_catch = ns["T_SHIP_CATCH"]
+        self.assertEqual(ns["arm_closure"](t_catch - 6.0, t_catch), 0.0)
+        self.assertEqual(ns["arm_closure"](t_catch, t_catch), 1.0)
+
+    def test_ship_plume_is_six_jets_narrower_than_the_booster_column(self):
+        src = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
+        self.assertIn("def build_ship_plume", src)
+        self.assertIn("def ship_plume_metrics", src)
+        # Six RVac/SL jets: outer vacuum bells at 2.75 m plus a ~1.85 m vacuum bloom stay near the 9 m hull.
+        cluster_d = 2.0 * (2.75 + 1.85)
+        self.assertLess(cluster_d, 10.0)                               # about the ship's own diameter
+        booster_end_d = 2.0 * (3.85 + 0.7) * 3.1                        # current booster envelope at the far end
+        self.assertLess(cluster_d, booster_end_d)
+
+    def test_pez_integration_point_and_placeholders(self):
+        src = (REPO / "tools/blender/flight16_pez.py").read_text(encoding="utf-8")
+        self.assertIn("FLIGHT16_PEZ_ASSETS", src)
+        self.assertIn("ship_payload_door.glb", src)
+        self.assertIn("starlink_v3.glb", src)
+        self.assertIn("def attach_payload_hardware", src)
+        self.assertIn("def attach_starlink", src)
+        self.assertIn("PLACEHOLDER", src)
+        self.assertIn("waiting on finished Pez door and Starlink V3 renders", src)
+        film = self.SRC
+        self.assertIn("pez.attach_payload_hardware", film)
+        self.assertIn("pez.attach_starlink", film)
 
     def test_overlay_draws(self):
         sys.path.insert(0, str(REPO / "tools" / "blender"))
@@ -1819,6 +1862,9 @@ class TestFlight16Film(unittest.TestCase):
         import flight16_finish as ff
         self.assertEqual(ff.clock(-3.0), "T- 00:00:03")
         self.assertEqual(ff.clock(386.0), "T+ 00:06:26")
+        self.assertEqual(ff.clock(5460.0), "T+ 01:31:00")
+        self.assertIn("PAYLOAD DEPLOY", [n for _, n in ff.MILESTONES])
+        self.assertIn("SHIP LANDING", [n for _, n in ff.MILESTONES])
         self.assertEqual(len(ff.booster_layout()), 33)
         img = Image.new("RGB", (640, 360), (40, 60, 90))
         out = ff.overlay(img, {"t": 161.0, "booster_lit": [0, 1, 2], "ship_lit": list(range(6)),

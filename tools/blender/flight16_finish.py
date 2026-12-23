@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import finish_stills  # noqa: E402
 
 MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (160, "STAGE SEP"), (168, "BOOSTBACK"), (386, "SUPER HEAVY LANDING"),
-              (510, "SECO")]
+              (510, "SECO"), (3240, "PAYLOAD DEPLOY"), (5460, "SHIP LANDING")]
 FLIGHT = "STARSHIP FLIGHT 16"
 
 
@@ -106,7 +106,7 @@ def overlay(img: Image.Image, tm: dict) -> Image.Image:
     x1 = W - int(110 * k)
     engine_map(d, x1, cy, r, ship_layout(), set(tm["ship_lit"]), k)
     dial(d, x1 - int(300 * k), cy, r, tm["ship_speed"], 30000, "SPEED", "KM/H", k)
-    dial(d, x1 - int(150 * k), cy, r, tm["ship_alt"], 200, "ALTITUDE", "KM", k)
+    dial(d, x1 - int(150 * k), cy, r, tm["ship_alt"], 300, "ALTITUDE", "KM", k)
     d.text((x1 - int(150 * k), H - int(16 * k)), "STARSHIP", font=font(int(14 * k), True),
            fill=(220, 220, 220, 230), anchor="mm")
     # Timeline: a gentle arc with milestones, the current time at the centre.
