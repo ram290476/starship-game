@@ -18,6 +18,12 @@ views = {
   "aft_flap": ("ship", (16.0, -24.0, 9.0), (0.0, -6.0, 7.5), 30.0),
   "ship_leeward": ("ship", (-62.0, -80.0, 24.0), (0.0, 0.0, 25.0), 30.0),
   "booster_top": ("booster", (-22.0, -30.0, 78.0), (0.0, 0.0, 64.0), 30.0),
+  "tiles_body": ("ship", (7.6, -2.2, 15.8), (4.5, 0.4, 15.0), 35.0),
+  "tiles_seam": ("ship", (5.8, -8.8, 22.5), (1.0, -4.4, 21.6), 40.0),
+  "nose_tip": ("ship", (6.6, -3.2, 50.6), (0.6, 0.0, 49.0), 45.0),
+  "aft_flap_tiles": ("ship", (7.8, -6.0, 10.0), (0.2, -6.0, 9.2), 30.0),
+  "fwd_flap_tiles": ("ship", (5.8, -7.4, 41.5), (-1.7, -4.7, 40.0), 40.0),
+  "tiles_windward": ("ship", (30.0, -6.0, 14.0), (0.0, 0.0, 16.0), 32.0),
 }
 names = sys.argv[sys.argv.index("--") + 2].split(",") if len(sys.argv) > sys.argv.index("--") + 2 else list(views)
 for n in names:
