@@ -7,7 +7,7 @@ on the tower.
 
 The ship's plume is six distinct Raptor jets, smaller than Super Heavy's 33-engine column. The orbital door,
 Pez dispenser and Starlink V3 satellites are built in code by tools/blender/flight16_pez.py. Door size,
-satellite size and the 26-sat stack are ASSUMED and labelled there.
+satellite size, the 24-sat stack and the deploy timing are ASSUMED and labelled there.
 
 The launch site is rebuilt after Pad 2 at Starbase as the broadcast shows it: a square lattice tower with a big
 X-brace on every face of each module, a carriage with two truss chopsticks and orange catch rails, the ship quick
@@ -111,6 +111,7 @@ T_CATCH = 386.0          # booster in the chopsticks (the broadcast shows it hel
 T_SECO = 510.0           # ship engines cut off (overlay milestone; game assumption)
 T_DOOR = 3180.0          # payload door opens in orbit (game assumption, T+ 00:53:00)
 T_DEPLOY = 3240.0        # Pez dispenser starts sliding Starlink V3s out (game assumption)
+GATEWAY_LINKS = True     # beams from opened satellites to ground gateways (film dressing; False drops them)
 T_SHIP_LANDING_3 = 5436.0  # ship landing burn on 3 sea-level Raptors (game assumption)
 T_SHIP_LANDING_2 = 5448.0
 T_SHIP_LANDING_1 = 5454.0
@@ -139,7 +140,7 @@ SHOTS = [
     ("landing_burn", 377.0, 381.5), # above the tower: 13 engines, then 5
     ("catch", 382.0, 386.0),        # booster into the chopsticks as they close
     ("ship_orbit", 3176.0, 3184.0), # ship in orbit: payload door opens (placeholder until finished door assets)
-    ("pez_deploy", 3238.0, 3244.0), # Pez dispenser slides Starlink V3s out (placeholder until finished sat assets)
+    ("pez_deploy", 3239.0, 3263.0), # all 24 Starlink V3s leave the Pez slot in a line, open their arrays, link to gateways
     ("ship_landing", 5448.0, 5454.0),  # ship landing burn over the tower on sea-level Raptors
     ("ship_catch", 5456.0, 5461.0),    # ship catch pins onto the chopsticks
 ]
@@ -1130,7 +1131,8 @@ def shot_ship_orbit():
 
 
 def shot_pez_deploy():
-    """Pez dispenser slides Starlink V3s out of the open door. Sat size and stack count are ASSUMED."""
+    """All 24 Starlink V3s leave the Pez slot one after another, drift out in a line and open their arrays, then link
+    to ground gateways. Sat size, stack count, deploy timing and gateway sites are ASSUMED (flight16_pez)."""
     pez.light_orbit(down=(-0.46, 0.18, -0.87), sun_from=(-0.48, -0.58, 0.66), seed=2.1)
     stack = Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
     hide_booster(stack)
@@ -1139,18 +1141,25 @@ def shot_pez_deploy():
     hardware = pez.attach_payload_hardware(stack.ship_root)
     pez.set_door_open(hardware, 1.0)
     sats = hardware["sats"]
-    pez.stack_in_bay(sats, first_out=0.4)
+    pez.stack_in_bay(sats, first_out=0.35)
+    if GATEWAY_LINKS:
+        pez.add_gateway_links(hardware)
+    span = pez.deploy_duration()
 
     def pose(t):
         hide_booster(stack)
         stack.show(None, None, 1.0)
         pez.set_door_open(hardware, 1.0)
-        pez.pose_deployed_sats(sats, t, T_DEPLOY, interval=0.85, hardware=hardware)
+        pez.pose_deployed_sats(sats, t, T_DEPLOY, hardware=hardware)
+        pez.pose_gateway_links(hardware, t, T_DEPLOY)
         _noise_w(t)
-        # Pull back as the satellites leave, so the open arrays, the whole ship and the Earth limb read.
-        k = min(1.0, max(0.0, (t - T_DEPLOY) / 4.0))
-        track((-56.0 - 14.0 * k, -52.0 - 16.0 * k, 50.0 + 6.0 * k),
-              (-16.0 - 4.0 * k, 0.0, 24.0), 23.0)
+        # Start close on the slot as the first ones come out, then pull back and pan along the train, so the line
+        # of satellites reads across the frame with the ship at the right; the first ones drift off the left edge.
+        k = min(1.0, max(0.0, (t - T_DEPLOY - 1.0) / (0.6 * span)))
+        k = k * k * (3.0 - 2.0 * k)
+        lerp = lambda a, b: tuple(x + (y - x) * k for x, y in zip(a, b))
+        track(lerp((-30.0, -36.0, 36.0), (-58.0, -150.0, 58.0)), lerp((-8.0, 0.0, 31.0), (-66.0, 0.0, 30.0)),
+              28.0 - 4.0 * k)
     pose.pez_hardware = hardware
     pose.pez_sats = sats
     return pose
@@ -1220,7 +1229,7 @@ SHOT_BUILDERS = {"deluge": shot_deluge, "rise_below": shot_rise_below, "clear_to
 def stills(out: Path, res, samples, names, gpu=False, oidn=False):
     """One frame of each named shot at its most telling moment, e.g. for 4K stills."""
     moments = {"deluge": -3.2, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 161.0, "ship_ascent": 165.5,
-               "boostback": 173.5, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 3182.0, "pez_deploy": 3242.0,
+               "boostback": 173.5, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 3182.0, "pez_deploy": 3258.0,
                "ship_landing": 5451.0, "ship_catch": 5460.0}
     out.mkdir(parents=True, exist_ok=True)
     for name in names:
