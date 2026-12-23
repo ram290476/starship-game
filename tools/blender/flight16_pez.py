@@ -1,0 +1,863 @@
+"""Pez payload door, dispenser and Starlink V3 geometry for the Flight 16 film.
+
+Built in code from the separate Pez / Starlink V3 Blender script. Geometry is generated at
+render time. The film keeps its own ship from starship_scene.build_ship; this module
+cuts the payload opening and parents the door, bay, dispenser and satellites to that ship.
+
+Axes, metres, ship frame: +Z nose, +X windward (tiles), -X leeward (payload door).
+
+ASSUMED, not published figures (kept labelled):
+  DOOR   opening 7.0 m wide x 0.95 m high, centred 30.6 m up the ship
+  SAT    folded 6.6 x 3.3 m, stacked every 0.25 m
+  WING   two wings of ten 1.6 x 3.1 m panels
+  N_STACK  26, Flight 14's reported deploy count, used here as the Flight 16 stack assumption
+  door motion: in 0.30 m, then up 1.10 m behind the skin
+  orbit shots: curved Earth at the film's 275 km, not the stills' 250 km
+"""
+from __future__ import annotations
+
+import math
+import random
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+import starship_scene as ss
+
+R = ss.VEHICLE["diameter"] / 2
+H = ss.VEHICLE["ship_h"]
+Z_OG = H * 0.68
+Z_SKIRT = 0.9
+DOOR = {"z": 30.6, "w": 7.0, "h": 0.95, "rc": 0.14, "in": 0.30, "up": 1.10}   # ASSUMED; w is the straight-line width
+SAT = {"w": 6.6, "d": 3.3, "body": 0.15, "fold": 0.07, "pitch": 0.25}         # ASSUMED stowed size (w across the slot)
+WING = {"n": 10, "len": 1.6, "w": 3.1}                                        # ASSUMED: two wings of ten panels
+N_STACK = 26                                  # as many as Flight 14 is reported to have deployed
+TRACK_Z = 30.46                               # underside of the satellite that is next out
+BAY = (27.6, 41.0)                            # the part of the hull given an inside
+CUT = (119.0, 241.0, 31.42, 39.2)             # cutaway window: degrees, degrees, z, z
+U_DOOR = R * math.asin(DOOR["w"] / 2 / R)     # half the door's width along the skin
+
+
+# --- Materials ----------------------------------------------------------------------------------------------------
+def principled(name, color, rough, metallic=0.0, coat=0.0):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    nt, out = ss._nodes(m)
+    b = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    b.inputs["Base Color"].default_value = (*color, 1)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metallic
+    b.inputs["Coat Weight"].default_value = coat
+    nt.links.new(b.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def mat_grid(name, c1, c2, line, bw, bh, mortar, rough, metallic=0.0, coat=0.0):
+    """A flat panel ruled into cells; UVs are in metres."""
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = principled(name, c1, rough, metallic, coat)
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    br = nt.nodes.new("ShaderNodeTexBrick")
+    br.offset = 0.0
+    for k, v in (("Color1", (*c1, 1)), ("Color2", (*c2, 1)), ("Mortar", (*line, 1)), ("Scale", 1.0),
+                 ("Mortar Size", mortar), ("Mortar Smooth", 0.1), ("Brick Width", bw), ("Row Height", bh)):
+        br.inputs[k].default_value = v
+    nt.links.new(uv.outputs[0], br.inputs["Vector"])
+    nt.links.new(br.outputs["Color"], b.inputs["Base Color"])
+    return m
+
+
+def M(k):
+    return {
+        "alu": lambda: principled("SatAluminium", (0.62, 0.63, 0.65), 0.38, 1.0),
+        "dark": lambda: principled("SatDark", (0.03, 0.032, 0.036), 0.5),
+        "white": lambda: principled("SatWhite", (0.52, 0.53, 0.54), 0.5),
+        "lens": lambda: principled("SatLens", (0.01, 0.01, 0.015), 0.08, 0.0, 1.0),
+        "cells": lambda: mat_grid("SolarCells", (0.012, 0.018, 0.055), (0.017, 0.026, 0.075), (0.20, 0.21, 0.24),
+                                  0.2, 0.1, 0.0035, 0.22, 0.0, 0.6),
+        "antenna": lambda: mat_grid("PhasedArray", (0.50, 0.51, 0.53), (0.56, 0.57, 0.58), (0.12, 0.12, 0.13),
+                                    0.4, 0.4, 0.008, 0.45),
+        "frame": lambda: ss.mat_metal("DispenserSteel", (0.42, 0.42, 0.43), 0.42, 1.0),
+        "inner": lambda: ss.mat_metal("BayWall", (0.50, 0.50, 0.51), 0.45, 1.0),
+        "retain": lambda: principled("RetentionFrame", (0.55, 0.36, 0.06), 0.45, 0.3),
+        "seal": lambda: principled("DoorSeal", (0.02, 0.02, 0.022), 0.7),
+        "cutedge": lambda: principled("CutEdge", (0.55, 0.10, 0.05), 0.5),
+    }[k]()
+
+
+def hull_steel():
+    """The film's "Stainless", with each 1.8 m ring a slightly different sheen and a faint waviness for close shots."""
+    m = bpy.data.materials["Stainless"]
+    nt = m.node_tree
+    if nt.nodes.get("ring"):
+        return m
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    old_r = b.inputs["Roughness"].links[0].from_socket
+    old_n = b.inputs["Normal"].links[0].from_socket
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+
+    def math_(op, a, b_=0.0, c=0.0):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b_, c)):
+            if hasattr(v, "is_output"):
+                nt.links.new(v, n.inputs[i])
+            else:
+                n.inputs[i].default_value = v
+        return n.outputs[0]
+    ring = math_("FLOOR", math_("DIVIDE", math_("SUBTRACT", sep.outputs["Z"], Z_SKIRT), 1.8))
+    wn = nt.nodes.new("ShaderNodeTexWhiteNoise")
+    wn.name = "ring"
+    wn.noise_dimensions = "1D"
+    nt.links.new(ring, wn.inputs["W"])
+    nt.links.new(math_("ADD", old_r, math_("MULTIPLY_ADD", wn.outputs["Value"], 0.10, -0.02)), b.inputs["Roughness"])
+    wav = nt.nodes.new("ShaderNodeTexNoise")
+    wav.inputs["Scale"].default_value = 0.9
+    wav.inputs["Detail"].default_value = 1.0
+    nt.links.new(tc.outputs["Object"], wav.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.35
+    bump.inputs["Distance"].default_value = 0.02
+    nt.links.new(wav.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(old_n, bump.inputs["Normal"])
+    nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+# --- Skin geometry: u runs along the skin from the door's centre line, z up the ship -----------------------------------
+def skin(u, z, r):
+    a = math.pi + u / R
+    return Vector((r * math.cos(a), r * math.sin(a), z))
+
+
+def half_h(u, U, hh, rc):
+    """Half height of a rounded rectangle (half width U, half height hh) at u."""
+    d = abs(u) - (U - rc)
+    return hh if d <= 0 else hh - rc + math.sqrt(max(0.0, rc * rc - d * d))
+
+
+def cols(U, rc):
+    n = 72
+    c = [-(U - rc) + 2 * (U - rc) * i / n for i in range(n + 1)]
+    e = [U - rc + rc * math.sin(math.pi / 2 * i / 8) for i in range(1, 9)]
+    return [-x for x in reversed(e)] + c + e
+
+
+def rim(U, hh, rc, z):
+    c = cols(U, rc)
+    return [(u, z - half_h(u, U, hh, rc)) for u in c] + [(u, z + half_h(u, U, hh, rc)) for u in reversed(c)]
+
+
+def loop_strip(bm, a, b):
+    va, vb = [bm.verts.new(p) for p in a], [bm.verts.new(p) for p in b]
+    for i in range(len(a)):
+        j = (i + 1) % len(a)
+        bm.faces.new((va[i], va[j], vb[j], vb[i]))
+
+
+def quad(bm, *pts):
+    return bm.faces.new([bm.verts.new(p) for p in pts])
+
+
+def in_cut(ang, z, cut):
+    return bool(cut) and CUT[0] < ang < CUT[1] and CUT[2] < z < CUT[3]
+
+
+def shell(bm, r_of, zs, cut, hole=True, a0=90.0, a1=270.0):
+    """A skin from a0 to a1 degrees over the levels zs, with the door opening and the cutaway window left out."""
+    cs = cols(U_DOOR, DOOR["rc"])
+    d0 = math.degrees(U_DOOR / R)
+    lee = a0 <= 90
+    angs = sorted(set([180 + math.degrees(u / R) for u in cs if lee]
+                      + [x for x in [a0 + (a1 - a0) * i / 192 for i in range(193)] if not lee or abs(x - 180) > d0 + 0.05]
+                      + ([c for c in CUT[:2]] if lee else [])))
+    angs = [a for i, a in enumerate(angs) if i == 0 or a - angs[i - 1] > 1e-4]
+    levels = sorted(set(zs) | ({CUT[2], CUT[3]} if zs[0] < CUT[2] < zs[-1] else set())
+                    | ({CUT[3]} if zs[0] < CUT[3] < zs[-1] else set()))
+    lo_d, hi_d = DOOR["z"] - DOOR["h"] / 2, DOOR["z"] + DOOR["h"] / 2
+    cache = {}
+
+    def v(a, z):
+        k = (round(a, 5), round(z, 5))
+        if k not in cache:
+            t = math.radians(a)
+            cache[k] = bm.verts.new((r_of(z) * math.cos(t), r_of(z) * math.sin(t), z))
+        return cache[k]
+    for a, b in zip(angs, angs[1:]):
+        for z0, z1 in zip(levels, levels[1:]):
+            mid, zm = (a + b) / 2, (z0 + z1) / 2
+            if in_cut(mid, zm, cut):
+                continue
+            if hole and z0 < lo_d and z1 > hi_d and abs(mid - 180) < d0:
+                ha, hb = (half_h(math.radians(x - 180) * R, U_DOOR, DOOR["h"] / 2, DOOR["rc"]) for x in (a, b))
+                bm.faces.new((v(a, z0), v(b, z0), v(b, DOOR["z"] - hb), v(a, DOOR["z"] - ha)))
+                bm.faces.new((v(a, DOOR["z"] + ha), v(b, DOOR["z"] + hb), v(b, z1), v(a, z1)))
+            else:
+                bm.faces.new((v(a, z0), v(b, z0), v(b, z1), v(a, z1)))
+
+
+def ogr(z):
+    return ss.ogive_r(z, R, H, Z_OG)
+
+
+def arc_box(bm, r0, r1, z0, z1, a0, a1, step=3.0):
+    """A hoop segment of rectangular section."""
+    n = max(1, int(math.ceil((a1 - a0) / step)))
+    secs = []
+    for i in range(n + 1):
+        t = math.radians(a0 + (a1 - a0) * i / n)
+        c, s = math.cos(t), math.sin(t)
+        secs.append([bm.verts.new((r * c, r * s, z)) for r, z in ((r0, z0), (r1, z0), (r1, z1), (r0, z1))])
+    for p, q in zip(secs, secs[1:]):
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((p[i], p[j], q[j], q[i]))
+    bm.faces.new(secs[0])
+    bm.faces.new(list(reversed(secs[-1])))
+
+
+# --- The ship with a working door ------------------------------------------------------------------------------------
+def _ship_mesh(ship_root, suffix):
+    for o in ship_root.children_recursive:
+        if o.type == "MESH" and o.name.endswith(suffix):
+            return o
+    raise KeyError(f"ship mesh *{suffix} not under {ship_root.name}")
+
+
+def open_up_ship(ship_root, cut=False):
+    """Cut the payload opening into the film kit's ship and add the door, bay and dispenser.
+
+    The ship itself stays the film's build_ship: same stainless, tiles, flaps and catch pins.
+    Door size and position are ASSUMED (see DOOR).
+    """
+    steel_ob = _ship_mesh(ship_root, "_Steel")
+    eng_ob = _ship_mesh(ship_root, "_Engines")
+    root = steel_ob.parent
+    # The kit's painted-on door (a dark box) goes, and the raceway stops below the real opening.
+    ob = eng_ob
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 20], context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob = steel_ob
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    kill = [f for f in bm.faces if len(f.verts) == 4 and all(abs(v.co.xy.length - R) < 0.002 for v in f.verts)
+            and min(v.co.z for v in f.verts) < 1.0 and max(v.co.z for v in f.verts) > Z_OG - 0.1]
+    seams = [f for f in bm.faces if all(abs(v.co.xy.length - R - 0.012) < 0.002 for v in f.verts)]
+    nose = [f for f in bm.faces if all(v.co.z >= Z_OG - 0.01 and abs(v.co.xy.length - ogr(v.co.z)) < 0.002
+                                       for v in f.verts)]
+    a_rw = math.radians(-145)
+    top = Vector((math.cos(a_rw) * (R + 0.18), math.sin(a_rw) * (R + 0.18)))
+    for v in bm.verts:
+        if abs(v.co.z - Z_OG) < 0.01 and (v.co.xy - top).length < 0.36 and not any(f in nose for f in v.link_faces):
+            v.co.z = 29.2
+    bmesh.ops.delete(bm, geom=list(set(kill + seams + nose)), context="FACES")
+    for f in bm.faces:
+        f.smooth = False                      # only flat plates are left here: flaps, fairings, raceway
+    bm.to_mesh(ob.data)
+    bm.free()
+    steel = bpy.data.materials["Stainless"]
+
+    bm = bmesh.new()                                                    # leeward skin, with the opening
+    zs = [Z_SKIRT, 27.0, 29.8, 31.42, Z_OG] + [Z_OG + (H - Z_OG) * k / 72 for k in range(1, 72)] + [H - 0.02]
+    shell(bm, ogr, zs, cut)
+    ss.new_obj("Hull", bm, steel).parent = root
+
+    bm = bmesh.new()                                                    # weld rings, and one upright weld per ring
+    rnd = random.Random(4)
+    z, k = Z_SKIRT + 1.8, 0
+    spans = lambda zz: [(90, CUT[0]), (CUT[1], 270)] if in_cut(180, zz, cut) else [(90, 270)]
+    while z < Z_OG + 9:
+        for a0, a1 in spans(z):
+            rr = ogr(z)
+            arc_box(bm, rr - 0.02, rr + 0.006, z - 0.014, z + 0.014, a0, a1, 1.5)
+        a = 105 + rnd.random() * 150
+        if z < Z_OG - 2 and not (abs(z + 0.9 - DOOR["z"]) < 1 and abs(a - 180) < 60) and not in_cut(a, z + 0.9, cut):
+            t = math.radians(a)
+            ss.box(bm, (R * math.cos(t), R * math.sin(t), z + 0.9), (0.008, 0.022, 1.8), Matrix.Rotation(t, 3, "Z"))
+        z += 1.8
+        k += 1
+    ss.new_obj("Welds", bm, ss.mat_metal("Weld", (0.55, 0.54, 0.53), 0.38, 1.0), smooth=False).parent = root
+
+    # Opening: a doubler plate round it, the frame's inner wall and a dark seal.
+    hh, rc = DOOR["h"] / 2, DOOR["rc"]
+    bm = bmesh.new()
+    in_, out_ = rim(U_DOOR, hh, rc, DOOR["z"]), rim(U_DOOR + 0.17, hh + 0.17, rc + 0.17, DOOR["z"])
+    t = 0.014
+    loop_strip(bm, [skin(u, z, R + t) for u, z in in_], [skin(u, z, R + t) for u, z in out_])
+    loop_strip(bm, [skin(u, z, R + t) for u, z in out_], [skin(u, z, R - 0.01) for u, z in out_])
+    loop_strip(bm, [skin(u, z, R - 0.20) for u, z in in_], [skin(u, z, R + t) for u, z in in_])
+    ss.new_obj("DoorDoubler", bm, steel, smooth=False).parent = root
+    bm = bmesh.new()                                                    # fasteners in the doubler
+    mid = rim(U_DOOR + 0.095, hh + 0.095, rc + 0.095, DOOR["z"])
+    pts = [skin(u, z, R + t) for u, z in mid]
+    acc = 0.0
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        seg = (q - p).length
+        while acc < seg:
+            c = p.lerp(q, acc / seg)
+            n = Vector((c.x, c.y, 0)).normalized()
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.017, radius2=0.013, depth=0.014,
+                                  matrix=Matrix.Translation(c + n * 0.006) @ n.to_track_quat("Z", "Y").to_matrix().to_4x4())
+            acc += 0.17
+        acc -= seg
+    ss.new_obj("DoorFasteners", bm, M("frame"), smooth=False).parent = root
+    bm = bmesh.new()
+    s_in = rim(U_DOOR - 0.05, hh - 0.05, rc, DOOR["z"])
+    loop_strip(bm, [skin(u, z, R - 0.115) for u, z in in_], [skin(u, z, R - 0.115) for u, z in s_in])
+    ss.new_obj("DoorSeal", bm, M("seal"), smooth=False).parent = root
+
+    build_bay(root, cut)
+    door = build_door(root)
+    if cut:
+        door.hide_render = door.hide_viewport = True
+        for c in door.children:
+            c.hide_render = True
+        bm = bmesh.new()                                                # the cut edge, painted so it reads as a section
+        for a in CUT[:2]:
+            t_ = math.radians(a)
+            zz = [CUT[2] + (CUT[3] - CUT[2]) * i / 24 for i in range(25)]
+            for z0, z1 in zip(zz, zz[1:]):
+                quad(bm, *[((ogr(z_) + dr) * math.cos(t_), (ogr(z_) + dr) * math.sin(t_), z_)
+                           for z_, dr in ((z0, 0.012), (z0, -0.09), (z1, -0.09), (z1, 0.012))])
+        for z_, s in ((CUT[2], 1), (CUT[3], -1)):
+            arc_box(bm, ogr(z_) - 0.09, ogr(z_) + 0.012, z_ - 0.012, z_ + 0.012, CUT[0], CUT[1], 1.0)
+        ss.new_obj("CutEdge", bm, M("cutedge"), smooth=False).parent = root
+    return root, door
+
+
+def build_door(root):
+    """The door: a curved plate that fills the opening, with stiffeners inside. pose_door moves it."""
+    g = 0.014
+    U, hh, rc = U_DOOR - g, DOOR["h"] / 2 - g, DOOR["rc"] - g / 2
+    bm = bmesh.new()
+    cs = cols(U, rc)
+    for r, flip in ((R, False), (R - 0.05, True)):
+        rows = [[bm.verts.new(skin(u, s * half_h(u, U, hh, rc), r)) for s in (-1, 1)] for u in cs]
+        for p, q in zip(rows, rows[1:]):
+            f = (p[0], q[0], q[1], p[1])
+            bm.faces.new(tuple(reversed(f)) if flip else f)
+    door = ss.new_obj("PezDoor", bm, bpy.data.materials["Stainless"])
+    bm = bmesh.new()
+    rm = rim(U, hh, rc, 0)
+    loop_strip(bm, [skin(u, z, R - 0.05) for u, z in rm], [skin(u, z, R) for u, z in rm])
+    rib0, rib1 = R - 0.11, R - 0.05
+    span = math.degrees(U / R) - 2
+    for z in (-hh + 0.1, 0.0, hh - 0.1):
+        arc_box(bm, rib0, rib1, z - 0.02, z + 0.02, 180 - span, 180 + span)
+    ss.new_obj("PezDoorRibs", bm, M("inner"), smooth=False).parent = door
+    bm = bmesh.new()                                                    # flush fastener rows where the ribs attach
+    for z in (-hh + 0.1, hh - 0.1):
+        for i in range(-20, 21):
+            c = skin(i * U * 0.95 / 20, z, R)
+            n = Vector((c.x, c.y, 0)).normalized()
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.012, radius2=0.010, depth=0.006,
+                                  matrix=Matrix.Translation(c + n * 0.002) @ n.to_track_quat("Z", "Y").to_matrix().to_4x4())
+    ss.new_obj("PezDoorFasteners", bm, M("frame"), smooth=False).parent = door
+    door.parent = root
+    return door
+
+
+def pose_door(door, f):
+    """0 closed, 1 open. First straight in, then up behind the hull above the slot (ASSUMED path)."""
+    a, b = min(1.0, f / 0.35), max(0.0, (f - 0.35) / 0.65)
+    e = lambda x: x * x * (3 - 2 * x)
+    s = 1 - e(a) * DOOR["in"] / R                    # shrinking slightly stands in for a door folding as it goes in
+    door.scale = (s, s, 1)
+    door.location = (0, 0, DOOR["z"] + DOOR["up"] * e(b))
+
+
+def build_bay(root, cut):
+    lo, hi = BAY
+    r_in = lambda z: ogr(z) - 0.05
+    bm = bmesh.new()
+    zs = [lo, 29.8, 31.42, Z_OG] + [Z_OG + (hi - Z_OG) * k / 8 for k in range(1, 9)]
+    shell(bm, r_in, zs, cut)
+    shell(bm, r_in, zs, False, hole=False, a0=270.0, a1=450.0)
+    ss.new_obj("BayWall", bm, M("inner")).parent = root
+    bm = bmesh.new()
+    d_ang = math.degrees(U_DOOR / R) + 3
+    hoops = [28.4, 29.75, 31.62, 33.3, 35.0, 36.8, 38.6, 40.4]
+    for z in hoops:
+        for a0, a1 in ([(-90, CUT[0]), (CUT[1] - 0, 270)] if in_cut(180, z, cut) else [(-90, 270)]):
+            arc_box(bm, r_in(z) - 0.10, r_in(z), z - 0.03, z + 0.03, a0, a1)
+    for i in range(48):
+        a = i * 7.5
+        t = math.radians(a)
+        near = abs(a - 180) < d_ang
+        for z0, z1 in zip(hoops, hoops[1:]):
+            if (near and z0 < DOOR["z"] < z1) or in_cut(a, (z0 + z1) / 2, cut):
+                continue
+            rr = min(r_in(z0), r_in(z1)) - 0.035        # upright, so set by the narrower end
+            ss.box(bm, (rr * math.cos(t), rr * math.sin(t), (z0 + z1) / 2), (0.06, 0.05, z1 - z0),
+                   Matrix.Rotation(t, 3, "Z"))
+    ss.new_obj("BayFrames", bm, M("inner"), smooth=False).parent = root
+    bm = bmesh.new()                                                   # forward dome, and a lid out of sight above
+    ss.lathe(bm, [(4.44 * math.cos(x), 27.6 + 1.7 * math.sin(x)) for x in [math.pi / 2 * i / 12 for i in range(12)]]
+             + [(0.01, 29.3)], segs=96)
+    ss.lathe(bm, [(r_in(hi), hi), (0.01, hi + 0.8)], segs=96)
+    ss.new_obj("ForwardDome", bm, M("inner")).parent = root
+
+    # Dispenser: truss base on the dome, track, side posts, retention frame on top of the stack.
+    bm = bmesh.new()
+    zt = TRACK_Z - 0.10
+    dome_z = lambda x, y: 27.6 + 1.7 * math.sqrt(max(0.0, 1 - (x * x + y * y) / 4.44 ** 2))
+    xs, ys = (-1.75, 0.0, 1.75), (-3.3, -1.6, 0.0, 1.6, 3.3)
+    zb = 29.55
+    for y in ys:
+        for zz in (zb, zt - 0.08):
+            ss.beam(bm, (xs[0], y, zz), (xs[-1], y, zz), 0.10)
+        for x in xs:
+            ss.beam(bm, (x, y, dome_z(x, y) - 0.05), (x, y, zt - 0.08), 0.10)
+        ss.beam(bm, (xs[0], y, zb), (0, y, zt - 0.08), 0.07)
+        ss.beam(bm, (0, y, zt - 0.08), (xs[-1], y, zb), 0.07)
+    for x in xs:
+        for zz in (zb, zt - 0.08):
+            ss.beam(bm, (x, ys[0], zz), (x, ys[-1], zz), 0.10)
+        for y0, y1 in zip(ys, ys[1:]):
+            ss.beam(bm, (x, y0, zb), (x, y1, zt - 0.08), 0.06)
+    top = TRACK_Z + N_STACK * SAT["pitch"]
+    for y in (-3.52, 3.52):
+        for x in (-1.15, 1.15):
+            ss.box(bm, (x, y, (zb + top + 1.2) / 2), (0.16, 0.12, top + 1.2 - zb))
+            for i in range(N_STACK + 4):                               # the posts' notches, one per satellite
+                ss.box(bm, (x, y - math.copysign(0.075, y), TRACK_Z + (i + 0.5) * SAT["pitch"]), (0.10, 0.05, 0.035))
+        ss.beam(bm, (-1.15, y, top + 1.15), (1.15, y, top + 1.15), 0.12)
+    for x in (-1.15, 1.15):
+        ss.beam(bm, (x, -3.52, top + 1.15), (x, 3.52, top + 1.15), 0.12)
+    ss.new_obj("Dispenser", bm, M("frame"), smooth=False).parent = root
+    bm = bmesh.new()                                                   # track rails out to the slot, with rollers
+    for y in (-2.4, -0.8, 0.8, 2.4):
+        x_out = -math.sqrt((R - 0.47) ** 2 - y * y)      # short of the door's path
+        ss.box(bm, ((x_out + 1.8) / 2, y, TRACK_Z - 0.07), (1.8 - x_out, 0.12, 0.08))
+        x = x_out + 0.12
+        while x < 1.7:
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.035, radius2=0.035, depth=0.16,
+                                  matrix=Matrix.Translation((x, y, TRACK_Z - 0.035)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+            x += 0.3
+    ss.new_obj("Track", bm, M("alu"), smooth=False).parent = root
+    bm = bmesh.new()
+    for y in (-3.0, 0.0, 3.0):
+        ss.beam(bm, (-1.5, y, 0.08), (1.5, y, 0.08), 0.12)
+    for x in (-1.5, -0.5, 0.5, 1.5):
+        ss.beam(bm, (x, -3.4, 0.08), (x, 3.4, 0.08), 0.12)
+    fr = ss.new_obj("RetentionFrame", bm, M("retain"), smooth=False)
+    fr.parent = root
+    fr.location = (0, 0, top)
+
+
+# --- Starlink V3 --------------------------------------------------------------------------------------------------------
+def slab(bm, uvl, c, size, mat_i, uv_off=(0, 0)):
+    """An axis-aligned box whose UVs are in metres (x along v, y along u)."""
+    ret = bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation(c) @ Matrix.Diagonal((*size, 1.0)))
+    for f in {f for v in ret["verts"] for f in v.link_faces}:
+        f.material_index = mat_i
+        for l in f.loops:
+            p = l.vert.co - Vector(c)
+            l[uvl].uv = (p.y + size[1] / 2 + uv_off[0], p.x + size[0] / 2 + uv_off[1])
+    return ret["verts"]
+
+
+SAT_MATS = ("alu", "dark", "white", "lens", "cells", "antenna")
+
+
+def sat_mesh(kind):
+    """kind: 'stowed' (arrays folded flat on top), 'bus' (arrays gone to the wings), 'panel' (one array panel)."""
+    me = bpy.data.meshes.get("V3_" + kind)
+    if me:
+        return me
+    me = bpy.data.meshes.new("V3_" + kind)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    A, D_, W_, L, C, P = range(6)
+    w, d, b = SAT["w"], SAT["d"], SAT["body"]
+    if kind == "panel":                       # origin on the hinge line, panel runs +Y, cells up
+        ln, pw = WING["len"], WING["w"]
+        slab(bm, uv, (0, ln / 2, 0.0), (pw, ln - 0.03, 0.018), W_)
+        for x in (-pw / 4, pw / 4):
+            slab(bm, uv, (x, ln / 2, 0.011), (pw / 2 - 0.05, ln - 0.09, 0.006), C)
+        for x in (-pw * 0.36, 0, pw * 0.36):
+            slab(bm, uv, (x, 0, 0), (0.16, 0.05, 0.035), A)
+    else:
+        slab(bm, uv, (0, 0, b / 2), (d, w, b * 0.72), W_)                                  # flat body
+        for sx in (-1, 1):                                                                 # edge rails, corner fittings
+            slab(bm, uv, (sx * (d / 2 - 0.02), 0, b / 2), (0.05, w, b), A)
+            for y in (-w / 2 + 0.07, -1.4, 1.4, w / 2 - 0.07):
+                slab(bm, uv, (sx * (d / 2 - 0.03), y, 0.12), (0.10, 0.12, SAT["pitch"] - 0.012), A)
+            for y in (-2.35, -0.7, 0.7, 2.35):                                           # dark avionics along the edge
+                slab(bm, uv, (sx * (d / 2 + 0.002), y, b / 2), (0.02, 1.15, b * 0.5), D_)
+        for sy in (-1, 1):
+            slab(bm, uv, (0, sy * (w / 2 - 0.02), b / 2), (d, 0.05, b), A)
+        for i in range(4):                                                                 # antenna panels underneath
+            slab(bm, uv, (0, -w / 2 + 0.85 + i * (w - 1.7) / 3, 0.012), (d - 0.36, 1.48, 0.03), P)
+        for sx, sy in ((-1, -1), (1, 1)):                                                  # laser terminals
+            slab(bm, uv, (sx * (d / 2 - 0.22), sy * 0.0, b + 0.03), (0.22, 0.26, 0.10), D_)
+            slab(bm, uv, (sx * (d / 2 - 0.10), sy * 0.0, b + 0.035), (0.03, 0.14, 0.07), L)
+        slab(bm, uv, (0, 0, b), (d - 0.3, 2.9, 0.02), A)                                   # radiator deck and avionics
+        for x, y, sx, sy, sz, mi in ((-0.55, 0.95, 0.9, 0.7, 0.08, W_), (0.6, 0.95, 0.9, 0.7, 0.06, D_),
+                                     (0.55, -0.95, 0.9, 0.7, 0.08, W_), (-0.6, -0.95, 0.9, 0.7, 0.06, D_),
+                                     (0, 0, 0.7, 0.7, 0.07, D_), (0, 0, 0.3, 0.3, 0.09, A)):
+            slab(bm, uv, (x, y, b + sz / 2), (sx, sy, sz), mi)
+        for y in (-0.5, 0.5):                                                              # harness runs
+            slab(bm, uv, (0, y, b + 0.02), (d - 0.7, 0.05, 0.03), D_)
+        if kind == "stowed":                                                               # two folded arrays on top
+            for sy in (-1, 1):
+                for i in range(5):
+                    z = b + 0.006 + (i + 0.5) * SAT["fold"] / 5
+                    slab(bm, uv, (0, sy * 2.38, z), (WING["w"] - 0.18, WING["len"] - 0.02, SAT["fold"] / 5 * 0.6),
+                         C if i == 4 else (D_ if i % 2 else W_))
+                    if i == 4:
+                        for x in (-0.74, 0.74):
+                            slab(bm, uv, (x, sy * 2.38, z + 0.007), (1.40, WING["len"] - 0.10, 0.004), C)
+        else:
+            for sy in (-1, 1):                                                             # cradles the arrays left
+                slab(bm, uv, (0, sy * 2.38, b), (d - 0.3, 1.6, 0.02), A)
+                for x in (-1.1, 0, 1.1):
+                    slab(bm, uv, (x, sy * 2.38, b + 0.02), (0.07, 1.5, 0.03), D_)
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    for k in SAT_MATS:
+        me.materials.append(M(k))
+    return me
+
+
+def link(me, name, parent=None):
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.parent = parent
+    return o
+
+
+def sat_stowed(loc, rot=(0, 0, 0)):
+    o = link(sat_mesh("stowed"), "StarlinkV3")
+    o.location, o.rotation_euler = loc, [math.radians(a) for a in rot]
+    return o
+
+
+def sat_deployed(loc, rot=(0, 0, 0), unfold=1.0, tilt=0.0):
+    """Bus with its two wings; unfold 0..1 opens the zigzag, tilt turns the wings about their long axis (degrees)."""
+    bus = link(sat_mesh("bus"), "StarlinkV3_deployed")
+    bus.location, bus.rotation_euler = loc, [math.radians(a) for a in rot]
+    half = math.radians(88 - 85 * unfold)                       # each panel's angle off flat: 3 degrees when open
+    for sy in (-1, 1):
+        arm = link(None, "WingRoot", bus)
+        arm.location = (0, sy * SAT["w"] / 2, SAT["body"] + 0.02)
+        arm.rotation_euler = (0, math.radians(tilt), 0 if sy > 0 else math.pi)
+        if sy < 0:
+            arm.rotation_euler = Matrix.Rotation(math.radians(tilt), 3, "Y").__matmul__(
+                Matrix.Rotation(math.pi, 3, "Z")).to_euler()
+        bm = bmesh.new()                                        # yoke
+        for x in (-0.9, 0.9):
+            ss.beam(bm, (0, 0, 0), (x, 0.9, 0), 0.06)
+        ss.beam(bm, (-1.4, 0.9, 0), (1.4, 0.9, 0), 0.06)
+        ss.beam(bm, (0, -0.15, 0), (0, 0.1, 0), 0.16)
+        ss.new_obj("Yoke", bm, M("alu"), smooth=False).parent = arm
+        y, z = 0.93, 0.0
+        for i in range(WING["n"]):
+            a = half if i % 2 == 0 else -half
+            p = link(sat_mesh("panel"), "ArrayPanel", arm)
+            p.location, p.rotation_euler = (0, y, z), (a, 0, 0)
+            y, z = y + WING["len"] * math.cos(a), z + WING["len"] * math.sin(a)
+    return bus
+
+
+def stack_in_dispenser(first_out=0.0, n=N_STACK):
+    """The stack on the track; the lowest has slid out toward -X by first_out metres."""
+    sats = []
+    for i in range(n):
+        sats.append(sat_stowed((-first_out if i == 0 else 0, 0, TRACK_Z + i * SAT["pitch"])))
+    return sats
+
+
+# --- Space: the Earth, thin blue limb, sun and fill ------------------------------------------------------------------------
+def orbit_world(down, sun_from, alt=275e3, sun=6.0, seed=0.0, limb=1.0):
+    """down: direction to the Earth's centre. sun_from: direction toward the sun. The film's high_world is a flat plate
+    under a Nishita sky, right for 68-90 km; from orbit the Earth curves and the sky is black, so this keeps its
+    palette, sun (6.0) and AgX settings on a true-size sphere. Film altitude is 275 km (mission assumption);
+    the separate stills used 250 km, which is also ASSUMED."""
+    down, sun_from = Vector(down).normalized(), Vector(sun_from).normalized()
+    RE = 6.371e6
+    dip = math.acos(RE / (RE + alt))
+    w = bpy.data.worlds.new("Space")
+    bpy.context.scene.world = w
+    ss.setp(w, "use_nodes", True)
+    nt = w.node_tree
+    nt.nodes.clear()
+    out, bg = nt.nodes.new("ShaderNodeOutputWorld"), nt.nodes.new("ShaderNodeBackground")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    dot = nt.nodes.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    dot.inputs[1].default_value = -down
+    nt.links.new(tc.outputs["Generated"], dot.inputs[0])
+    asn = nt.nodes.new("ShaderNodeMath")
+    asn.operation = "ARCSINE"
+    nt.links.new(dot.outputs["Value"], asn.inputs[0])
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = -dip, -dip + 0.075
+    nt.links.new(asn.outputs[0], mr.inputs["Value"])
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    e = cr.color_ramp.elements
+    e[0].position, e[0].color = 0.0, (0.42, 0.62, 0.95, 1)
+    e[1].position, e[1].color = 1.0, (0.0004, 0.0007, 0.0016, 1)
+    for p, c in ((0.12, (0.16, 0.34, 0.80, 1)), (0.32, (0.025, 0.075, 0.26, 1)), (0.6, (0.003, 0.008, 0.03, 1))):
+        e.new(p).color = c
+    nt.links.new(mr.outputs[0], cr.inputs[0])
+    nt.links.new(cr.outputs[0], bg.inputs[0])
+    bg.inputs[1].default_value = limb
+    nt.links.new(bg.outputs[0], out.inputs[0])
+
+    bm = bmesh.new()                                           # the cap of the Earth in view, finely divided
+    q = (-down).to_track_quat("Z", "Y").to_matrix()
+    rings, segs, amax = 90, 256, dip * 1.12
+    prev = None
+    for i in range(rings + 1):
+        a = amax * max(i, 0.02) / rings
+        ring = [bm.verts.new(q @ Vector((math.sin(a) * math.cos(t), math.sin(a) * math.sin(t), math.cos(a))) * RE)
+                for t in (2 * math.pi * k / segs for k in range(segs))]
+        if prev:
+            for k in range(segs):
+                bm.faces.new((prev[k], ring[k], ring[(k + 1) % segs], prev[(k + 1) % segs]))
+        prev = ring
+    earth = ss.new_obj("Earth", bm, mat_orbit_earth(seed))
+    earth.location = down * (RE + alt)
+    so = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+    bpy.context.collection.objects.link(so)
+    so.data.energy, so.data.angle, so.data.color = sun, math.radians(0.6), (1.0, 0.96, 0.90)
+    so.rotation_euler = sun_from.to_track_quat("Z", "Y").to_euler()
+
+
+def mat_orbit_earth(seed):
+    """The film's ocean, coast and cloud colours, with the noise at true scale and broken into weather systems."""
+    m = bpy.data.materials.new("OrbitEarth")
+    nt, out = ss._nodes(m)
+    N, Lk = nt.nodes.new, nt.links.new
+    geo = N("ShaderNodeTexCoord")
+    mp = N("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1e-6,) * 3             # to thousands of km
+    mp.inputs["Location"].default_value = (seed, seed * 0.7, -seed)
+    Lk(geo.outputs["Object"], mp.inputs[0])
+
+    def noise(scale, detail, rough, vec, dist=0.0):
+        n = N("ShaderNodeTexNoise")
+        for k, v in (("Scale", scale), ("Detail", detail), ("Roughness", rough), ("Distortion", dist)):
+            n.inputs[k].default_value = v
+        Lk(vec, n.inputs["Vector"])
+        return n.outputs[0]
+
+    def rng(v, a, b, c=0.0, d=1.0):
+        n = N("ShaderNodeMapRange")
+        n.interpolation_type = "SMOOTHSTEP"
+        for k, x in (("From Min", a), ("From Max", b), ("To Min", c), ("To Max", d)):
+            n.inputs[k].default_value = x
+        Lk(v, n.inputs["Value"])
+        return n.outputs[0]
+
+    def mul(a, b):
+        n = N("ShaderNodeMath")
+        n.operation = "MULTIPLY"
+        Lk(a, n.inputs[0])
+        Lk(b, n.inputs[1])
+        return n.outputs[0]
+
+    def mix(f, a, b):
+        n = N("ShaderNodeMix")
+        n.data_type = "RGBA"
+        ins = {i.identifier: i for i in n.inputs}
+        Lk(f, ins["Factor_Float"])
+        for k, x in (("A_Color", a), ("B_Color", b)):
+            if isinstance(x, tuple):
+                ins[k].default_value = (*x, 1)
+            else:
+                Lk(x, ins[k])
+        return next(o for o in n.outputs if o.identifier == "Result_Color")
+    v = mp.outputs[0]
+    land = rng(noise(2.2, 12, 0.55, v), 0.575, 0.585)
+    ground = mix(rng(noise(14, 8, 0.6, v), 0.4, 0.6), (0.20, 0.17, 0.11), (0.07, 0.10, 0.05))
+    base = mix(land, mix(rng(noise(3, 4, 0.5, v), 0.35, 0.65), (0.008, 0.030, 0.085), (0.012, 0.050, 0.11)), ground)
+    systems = rng(noise(3.0, 4, 0.55, v, 0.2), 0.40, 0.62)
+    cloud = mul(systems, rng(noise(17, 15, 0.66, v, 0.25), 0.42, 0.66))
+    base = mix(cloud, base, (0.80, 0.82, 0.85))
+    lw = N("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.5
+    base = mix(rng(lw.outputs["Facing"], 0.35, 1.0, 0.05, 0.85), base, (0.20, 0.36, 0.70))
+    d = N("ShaderNodeBsdfDiffuse")
+    Lk(base, d.inputs[0])
+    Lk(d.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def area(name, loc, target, size, watts, color=(1, 1, 1), camera=False):
+    l = bpy.data.lights.new(name, "AREA")
+    l.shape, l.size, l.size_y = "RECTANGLE", size[0], size[1]
+    l.energy, l.color = watts, color
+    o = bpy.data.objects.new(name, l)
+    bpy.context.collection.objects.link(o)
+    o.location = loc
+    o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    o.visible_camera = camera
+    return o
+
+
+def bay_lights(watts=60.0):
+    """Work lights inside the bay, as in the onboard views of the slot."""
+    for y in (-3.0, 3.0):
+        area("BayLight", (-3.05, y * 0.8, 34.5), (-2.2, y * 0.4, 30.5), (0.15, 1.2), watts, (1.0, 0.95, 0.88))
+        area("BayLightAft", (2.9, y * 0.8, 33.5), (0.5, y * 0.3, 30.5), (0.4, 1.6), watts * 2, (1.0, 0.95, 0.88))
+    area("SlotLight", (2.6, 0, 30.1), (-4, 0, 30.6), (4.5, 0.25), watts, (1.0, 0.95, 0.88))
+
+
+def look(pos, target, lens, up=(0, 0, 1), fstop=0.0, focus=None):
+    cam = ss.camera(pos, target, lens, fstop, focus)
+    f = (Vector(target) - Vector(pos)).normalized()
+    x = f.cross(Vector(up)).normalized()
+    cam.rotation_euler = Matrix((x, x.cross(f), -f)).transposed().to_euler()
+    cam.data.clip_start, cam.data.clip_end = 0.1, 2.0e7
+    return cam
+
+
+
+
+# --- Film integration ------------------------------------------------------------------------------------------------
+ASSUMPTIONS = {
+    "door_m": (DOOR["w"], DOOR["h"], DOOR["z"]),
+    "sat_folded_m": (SAT["w"], SAT["d"], SAT["pitch"]),
+    "wing_panels": (WING["n"], WING["len"], WING["w"]),
+    "stack": N_STACK,
+    "stack_basis": "Flight 14 reported count; ASSUMED for Flight 16",
+    "orbit_km": 275,
+    "door_motion": "in 0.30 m then up 1.10 m behind the skin (ASSUMED)",
+}
+
+
+def attach_payload_hardware(ship_root, cut=False, lights=True):
+    """Open the film ship and add the Pez door, bay and dispenser. Returns the hardware dict."""
+    root, door = open_up_ship(ship_root, cut=cut)
+    sats = stack_in_dispenser(0.0, N_STACK)
+    for ob in sats:
+        ob.parent = root
+    if lights:
+        bay_lights(70.0)
+    return {
+        "root": root,
+        "door": door,
+        "hinge": door,
+        "sats": sats,
+        "deployed": {},
+        "cut": cut,
+        "placeholder": False,
+        "assumptions": ASSUMPTIONS,
+        "note": "ASSUMED door 7.0 x 0.95 m at z=30.6; stack 26 from Flight 14 report",
+    }
+
+
+def set_door_open(hardware, frac):
+    """0 closed .. 1 open. Path is ASSUMED: straight in, then up behind the hull."""
+    pose_door(hardware["door"], min(1.0, max(0.0, frac)))
+
+
+def attach_starlink(index, ship_root):
+    """One stowed Starlink V3, parented to the ship. Size is ASSUMED (SAT)."""
+    ob = sat_stowed((0.0, 0.0, TRACK_Z + index * SAT["pitch"]))
+    # Parent to the same root the door uses, so the sat stays in ship axes.
+    steel = _ship_mesh(ship_root, "_Steel")
+    ob.parent = steel.parent
+    ob.name = f"StarlinkV3_{index:02d}"
+    return ob
+
+
+def stack_in_bay(sats, first_out=0.0):
+    """Park the stack on the dispenser track. first_out slides the lowest sat toward the slot."""
+    for i, ob in enumerate(sats):
+        ob.hide_render = False
+        ob.location = (-first_out if i == 0 else 0.0, 0.0, TRACK_Z + i * SAT["pitch"])
+        ob.rotation_euler = (0.0, 0.0, 0.0)
+
+
+def _deployed_for(hardware, index, parent):
+    got = hardware["deployed"].get(index)
+    if got is None:
+        got = sat_deployed((0.0, 0.0, 0.0), unfold=0.0)
+        got.parent = parent
+        hardware["deployed"][index] = got
+    return got
+
+
+def _set_hidden(ob, hidden):
+    ob.hide_render = hidden
+    for c in ob.children_recursive:
+        c.hide_render = hidden
+
+
+def pose_deployed_sats(sats, t, t0, interval=0.85, hardware=None):
+    """Slide sats out of the slot, then unfold the arrays. Spacing is condensed for the film shot.
+
+    Real deploys are about 68 s apart; this interval is film timing only.
+    """
+    parent = sats[0].parent if sats else None
+    n_out = 0
+    for i, ob in enumerate(sats):
+        start = t0 + i * interval
+        u = (t - start) / max(0.2, interval)
+        if u <= 0.0:
+            _set_hidden(ob, False)
+            # Stack stays put until its turn; the lowest waiting sat sits on the track.
+            ahead = max(0.0, (t - (t0 + (i - 1) * interval)) / max(0.2, interval)) if i else 0.0
+            slide = 0.55 * min(1.0, ahead) if i == 0 or ahead > 0 else 0.0
+            if i == 0:
+                slide = 0.35
+            ob.location = (-slide if i == 0 else 0.0, 0.0, TRACK_Z + i * SAT["pitch"])
+            if hardware is not None and i in hardware["deployed"]:
+                _set_hidden(hardware["deployed"][i], True)
+            continue
+        n_out += 1
+        u = min(1.6, u)
+        ease = min(1.0, u)
+        ease = ease * ease * (3.0 - 2.0 * ease)
+        dist = 4.2 + 16.0 * ease + 10.0 * max(0.0, u - 1.0)
+        loc = (-dist, 0.12 * i, TRACK_Z + 0.15 * i + 0.25 * ease)
+        rot = (math.radians(2.0 * i), math.radians(-3.0 * ease), math.radians(1.5 * i))
+        if u < 0.45 or hardware is None:
+            _set_hidden(ob, False)
+            ob.location = loc
+            ob.rotation_euler = rot
+            if hardware is not None and i in hardware["deployed"]:
+                _set_hidden(hardware["deployed"][i], True)
+        else:
+            _set_hidden(ob, True)
+            bus = _deployed_for(hardware, i, parent)
+            _set_hidden(bus, False)
+            bus.location = loc
+            bus.rotation_euler = rot
+            unfold = min(1.0, max(0.0, (u - 0.45) / 0.7))
+            # Rebuild wing pose by scaling the existing panels' fold angle.
+            half = math.radians(88.0 - 85.0 * unfold)
+            for arm in bus.children:
+                y = z = None
+                panels = [c for c in arm.children if c.name.startswith("ArrayPanel")]
+                y, z = 0.93, 0.0
+                for k, p in enumerate(panels):
+                    a = half if k % 2 == 0 else -half
+                    p.location = (0.0, y, z)
+                    p.rotation_euler = (a, 0.0, 0.0)
+                    y = y + WING["len"] * math.cos(a)
+                    z = z + WING["len"] * math.sin(a)
+    return n_out
+
+
+def light_orbit(down=(-0.42, 0.28, -0.87), sun_from=(-0.50, -0.58, 0.64), seed=2.1):
+    """Curved Earth and sun for the orbital shots. Altitude 275 km is the film assumption."""
+    orbit_world(down=down, sun_from=sun_from, alt=275e3, seed=seed)
+    area("Fill", (-28, -22, 48), (-8, 0, 30), (22, 22), 4200, (0.85, 0.91, 1.0))

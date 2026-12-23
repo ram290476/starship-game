@@ -1055,6 +1055,72 @@ def build_plume(vehicle_base, engines, length, throttle=1.0, sea_level=True):
     return objs
 
 
+def ship_plume_metrics(engines, length, sea_level=False):
+    """Radii and lengths of the ship's per-engine jets. Used by the film and by the plume tests.
+
+    The booster's 33 jets share one envelope that starts near the 9 m hull and widens to about
+    28 m at the far end. The ship's six Raptors stay separate, shorter, and inside the 9 m hull:
+    vacuum bells bloom only a little, and each jet keeps its own length so the gaps stay dark.
+    """
+    jets = []
+    for e in engines:
+        vac = bool(e[2]) if len(e) > 2 else False
+        if sea_level:
+            r0, r1, jet_len = (0.95, 1.12, min(length, 16.0)) if vac else (0.48, 0.62, min(length * 0.85, 13.0))
+        elif vac:
+            r0, r1, jet_len = 0.92, 1.12, min(length, 22.0)
+        else:
+            r0, r1, jet_len = 0.46, 0.58, min(length * 0.72, 15.0)
+        jets.append({"x": e[0], "y": e[1], "vac": vac, "r0": r0, "r1": r1, "length": jet_len})
+    cluster_r = 0.0
+    for j in jets:
+        cluster_r = max(cluster_r, math.hypot(j["x"], j["y"]) + j["r1"])
+    return {"jets": jets, "cluster_r": cluster_r, "cluster_d": 2.0 * cluster_r}
+
+
+def build_ship_plume(vehicle_base, engines, length, throttle=1.0, sea_level=False):
+    """Six (or fewer) distinct Raptor jets for Starship. Not the booster's merged 33-engine column.
+
+    Each lit engine gets its own core and its own envelope object, so the volume shader's axis
+    stays on that jet. A shared envelope made the six jets read as one white column. The ship
+    volume is thinner and dimmer than the booster's PlumeVolume.
+    """
+    bx, by, bz = vehicle_base
+    spec = ship_plume_metrics(engines, length, sea_level)
+    core_bm, diamond_bm = bmesh.new(), bmesh.new()
+    env_mat = mat_plume_volume("ShipPlumeVolume", 0.48 * throttle, smoke=0.007)
+    objs = []
+    for i, j in enumerate(spec["jets"]):
+        x, y, r0, r1, jet_len = j["x"], j["y"], j["r0"], j["r1"], j["length"]
+        # Cores stay short, like the booster bells; the envelope carries the longer fading jet.
+        core_len = 7.0 if sea_level else (8.5 if j["vac"] else 7.0)
+        lathe(core_bm, [(r0 * 0.62, 0.0), (r0 * 0.46, -core_len * 0.28), (r0 * 0.24, -core_len * 0.62),
+                        (0.03, -core_len)], (bx + x, by + y, bz), 16)
+        env_bm = bmesh.new()
+        # Open tube, no end caps: caps bloom into disks that fill the gaps between engines.
+        lathe(env_bm, [(r0 * 0.92, -0.08), (r0 * 1.02, -jet_len * 0.18), (r1 * 0.78, -jet_len * 0.55),
+                       (r1 * 0.42, -jet_len)], (bx + x, by + y, bz), 18, cap_bottom=False, cap_top=False)
+        bmesh.ops.recalc_face_normals(env_bm, faces=env_bm.faces[:])
+        objs.append(new_obj(f"ShipPlumeJet{i}", env_bm, env_mat, False))
+        if sea_level:
+            for k in range(3):
+                c = (bx + x, by + y, bz - 1.1 - k * 1.5)
+                bmesh.ops.create_uvsphere(diamond_bm, u_segments=10, v_segments=6, radius=0.16,
+                                          matrix=Matrix.Translation(c) @ Matrix.Diagonal((1.0, 1.0, 1.5, 1.0)))
+    n = max(1, len(spec["jets"]))
+    objs.insert(0, new_obj("ShipPlumeCores", core_bm, mat_emit("ShipPlumeCore", (1.0, 0.90, 0.74), 18 * throttle, soft=0.45)))
+    if sea_level:
+        objs.append(new_obj("ShipMachDiamonds", diamond_bm, mat_emit("Diamond", (1.0, 0.85, 0.6), 90 * throttle)))
+    lamp = bpy.data.objects.new("ShipPlumeLight", bpy.data.lights.new("ShipPlumeLight", "POINT"))
+    lamp.data.energy = 4.2e5 * throttle * (n / 6.0)
+    lamp.data.color = (1.0, 0.62, 0.38)
+    lamp.data.shadow_soft_size = spec["cluster_r"]
+    lamp.location = (bx, by, bz - 3.0)
+    bpy.context.collection.objects.link(lamp)
+    objs.append(lamp)
+    return objs
+
+
 def build_steam(center, puffs, seed=3, density=0.35, lit_from_below=0.0):
     """Billowing steam from the deluge: noise-shaped volume ellipsoids around the mount."""
     import random
@@ -1257,7 +1323,7 @@ def shot_ship_catch():
     build_mount()
     base = (0, 0, arm_z - 4.0 + 18.0)
     build_ship(base=base, yaw=math.pi / 2)
-    build_plume(base, [(x, y) for (x, y, v) in ship_layout() if not v], 10.0, 0.6)
+    build_ship_plume(base, [e for e in ship_layout() if not e[2]], 10.0, 0.6, sea_level=True)
     camera((-20, 40, 250), (0, 0, base[2] + 20), 28)
 
 
