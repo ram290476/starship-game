@@ -892,6 +892,14 @@ def _beam_material():
     bw = N("ShaderNodeRGBToBW")
     Lk(info.outputs["Color"], bw.inputs[0])                      # object colour carries the fade in
     strength = math_("MULTIPLY", math_("ADD", 0.35, math_("MULTIPLY", pulse, 7.0)), bw.outputs[0])
+    # Tail 1 (black-sky deploy): a short shaft of light that fades out below the satellite instead of reaching the
+    # ground. Tail 0 keeps the full beam to the gateway.
+    tail = N("ShaderNodeValue")
+    tail.name = "Tail"
+    tail.outputs[0].default_value = 0.0
+    fade = math_("POWER", math_("MAXIMUM", math_("SUBTRACT", 1.0, sep.outputs["Z"]), 0.0), 2.0)
+    keep = math_("ADD", math_("MULTIPLY", tail.outputs[0], math_("SUBTRACT", fade, 1.0)), 1.0)   # 1 - tail*(1-fade)
+    strength = math_("MULTIPLY", strength, keep)
     em = N("ShaderNodeEmission")
     em.inputs["Color"].default_value = (0.18, 0.62, 1.0, 1)
     Lk(strength, em.inputs["Strength"])
@@ -913,10 +921,17 @@ GATEWAYS = [(-140e3, 30e3), (-60e3, -70e3), (-190e3, -120e3), (20e3, 60e3), (-10
 # ship axes), so their beams fall inside the deploy shot's frame. Not real SpaceX gateway locations.
 
 
-def add_gateway_links(hardware, earth_name="Earth"):
-    """Thin beams from each opened satellite to a ground gateway, and a glow at each gateway. Film dressing only."""
-    earth = bpy.data.objects[earth_name]
-    c = earth.location.copy()
+BEAM_TAIL = {"len": 40.0, "end_r": 1.6}   # m: the short shaft under each satellite on the black-sky deploy (ASSUMED)
+
+
+def add_gateway_links(hardware, earth_name="Earth", centre=None, show_gateways=True, tail=False):
+    """Thin beams from each opened satellite to a ground gateway, and a glow at each gateway. Film dressing only.
+
+    centre: the Earth's centre when no Earth object is in the scene (the black-sky deploy). show_gateways False keeps
+    the ground glows out of frame, so only the beams leaving the satellites show. tail True draws each beam as a
+    short shaft of light (BEAM_TAIL) that fades out below its satellite, pointed at its gateway."""
+    earth = bpy.data.objects.get(earth_name)
+    c = Vector(centre) if centre is not None else earth.location.copy()
     re = 6.371e6
     nadir = -c.normalized()                                      # up at the deploy point
     ax = Vector((1, 0, 0))
@@ -941,7 +956,8 @@ def add_gateway_links(hardware, earth_name="Earth"):
         b.hide_render = True
         _camera_only(b)
         beams.append(b)
-    hardware["links"] = {"beams": beams, "gateways": gws}
+    bpy.data.materials["SignalBeam"].node_tree.nodes["Tail"].outputs[0].default_value = 1.0 if tail else 0.0
+    hardware["links"] = {"beams": beams, "gateways": gws, "show_gateways": show_gateways, "tail": tail}
     return hardware["links"]
 
 
@@ -970,15 +986,105 @@ def pose_gateway_links(hardware, t, t0, period=1.6):
         beam.hide_render = False
         beam.location = s
         beam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
-        beam.scale = (1.0, 1.0, d.length)
+        if links.get("tail"):
+            r = BEAM_TAIL["end_r"] / 110.0                       # the cone opens to 110 m at full length
+            beam.scale = (r, r, BEAM_TAIL["len"])
+        else:
+            beam.scale = (1.0, 1.0, d.length)
         beam.color = (fade, fade, fade, 1)
         glow[i % len(glow)] = max(glow[i % len(glow)], fade)
     for g, f in zip(links["gateways"], glow):
         g.color = (f, f, f, 1)
-        g.hide_render = f <= 0.0
+        g.hide_render = f <= 0.0 or not links.get("show_gateways", True)
 
 
 def light_orbit(down=(-0.42, 0.28, -0.87), sun_from=(-0.50, -0.58, 0.64), seed=2.1):
     """Curved Earth and sun for the orbital shots. Altitude 275 km is the film assumption."""
     orbit_world(down=down, sun_from=sun_from, alt=275e3, seed=seed)
     area("Fill", (-28, -22, 48), (-8, 0, 30), (22, 22), 4200, (0.85, 0.91, 1.0))
+
+
+def light_black_sky(sun_from=(-0.48, -0.58, 0.66), sun=6.0):
+    """The deploy's light (Ram's v2 note): the black of the sky with no Earth in frame, the sun on Starship and the
+    satellites, and a soft neutral fill so the ship's shadow side still reads against the black."""
+    import flight16_sky as sky
+    so = sky.black_sky_world(sun_from, sun=sun)
+    area("Fill", (-28, -22, 48), (-8, 0, 30), (22, 22), 1600, (0.95, 0.96, 1.0))
+    return so
+
+
+# --- Light from the satellites (deploy on a black sky) ------------------------------------------------------------------
+BEACON = {
+    "radius": 0.22,        # m, the glowing light on top of each bus (film dressing, ASSUMED)
+    "strength": 140.0,     # emission strength, so each reads as a bright point against the black
+    "watts": 60.0,         # a small lamp at each beacon, so its light falls on the satellite's own arrays
+    "color": (0.80, 0.92, 1.0),
+    "fade": 0.5,           # s to come on after the satellite leaves the slot
+    "offset": 0.45,        # m above the bus
+}
+
+
+def _beacon_material():
+    m = bpy.data.materials.get("SatBeacon")
+    if m:
+        return m
+    m = bpy.data.materials.new("SatBeacon")
+    nt, out = ss._nodes(m)
+    info = nt.nodes.new("ShaderNodeObjectInfo")
+    bw = nt.nodes.new("ShaderNodeRGBToBW")                        # object colour carries the fade in
+    nt.links.new(info.outputs["Color"], bw.inputs[0])
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    nt.links.new(bw.outputs[0], mul.inputs[0])
+    mul.inputs[1].default_value = BEACON["strength"]
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*BEACON["color"], 1)
+    nt.links.new(mul.outputs[0], em.inputs["Strength"])
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def add_sat_beacons(hardware):
+    """A glowing light on each satellite, with a small lamp, so the satellites light up against the black sky."""
+    beacons = []
+    for i in range(N_STACK):
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=BEACON["radius"])
+        b = ss.new_obj(f"SatBeacon_{i:02d}", bm, _beacon_material())
+        b.color = (0, 0, 0, 1)
+        b.hide_render = True
+        ss.setp(b, "visible_shadow", False)
+        lamp = bpy.data.objects.new(f"SatBeaconLamp_{i:02d}", bpy.data.lights.new(f"SatBeaconLamp_{i:02d}", "POINT"))
+        bpy.context.collection.objects.link(lamp)
+        lamp.data.color, lamp.data.energy = BEACON["color"], 0.0
+        ss.setp(lamp.data, ("shadow_soft_size", "radius"), BEACON["radius"])
+        lamp.hide_render = True
+        beacons.append((b, lamp))
+    hardware["beacons"] = beacons
+    return beacons
+
+
+def beacon_level(i, t, t0):
+    """0..1: how far satellite i's light has come on at time t. Pure maths, for the tests."""
+    rel = t0 + i * DEPLOY["gap"]
+    return min(1.0, max(0.0, (t - rel) / BEACON["fade"]))
+
+
+def pose_sat_beacons(hardware, sats, t, t0):
+    """Each satellite's light comes on as it leaves the slot and rides on top of it, stowed or open."""
+    beacons = hardware.get("beacons")
+    if not beacons:
+        return
+    bpy.context.view_layer.update()
+    for i, (b, lamp) in enumerate(beacons):
+        level = beacon_level(i, t, t0)
+        bus = hardware["deployed"].get(i)
+        host = bus if (bus is not None and not bus.hide_render) else sats[i]
+        if level <= 0.0 or host.hide_render:
+            b.hide_render = lamp.hide_render = True
+            continue
+        p = host.matrix_world @ Vector((0.0, 0.0, SAT["body"] + BEACON["offset"]))
+        b.location = lamp.location = p
+        b.color = (level, level, level, 1)
+        lamp.data.energy = BEACON["watts"] * level
+        b.hide_render = lamp.hide_render = False

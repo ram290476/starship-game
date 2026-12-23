@@ -5,8 +5,10 @@
   high      Ascent, hot staging, boostback, re-entry (20-120 km): a near-black sky that darkens with altitude, the
             Earth below as a true-size curved cap, and a thin blue limb that glows on the sun's side and fades to
             dark on the far side, as the booster and ship cameras show it.
-  orbit     Payload door and Starlink deploy (275 km): the same sky and Earth from orbit; the sun side of the limb
-            and Earth lit, the far side dark.
+  orbit     Payload door (275 km): the same sky and Earth from orbit; the sun side of the limb and Earth lit, the
+            far side dark.
+  deploy    Starlink deploy (275 km): only the black of the sky behind Starship and the satellites, with no Earth or
+            limb in frame, so the light from the satellites carries the shot (Ram's v2 note on the deploy).
   coast     The ground around the pad out to the horizon, seen from above as the ship comes in to land: flats and
             lagoons, the beach and surf line, the Gulf with a sun glint.
 
@@ -294,6 +296,11 @@ def altitude_world(alt_m, sun_from, down=(0.0, 0.0, -1.0), seed=0.0, sun=6.0, gl
     down = Vector(down).normalized()
     _space_sky(alt_m, -down, sun_from, glow)
     _earth_cap(down, alt_m, mat_earth_above(seed, alt_m, coast_x))
+    return sun_lamp(sun_from, sun)
+
+
+def sun_lamp(sun_from, sun=6.0):
+    """The one sun lamp, pointed so that sun_from is the direction toward the sun."""
     so = bpy.data.objects.get("Sun")
     if not so:
         so = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
@@ -301,6 +308,28 @@ def altitude_world(alt_m, sun_from, down=(0.0, 0.0, -1.0), seed=0.0, sun=6.0, gl
     so.data.energy, so.data.angle, so.data.color = sun, math.radians(0.53), (1.0, 0.96, 0.90)
     so.rotation_euler = Vector(sun_from).normalized().to_track_quat("Z", "Y").to_euler()
     return so
+
+
+BLACK_SKY = (0.0, 0.0, 0.0)           # the deploy's background: the black of the sky, no stars at this exposure
+
+
+def black_sky_world(sun_from, sun=6.0):
+    """The deploy background: a black sky with no Earth, limb or stars, and the sun as the only light from outside.
+    Starship and the satellites are what light up against it (Ram's v2 note). Returns the sun lamp."""
+    w = bpy.data.worlds.new("BlackSky")
+    bpy.context.scene.world = w
+    w.use_nodes = True
+    nt = w.node_tree
+    nt.nodes.clear()
+    out, bg = nt.nodes.new("ShaderNodeOutputWorld"), nt.nodes.new("ShaderNodeBackground")
+    bg.inputs["Color"].default_value = (*BLACK_SKY, 1.0)
+    bg.inputs["Strength"].default_value = 1.0
+    nt.links.new(bg.outputs[0], out.inputs[0])
+    for name in ("Earth", "EarthCap"):                        # nothing of the Earth left in a reused scene
+        ob = bpy.data.objects.get(name)
+        if ob:
+            bpy.data.objects.remove(ob, do_unlink=True)
+    return sun_lamp(sun_from, sun)
 
 
 # --- The pad and the coast -----------------------------------------------------------------------------------------------
