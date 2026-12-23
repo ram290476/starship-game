@@ -72,6 +72,8 @@ class TestFlight16Sky(unittest.TestCase):
         self.assertNotIn("light_orbit", deploy)                                    # no Earth or limb in frame
         self.assertIn("show_gateways=False", deploy)                               # no ground glows floating in black
         self.assertIn("pez.add_sat_beacons(hardware)", deploy)
+        # Ram (Dec 23): no signal beams in the deploy, just the satellites and their glow.
+        self.assertRegex(film, r"(?m)^GATEWAY_LINKS = False")
         self.assertIn("pez.pose_sat_beacons(", deploy)
         orbit = film[film.index("def shot_ship_orbit"):film.index("def shot_pez_deploy")]
         self.assertIn("pez.light_orbit(", orbit)                                   # the door shot keeps its Earth
