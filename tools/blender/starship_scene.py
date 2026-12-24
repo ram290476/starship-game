@@ -595,6 +595,7 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
 
 
 NOSE_BLUNT = 1.3                          # m the rounded tip stands below the nose curve's own point (catch views)
+PIN_OUT, PIN_H, PIN_W = 0.28, 0.42, 0.5  # how far each catch pin stands off the hull, its height and width
 SHIP_PIN_Z = 39.6                       # underside of the ship's catch pins above its base
 FWD_FLAP_Z = (41.2, 49.6)               # the forward flaps' root, bottom and top: just above the catch pins
 
@@ -868,11 +869,10 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
             Matrix.Rotation(a_cov, 3, "Z"))
         box(steel, (math.cos(a_cov) * (r + 0.35), math.sin(a_cov) * (r + 0.35), 19.0), (0.7, 2.0, 2.6),
             Matrix.Rotation(a_cov, 3, "Z"))                               # aft flap actuator housing
-        # Catch pins: stout lugs standing out from each side of the hull just under the forward flaps. The ship hangs
-        # from their undersides on the chopsticks' rails, with the flaps and the nose above the arms.
-        rp = ogive_r(SHIP_PIN_Z + 0.35, r, h, z_og)
-        box(hw, (0.0, s * (rp + 0.45), SHIP_PIN_Z + 0.35), (0.95, 1.7, 0.7))
-        box(steel, (0.0, s * (rp - 0.02), SHIP_PIN_Z + 0.35), (2.2, 0.3, 1.6))    # doubler plate on the hull
+        # Catch pins: small nubs just under the forward flaps, standing about a quarter of a metre off the hull
+        # (measured against the 9 m hull in SpaceX's close-ups). The ship hangs from their undersides.
+        rp = ogive_r(SHIP_PIN_Z + PIN_H / 2, r, h, z_og)
+        box(hw, (0.0, s * (rp + PIN_OUT / 2 - 0.1), SHIP_PIN_Z + PIN_H / 2), (PIN_W, PIN_OUT + 0.2, PIN_H))
     # Raceway: the conduit running up the leeward side, and the payload door, as in the teardown.
     a_rw = math.radians(-145.0)
     box(steel, (math.cos(a_rw) * (r + 0.18), math.sin(a_rw) * (r + 0.18), (3.0 + z_og) / 2),

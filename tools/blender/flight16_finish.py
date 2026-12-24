@@ -24,10 +24,13 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import finish_stills  # noqa: E402
 
-MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (160, "STAGE SEP"), (168, "BOOSTBACK"), (386, "SUPER HEAVY LANDING"),
+MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (140, "STAGE SEP"), (168, "BOOSTBACK"), (386, "SUPER HEAVY LANDING"),
               (510, "SECO"), (1760, "PAYLOAD DEPLOY"), (77727, "DEORBIT BURN"), (79200, "ENTRY"),
               (81065, "LANDING FLIP"), (81082, "SHIP LANDING")]
 FLIGHT = "STARSHIP FLIGHT 16"
+# The AgX view pales strong colours. These shots get theirs back, so the fire, the plume and the afternoon sky at the
+# pad come out as deep as in SpaceX's footage.
+SATURATION = {"pad_wide": 1.35, "deluge": 1.5, "rise_below": 1.5, "clear_tower": 1.4, "landing_burn": 1.35, "catch": 1.35}
 
 
 def font(size, bold=False):
@@ -151,7 +154,8 @@ def finish(film: Path, out: Path, denoise: bool, strength: float, contrast: floa
                     im = cv2.fastNlMeansDenoisingColoredMulti(imgs, i, 5, None, strength, strength, 7, 21)
                 else:
                     im = cv2.fastNlMeansDenoisingColored(im, None, strength, strength, 7, 21)
-            rgb = finish_stills.grade(cv2.cvtColor(im, cv2.COLOR_BGR2RGB), contrast, saturation)
+            rgb = finish_stills.grade(cv2.cvtColor(im, cv2.COLOR_BGR2RGB), contrast,
+                                      SATURATION.get(shot, saturation))
             n += 1
             overlay(Image.fromarray(np.asarray(rgb)), f).save(tmp / f"{n:05d}.png")
         print("finished", shot, len(tel), "frames", flush=True)

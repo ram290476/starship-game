@@ -226,7 +226,9 @@ def mat_earth_above(seed=0.0, alt_m=70000.0, coast_x=None):
     nt.nodes.clear()
     g = _G(nt)
     out = g.node("ShaderNodeOutputMaterial")
-    pos = g.node("ShaderNodeNewGeometry").outputs["Position"]
+    travel = g.node("ShaderNodeCombineXYZ")                           # metres flown, set by fly_over each frame
+    travel.name = "Travel"
+    pos = g.vmath("ADD", g.node("ShaderNodeNewGeometry").outputs["Position"], travel.outputs[0])
     off = g.vmath("ADD", pos, (seed * 1.7e6, seed * 1.1e6, 0.0))
     sc = nt.nodes.new("ShaderNodeVectorMath")
     sc.operation = "SCALE"
@@ -302,6 +304,14 @@ def altitude_world(alt_m, sun_from, down=(0.0, 0.0, -1.0), seed=0.0, sun=6.0, gl
     _space_sky(alt_m, -down, sun_from, glow)
     _earth_cap(down, alt_m, mat_earth_above(seed, alt_m, coast_x))
     return sun_lamp(sun_from, sun)
+
+
+def fly_over(x_m, y_m=0.0):
+    """Slide the land, sea and clouds back under a vehicle that has flown x_m east and y_m north."""
+    for m in bpy.data.materials:
+        if m.name.startswith("EarthAbove"):
+            n = m.node_tree.nodes["Travel"]
+            n.inputs["X"].default_value, n.inputs["Y"].default_value = x_m, y_m
 
 
 def sun_lamp(sun_from, sun=6.0):

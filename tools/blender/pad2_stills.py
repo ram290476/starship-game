@@ -26,10 +26,13 @@ VIEWS = {
     "booster_caught": ((-58.0, -22.0, f.ARM_Z + 9.0), (0.0, 4.0, f.ARM_Z + 3.0), 26.0, "catch", 0.0, 1.0),
     "empty_pad": ((-38.0, -46.0, 40.0), (0.0, 4.0, 16.0), 16.0, False, 0.0, 1.0),
     "pad_aerial": ((-160.0, -190.0, 120.0), (0.0, 8.0, 24.0), 24.0, False, 0.0, 0.0),
+    # Straight down from a drone, as in SpaceX's "Critical Path".
+    "pad_topdown": ((0.0, -2.0, 125.0), (0.0, 0.0, 5.0), 34.0, False, 0.0, 0.0),
+    "mount_front": ((10.0, -95.0, 22.0), (0.0, 0.0, 14.0), 36.0, False, 0.0, 0.0),
     # From high above, as in the NOAA aerial of January 2026 that the trench and the ground were matched to.
     "pad_overhead": ((70.0, -150.0, 430.0), (0.0, 0.0, 8.0), 32.0, False, 0.0, 0.0),
     # On the apron at the south-east end of the flame trench, looking up it to the mount.
-    "flame_trench": ((*f.trench_world((78.0, -6.0)), f.APRON_Z + 7.0), (*f.trench_world((0.0, 0.0)), 10.0), 20.0,
+    "flame_trench": ((*f.trench_world((60.0, -4.0)), f.APRON_Z + 7.0), (*f.trench_world((0.0, 0.0)), 10.0), 20.0,
                      False, 0.0, 0.0),
 }
 

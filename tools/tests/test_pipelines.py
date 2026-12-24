@@ -1808,7 +1808,7 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(lk(ns["BOOSTER_SPEED"], ns["T_CATCH"]), 0)
         shots = ns["SHOTS"]
         names = [x[0] for x in shots]
-        self.assertEqual(names[0], "deluge")
+        self.assertEqual(names[:2], ["pad_wide", "deluge"])                # the pad from outside, then under it
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         self.assertEqual(names[names.index("catch") + 1], "ship_orbit")  # orbit after the booster catch
         # After the deploy the ship comes home: deorbit burn, re-entry, the flip, landing burn, catch.
@@ -1824,6 +1824,28 @@ class TestFlight16Film(unittest.TestCase):
             self.assertIn(f'"{name}": shot_{name}', self.SRC)
         self.assertIn("build_ship_plume", self.SRC)
         self.assertNotIn("ss.build_plume((0, 0, 0), eng, ship_len", self.SRC)
+
+    def test_v4_notes_pins_plumes_and_moving_earth(self):
+        """Ram's v4 notes (Dec 24, 2026): small catch pins, wide plumes in thin air, a background that moves."""
+        import importlib.util
+        ns = self._ns()
+        scene = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
+        out, high = (float(v) for v in re.search(r"^PIN_OUT, PIN_H, PIN_W = ([\d.]+), ([\d.]+)", scene, re.M).groups())
+        self.assertLess(out, 0.45)                                      # nubs, not beams
+        self.assertLess(high, 0.6)
+        inner = ns["SHIP_ARM_X"] - ns["ARM_HALF"] - 0.55                # inner face of the 1.1 m wide catch sled
+        self.assertGreaterEqual(inner, ns["HULL_R"])                    # clear of the hull
+        self.assertGreater(ns["HULL_R"] + out - inner, 0.15)            # and still under the pin
+        spec = importlib.util.spec_from_file_location("ex", REPO / "tools/blender/flight16_exhaust.py")
+        ex = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ex)
+        self.assertLess(ex.column_radius(60.0), 1.5 * ns["HULL_R"])     # at sea level: about the hull's width
+        self.assertGreater(ex.bell_radius(60.0, 4.6, ns["BELL"]["booster"][0]), 6 * ns["HULL_R"])   # in thin air: huge
+        self.assertGreater(ex.bell_radius(60.0, 4.6, ns["BELL"]["ship"][0]), 5 * ns["HULL_R"])
+        for shot in ("ascent", "hot_staging", "ship_ascent", "boostback"):
+            body = self.SRC[self.SRC.index(f"def shot_{shot}("):]
+            self.assertIn("sky.fly_over(", body[:body.index("return pose")])
+        self.assertEqual(ns["T_STAGE_SEP"], 140.0)                      # as on the broadcast's clock
 
     def test_ship_return_deorbit_reentry_flip(self):
         ns = self._ns()
