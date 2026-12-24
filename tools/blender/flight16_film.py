@@ -50,7 +50,7 @@ BOOSTER_H = ss.VEHICLE["booster_h"]
 SHIP_H = 52.0                              # matches ss.VEHICLE["ship_h"]; kept numeric so tests can exec the constants
 REST_Z = MOUNT_H + 0.6                     # booster bell exits when the stack sits on the mount
 HULL_R = 4.5                               # Super Heavy radius (9 m diameter)
-SHIP_PIN_Z = SHIP_H - 4.0                  # catch pins above the ship's base (build_ship)
+SHIP_PIN_Z = SHIP_H * 0.68 - 1.0           # catch pins above the ship's base: top of the barrel (build_ship)
 SHIP_CATCH_YAW = math.pi / 2               # pins face the chopsticks, as starship_scene.shot_ship_catch
 TOWER_STEEL = (0.46, 0.46, 0.47)           # bare grey steel, as the tower and arms look in the Booster 23 photos
 
@@ -357,8 +357,12 @@ def build_pad2():
                                ((half, half), (-half, half)), ((-half, half), (-half, -half))):
         ss.beam(st, (xa, ya, MOUNT_H + 1.1), (xb, yb, MOUNT_H + 1.1), 0.1)               # deck railing
     bmesh.ops.rotate(st, cent=(0, 0, 0), matrix=rot, verts=st.verts[:])
-    ss.lathe(st, [(hole, mtop), (hole * 1.45, mtop), (hole * 1.45, MOUNT_H - 0.01), (hole, MOUNT_H - 0.01)],
-             (0, 0, 0), 64, cap_bottom=True, cap_top=True)
+    # The ring round the opening, closed on its inner face and left open in the middle: capping its ends would lay
+    # two steel discs across the opening and hide the booster's engines from below. Its underside hangs a little
+    # below the deck's, so the two faces don't lie in one plane (in one plane they shade each other black).
+    lip = mtop - 0.3
+    ss.lathe(st, [(hole, lip), (hole * 1.45, lip), (hole * 1.45, MOUNT_H - 0.01), (hole, MOUNT_H - 0.01),
+                  (hole, lip)], (0, 0, 0), 64)
     for i in range(20):
         a = 2 * math.pi * i / 20
         r = hole - 0.7                                    # clamp arms reach in from the rim to the booster's skirt
@@ -921,6 +925,15 @@ def shot_deluge():
         L.location = (x, y, z)
         L.rotation_euler = (Vector((0, 0, 5.0)) - Vector((x, y, z))).to_track_quat("-Z", "Y").to_euler()
         bpy.context.collection.objects.link(L)             # pad floodlights under the mount
+    # Lamps in the mount's round opening, shining up at the engines and the bore: without them the opening, the
+    # booster's base and its bells show as a black hole above the water until the engines light.
+    for (x, y, e, rot) in ((0.0, 0.0, 9000.0, 0.0), (3.5, 0.0, 2500.0, 0.6), (-3.5, 0.0, 2500.0, -0.6)):
+        L = bpy.data.objects.new("BoreLamp", bpy.data.lights.new("BoreLamp", "AREA"))
+        L.data.energy, L.data.size, L.data.color = e, 4.0, (1.0, 0.95, 0.88)
+        L.location = (x, y, MOUNT_H - 4.5)
+        L.rotation_euler = (math.pi, rot, 0.0)             # facing up, the side lamps leaning out to the bore walls
+        ss.setp(L, "visible_camera", False)
+        bpy.context.collection.objects.link(L)
 
     def pose(t):
         h = liftoff_height(t)
@@ -1250,14 +1263,14 @@ def shot_reentry_flapcam():
     stack = Stack(sea_level=False, ship_len=16.0, ship_sea_level=False)
     hide_booster(stack)
     _entry_pose(stack)
-    glow = plasma.build_plasma(stack.ship_root, seed=9, clear=((-2.0, -5.3, 20.6), 1.5))
+    glow = plasma.build_plasma(stack.ship_root, clear=((-2.0, -5.3, 20.6), 3.0))   # no glow on the lens
     bpy.context.view_layer.update()
     mw = stack.ship_root.matrix_world.copy()
 
     def pose(t):
         hide_booster(stack)
         stack.show(None, None, 1.0)
-        plasma.set_plasma(glow, plasma_heat(t), t, sheath=0.0, edge=2.6, light=1.2e3)   # lit by the plasma
+        plasma.set_plasma(glow, plasma_heat(t), t, sheath=0.0, glow=0.6, light=1.2e3)   # lit by the plasma
         shake = 0.04 * math.sin(41.0 * t) + 0.03 * math.sin(67.0 * t + 0.5)
         cam_local = Vector((-2.0, -5.3 + shake, 20.6))
         aim_local = Vector((1.6, -10.5, 8.0 + 3.0 * shake))

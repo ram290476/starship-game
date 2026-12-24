@@ -1877,6 +1877,20 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(ns["arm_closure"](t_catch - 6.0, t_catch), 0.0)
         self.assertEqual(ns["arm_closure"](t_catch, t_catch), 1.0)
 
+    def test_v3_shot_fixes(self):
+        """Ram's v3 test-frame notes (Dec 24, 2026): one continuous plasma glow, no stray part by the nose, an open
+        mount ring above the deluge."""
+        plasma_src = (REPO / "tools/blender/flight16_plasma.py").read_text(encoding="utf-8")
+        self.assertNotIn("def _puff", plasma_src)                      # no separate blobs or trail puffs
+        self.assertIn("def _envelope", plasma_src)
+        ss_src = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
+        self.assertIn("box(steel, (0.6, s * (r + 0.35), z_og - 1.0)", ss_src)   # pins on the full-width barrel
+        ns = self._ns()
+        self.assertLess(ns["SHIP_PIN_Z"], ns["SHIP_H"] * 0.68)         # below where the nose starts to narrow
+        ring = self.SRC[self.SRC.index("lip = mtop - 0.3"):self.SRC.index("for i in range(20):")]
+        self.assertNotIn("cap_bottom=True", ring)                       # no discs across the opening
+        self.assertNotIn("cap_top=True", ring)
+
     def test_ship_plume_is_six_jets_narrower_than_the_booster_column(self):
         src = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
         self.assertIn("def build_ship_plume", src)

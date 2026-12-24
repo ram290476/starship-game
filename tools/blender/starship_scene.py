@@ -841,7 +841,9 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
             Matrix.Rotation(a_cov, 3, "Z"))
         box(steel, (math.cos(a_cov) * (r + 0.35), math.sin(a_cov) * (r + 0.35), 19.0), (0.7, 2.0, 2.6),
             Matrix.Rotation(a_cov, 3, "Z"))                               # aft flap actuator housing
-        box(steel, (0.6, s * (r + 0.35), h - 4.0), (0.8, 0.9, 0.6))     # catch pins
+        # Catch pins at the top of the barrel, just under the forward flaps, where the hull is still full width
+        # (higher up the nose narrows and they would stand off the hull).
+        box(steel, (0.6, s * (r + 0.35), z_og - 1.0), (0.8, 0.9, 0.6))
     # Raceway: the conduit running up the leeward side, and the payload door, as in the teardown.
     a_rw = math.radians(-145.0)
     box(steel, (math.cos(a_rw) * (r + 0.18), math.sin(a_rw) * (r + 0.18), (3.0 + z_og) / 2),
