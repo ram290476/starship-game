@@ -1297,7 +1297,7 @@ def shot_reentry():
     def pose(t):
         hide_booster(stack)
         stack.show(None, None, 1.0)
-        plasma.set_plasma(glow, plasma_heat(t), t, sheath=20.0, glow=0.55, light=2.5e3)
+        plasma.set_plasma(glow, plasma_heat(t), t, sheath=14.0, glow=0.38, light=1.2e3)
         k = (t - SHOTS_T0["reentry"]) / 8.0
         jit = Vector((0.0, 0.35 * math.sin(23.0 * t), 0.3 * math.sin(31.0 * t + 1.0)))   # buffeting chase camera
         # A chase view from the side and a little behind and above: the ship, its sheath and the trail across frame.
@@ -1322,7 +1322,7 @@ def shot_reentry_flapcam():
         hide_booster(stack)
         stack.show(None, None, 1.0)
         heat = plasma_heat(t)
-        plasma.set_plasma(glow, heat, t, sheath=0.0, glow=0.6, light=4.0e3)
+        plasma.set_plasma(glow, heat, t, sheath=0.0, glow=0.42, light=1.8e3)
         shake = Vector((0.03 * math.sin(41.0 * t), 0.03 * math.sin(67.0 * t + 0.5), 0.0))
         cam = track(tuple(mw @ (cam_at + shake)), tuple(mw @ aim_at), 13.0)
         # Bolted to the leeward side, looking down past the hull's flank: the hull is up in the frame, the Earth beyond.

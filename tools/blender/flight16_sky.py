@@ -243,11 +243,13 @@ def mat_earth_above(seed=0.0, alt_m=70000.0, coast_x=None):
     ground = g.mix(g.smooth(g.noise(km, 0.04, 8, 0.6), 0.4, 0.6), (0.17, 0.15, 0.10), (0.06, 0.09, 0.045))
     sea = g.mix(g.smooth(g.noise(km, 0.004, 4, 0.5), 0.35, 0.65), (0.012, 0.075, 0.27), (0.022, 0.115, 0.36))
     base = g.mix(land, sea, ground)
-    # Clouds: weather systems (~600 km) gate fields of cumulus (~5 km cells) and some stratus decks.
-    systems = g.smooth(g.noise(km, 0.0017, 4, 0.55, 0.2), 0.46, 0.60)
-    cum = g.smooth(g.noise(km, 0.14, 9, 0.66, 0.5), 0.52, 0.66)
-    deck = g.smooth(g.noise(km, 0.008, 9, 0.62, 0.25), 0.56, 0.70)
-    cloud = g.math("MINIMUM", g.math("ADD", g.math("MULTIPLY", systems, cum), g.math("MULTIPLY", deck, 0.85)), 1.0)
+    # Clouds: weather systems (~300 km) raise and lower the cover of one cloud field that has detail from 40 km masses
+    # down to a few hundred metres, so banks thin out into broken cumulus at their edges and open sea between them.
+    systems = g.math("MULTIPLY", g.math("SUBTRACT", g.noise(km, 0.0035, 4, 0.55, 0.3), 0.5), 0.9)
+    masses = g.noise(km, 0.028, 12, 0.62, 0.25)
+    puffs = g.noise(km, 0.17, 8, 0.6, 0.1)
+    field = g.math("ADD", g.mixf(0.35, masses, puffs), systems)
+    cloud = g.math("MULTIPLY", g.smooth(field, 0.52, 0.70), 0.95)
     base = g.mix(cloud, base, (0.82, 0.84, 0.87))
     # Aerial haze toward the limb, lit by the sun like the ground under it (so the night side stays dark).
     # The haze grows with the length of the sight line through the air, measured against the distance to the horizon.
