@@ -1757,7 +1757,7 @@ class TestFlight16Film(unittest.TestCase):
         import ast
         tree = ast.parse(self.SRC)
         names = {"lerp_keys", "booster_engines_lit", "ship_engines_lit", "liftoff_height", "fin_spots",
-                 "catch_base_z", "ship_catch_base_z", "arm_closure", "plasma_heat", "flip_tilt_deg"}
+                 "catch_base_z", "ship_catch_base_z", "arm_closure", "plasma_heat", "flip_tilt_deg", "glide"}
         keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
         keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
             getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE", "SHOTS_T0")
@@ -1781,7 +1781,6 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(s(ns["T_DOOR"]), [])                         # coasting in orbit, engines off
         self.assertEqual(len(s(ns["T_SHIP_LANDING_3"] + 1.0)), 3)
         self.assertEqual(len(s(ns["T_SHIP_LANDING_2"] + 1.0)), 2)
-        self.assertEqual(len(s(ns["T_SHIP_LANDING_1"] + 0.5)), 1)
         self.assertEqual(s(ns["T_SHIP_CATCH"] + 1.0), [])
 
     def test_catch_lands_the_grid_fins_on_the_sleds(self):
@@ -1831,7 +1830,7 @@ class TestFlight16Film(unittest.TestCase):
         s, heat, tilt = ns["ship_engines_lit"], ns["plasma_heat"], ns["flip_tilt_deg"]
         d0, d1 = ns["T_DEORBIT"]
         self.assertEqual(s(d0 - 1.0), [])                               # coasting after the deploy
-        self.assertEqual(s(d0 + 1.0), [3, 4, 5])                        # deorbit burn on the three vacuum engines
+        self.assertEqual(s(d0 + 1.0), [0])                              # deorbit burn on one Raptor, as on Flight 16
         self.assertEqual(s(d1 + 1.0), [])
         self.assertLess(ns["T_DEPLOY"], d0)
         self.assertLess(d1, ns["T_ENTRY"])
@@ -1873,7 +1872,17 @@ class TestFlight16Film(unittest.TestCase):
         base = ns["ship_catch_base_z"]()
         self.assertAlmostEqual(base + ns["SHIP_PIN_Z"], ns["ARM_Z"] + ns["RAIL_TOP"])
         self.assertGreater(base, ns["MOUNT_H"])
-        t_catch = ns["T_SHIP_CATCH"]
+        # The forward flaps start above the pins, so with the pins on the rails the flaps stand clear over the arms.
+        scene = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
+        flap = float(re.search(r"^FWD_FLAP_Z = \(([\d.]+),", scene, re.M).group(1))
+        self.assertGreater(base + flap, ns["ARM_Z"] + ns["RAIL_TOP"] + 1.0)
+        # The way home ends hanging still on the rails, upright, and never rises on the way down.
+        g, t_catch = ns["glide"], ns["T_SHIP_CATCH"]
+        hs = [g(ns["RETURN_ABOVE"], t_catch - 24 + 0.25 * k) for k in range(97)]
+        self.assertEqual(hs, sorted(hs, reverse=True))
+        self.assertEqual(hs[-1], 0)
+        self.assertEqual(ns["flip_tilt_deg"](t_catch), 0.0)
+        self.assertEqual(g(ns["RETURN_Y"], t_catch), 0)
         self.assertEqual(ns["arm_closure"](t_catch - 6.0, t_catch), 0.0)
         self.assertEqual(ns["arm_closure"](t_catch, t_catch), 1.0)
 
@@ -1884,9 +1893,9 @@ class TestFlight16Film(unittest.TestCase):
         self.assertNotIn("def _puff", plasma_src)                      # no separate blobs or trail puffs
         self.assertIn("def _envelope", plasma_src)
         ss_src = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
-        self.assertIn("box(steel, (0.6, s * (r + 0.35), z_og - 1.0)", ss_src)   # pins on the full-width barrel
         ns = self._ns()
-        self.assertLess(ns["SHIP_PIN_Z"], ns["SHIP_H"] * 0.68)         # below where the nose starts to narrow
+        pin = float(re.search(r"^SHIP_PIN_Z = ([\d.]+)", ss_src, re.M).group(1))
+        self.assertEqual(ns["SHIP_PIN_Z"], pin)                        # the film hangs the ship where the pins are built
         ring = self.SRC[self.SRC.index("lip = mtop - 0.3"):self.SRC.index("for i in range(20):")]
         self.assertNotIn("cap_bottom=True", ring)                       # no discs across the opening
         self.assertNotIn("cap_top=True", ring)
@@ -1924,7 +1933,7 @@ class TestFlight16Film(unittest.TestCase):
         self.assertNotIn("N_PLACEHOLDER_SATS", film)
 
     def test_starlink_deploy_goes_out_in_a_line(self):
-        """All 24 leave one after another and drift apart in a train; nobody overlaps; arrays open after leaving."""
+        """All 24 leave one after another and drift apart in a train at a steady speed; nobody overlaps."""
         import ast
         src = (REPO / "tools/blender/flight16_pez.py").read_text(encoding="utf-8")
         tree = ast.parse(src)
@@ -1940,7 +1949,7 @@ class TestFlight16Film(unittest.TestCase):
         t_end = ns["deploy_duration"]()
         shots = dict((x[0], (x[1], x[2])) for x in self._ns()["SHOTS"])
         t_dep = self._ns()["T_DEPLOY"]
-        self.assertLessEqual(t_dep + t_end, shots["pez_deploy"][1])      # every array is open before the cut
+        self.assertLessEqual(t_dep + t_end, shots["pez_deploy"][1])      # the whole line is out before the cut
         for t in (t_dep + 3.0, t_dep + 10.0, t_end + t_dep):
             out = [ns["deploy_state"](i, t, t_dep) for i in range(n)]
             locs = [s[1] for s in out if s[0]]
@@ -1948,8 +1957,12 @@ class TestFlight16Film(unittest.TestCase):
                 self.assertLess(a[0], b[0])
                 self.assertGreater(b[0] - a[0], ns["SAT"]["d"] + 1.0)  # clear gap: they never merge
         self.assertTrue(all(ns["deploy_state"](i, t_dep + t_end, t_dep)[0] for i in range(n)))  # all 24 out
-        self.assertAlmostEqual(ns["deploy_state"](n - 1, t_dep + t_end, t_dep)[3], 1.0)
-        self.assertEqual(ns["deploy_state"](0, t_dep + 0.5, t_dep)[3], 0.0)  # still folded leaving the slot
+        for i in range(n):                                             # folded, steady speed, on one straight line
+            a, b, c = (ns["deploy_state"](i, t_dep + t_end + dt, t_dep) for dt in (0.0, 1.0, 2.0))
+            self.assertEqual(c[3], 0.0)
+            self.assertAlmostEqual(a[1][0] - b[1][0], ns["DEPLOY"]["speed"])   # never stops, never slows
+            self.assertAlmostEqual(b[1][0] - c[1][0], ns["DEPLOY"]["speed"])
+            self.assertLess(abs(a[1][1]), 0.5)
         # The stack steps down a satellite before the next release, so each one leaves through the slot.
         for j in range(n - 1):
             self.assertAlmostEqual(ns["stack_drop"](t_dep + (j + 1) * gap - 1e-6, t_dep, n), j + 1, places=3)

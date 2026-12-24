@@ -3,8 +3,9 @@ Dec 21, 2026, watched by replay): the water deluge seen from under the pad, igni
 seen from below, clearing the tower, hot staging, the boostback burn (13 engines), the landing burn (13 engines,
 then 5) and the booster catch in the chopsticks. After the booster is caught the ship continues: an orbital shot
 opens the payload door, the Pez dispenser deploys Starlink V3 satellites, then the ship fires its deorbit burn,
-re-enters belly first inside a glowing plasma sheath (tools/blender/flight16_plasma.py), flips to vertical over the
-Gulf, lands on three sea-level Raptors and is caught on the tower's chopsticks.
+re-enters belly first inside a glowing plasma sheath (tools/blender/flight16_plasma.py), relights three
+sea-level Raptors about 1 km up to flip upright, comes down on two and is caught on the tower's chopsticks
+by the pins under its forward flaps.
 
 The ship's plume is six distinct Raptor jets, smaller than Super Heavy's 33-engine column. The orbital door,
 Pez dispenser and Starlink V3 satellites are built in code by tools/blender/flight16_pez.py. Door size,
@@ -50,8 +51,9 @@ BOOSTER_H = ss.VEHICLE["booster_h"]
 SHIP_H = 52.0                              # matches ss.VEHICLE["ship_h"]; kept numeric so tests can exec the constants
 REST_Z = MOUNT_H + 0.6                     # booster bell exits when the stack sits on the mount
 HULL_R = 4.5                               # Super Heavy radius (9 m diameter)
-SHIP_PIN_Z = SHIP_H * 0.68 - 1.0           # catch pins above the ship's base: top of the barrel (build_ship)
-SHIP_CATCH_YAW = math.pi / 2               # pins face the chopsticks, as starship_scene.shot_ship_catch
+SHIP_PIN_Z = 39.6                          # underside of the catch pins above the ship's base, as starship_scene.SHIP_PIN_Z
+SHIP_CATCH_YAW = -math.pi / 2              # a pin over each arm, tiles facing away from the tower (Flights 15 and 16)
+SHIP_FWD_FOLD = 48.0                       # degrees the forward flaps fold back for the landing (read off the catch views)
 TOWER_STEEL = (0.46, 0.46, 0.47)           # bare grey steel, as the tower and arms look in the Booster 23 photos
 
 # --- The catch (Pad 2, V3 booster). Game assumptions shaped by SpaceX's Booster 23 photos and the Flight 16 replay. ---
@@ -68,6 +70,7 @@ TOWER_MODULE = 6.0                         # bay height: the photos show 45-degr
 TOWER_BRACE = (0.64, 0.64, 0.66)           # the tower's girders and diagonals, paler than the arms in the photos
 ARM_Z = TOWER["h"] - 22.0                  # chopsticks' lower chord, just under the crown as in SpaceX's photos
 ARM_X = 6.8                                # each closed arm's centreline, either side of the booster
+SHIP_ARM_X = 6.2                           # the arms close tighter on the ship, whose pins reach out less than the fins
 ARM_HALF = 1.2                             # half-width of an arm's truss; the catch rail runs on its inner top chord
 CHORD_UP = 4.2                             # upper chords above the lower chord (a deep truss, as photographed)
 RAIL_DZ = 4.7                              # catch rail centre above ARM_Z (0.7 m square)
@@ -112,30 +115,43 @@ T_LANDING_13 = 372.0     # landing burn starts on 13 engines
 T_LANDING_5 = 380.0      # then 5 engines for the last seconds (Ram: "13 engines, then 5")
 T_CATCH = 386.0          # booster in the chopsticks (the broadcast shows it held at T+6:31)
 T_SECO = 510.0           # ship engines cut off (overlay milestone; game assumption)
-T_DOOR = 3180.0          # payload door opens in orbit (game assumption, T+ 00:53:00)
-T_DEPLOY = 3240.0        # Pez dispenser starts sliding Starlink V3s out (game assumption)
+T_DOOR = 1700.0          # payload door opens in orbit (deploy began about 29 minutes after liftoff on Flight 16)
+T_DEPLOY = 1760.0        # Pez dispenser starts sliding Starlink V3s out (game assumption)
 GATEWAY_LINKS = False    # signal beams from the satellites (film dressing). Off: Ram asked for just the deploy, no signals (Dec 23)
-T_DEORBIT = (4300.0, 4330.0)  # deorbit burn, tail first, on the three vacuum Raptors (game assumption)
-T_ENTRY = 4920.0         # entry interface, about 120 km up (game assumption)
-T_PLASMA = (4960.0, 5080.0, 5300.0)  # plasma glow starts, peaks, fades (game assumption: peak heating near 70 km)
-T_FLIP = 5435.0          # belly flop to vertical as the sea-level Raptors relight (game assumption)
-FLIP_TAKES = 4.5         # the flip takes this long; the ship ends upright over the tower
+# The ship's return, read off the Flight 16 broadcast's clock and engine display (T+ 21:35:27 to 22:31:22).
+T_DEORBIT = (77727.0, 77737.0)  # deorbit burn: one Raptor for about 10 seconds
+T_ENTRY = 79200.0        # entry interface, about 120 km up (the plasma was already glowing at T+22:07, 91 km up)
+T_PLASMA = (79260.0, 79860.0, 80900.0)  # plasma glow starts, peaks (T+22:11), fades (T+22:28)
+T_FLIP = 81065.0         # belly flop to vertical as the three sea-level Raptors relight, about 1 km up
+FLIP_TAKES = 11.0        # it swings upright, leans past vertical to stop its sideways slide, then stands straight
 BELLY_TILT_DEG = 80.0    # the belly-flop fall: long axis 80 degrees off vertical, belly down (game assumption)
-T_SHIP_LANDING_3 = 5436.0  # ship landing burn on 3 sea-level Raptors (game assumption)
-T_SHIP_LANDING_2 = 5448.0
-T_SHIP_LANDING_1 = 5454.0
-T_SHIP_CATCH = 5460.0    # ship catch pins on the chopsticks (game assumption)
+T_SHIP_LANDING_3 = 81066.0  # landing burn on 3 sea-level Raptors (T+22:31:06)
+T_SHIP_LANDING_2 = 81076.0  # then 2, down into the arms (T+22:31:16)
+T_SHIP_CATCH = 81082.0   # catch pins on the chopsticks, engines off (T+22:31:22)
+
+# The ship's path home: (T+ s, metres of its base above the caught height), (T+ s, metres toward the tower from the
+# catch point) and (T+ s, tilt off vertical in degrees). Heights follow the broadcast's altitude; the slide past the
+# tower and back follows SpaceX's camera under the tower. The numbers between are game assumptions.
+RETURN_ABOVE = [(81058, 1530), (81062, 1235), (81066, 900), (81068, 700), (81070, 520), (81072, 355), (81074, 205),
+                (81076, 88), (81078, 30), (81080, 6), (81082, 0), (81090, 0)]
+RETURN_Y = [(81058, 185), (81066, 150), (81068, 130), (81070, 92), (81072, 48), (81074, 14), (81076, 2), (81078, 0),
+            (81090, 0)]
+RETURN_TILT = [(81058, 80), (81065, 80), (81067, 62), (81069, 22), (81071, -8), (81073, -14), (81076, 0),
+               (81090, 0)]
 
 # Telemetry keyframes (T+ s, km/h) and (T+ s, km). Ascent read off the broadcast (T+18: 252 km/h, 0.5 km;
 # T+2:47 ship 6,159 km/h); the rest are game assumptions of the same shape.
 STACK_SPEED = [(0, 0), (18, 252), (60, 1550), (100, 3300), (140, 5000), (160, 5700)]
 STACK_ALT = [(0, 0), (18, 0.5), (60, 9), (100, 28), (140, 55), (160, 68)]
-SHIP_SPEED = STACK_SPEED + [(167, 6159), (250, 9500), (400, 17000), (510, 27000), (600, 27500),
-                            (3180, 27500), (4300, 27500), (4330, 27100), (4920, 27200), (5080, 22000),
-                            (5200, 9000), (5300, 1600), (5400, 330), (5436, 300), (5448, 280), (5460, 0)]
-SHIP_ALT = STACK_ALT + [(200, 95), (300, 130), (400, 150), (510, 200), (600, 275), (3180, 275), (4300, 275),
-                        (4920, 120), (5080, 72), (5200, 45), (5300, 18), (5400, 2.4), (5436, 0.55), (5448, 0.22),
-                        (5460, 0.08)]
+SHIP_SPEED = STACK_SPEED + [(167, 6159), (250, 9500), (400, 17000), (510, 26515), (600, 26434),
+                            (1700, 26500), (77727, 26500), (77737, 26300), (79200, 26900), (79620, 26903),
+                            (79836, 26613), (79998, 25905), (80160, 24603), (80430, 20408), (80592, 15406),
+                            (80700, 11382), (80862, 3960), (80916, 1653), (80970, 602), (81024, 440), (81046, 400),
+                            (81066, 330), (81070, 270), (81076, 130), (81082, 0)]
+SHIP_ALT = STACK_ALT + [(200, 95), (300, 130), (400, 150), (510, 165), (600, 182), (1700, 275), (77727, 275),
+                        (79200, 120), (79620, 91.4), (79836, 81.6), (79998, 76.3), (80160, 70.3), (80430, 61.7),
+                        (80592, 53.5), (80700, 45.7), (80862, 32.5), (80916, 22.6), (80970, 13.3), (81024, 5.5),
+                        (81046, 3.0), (81066, 1.0), (81070, 0.6), (81076, 0.25), (81082, 0.1)]
 BOOSTER_SPEED = STACK_SPEED + [(168, 5100), (215, 1200), (260, 900), (330, 3300), (372, 1500), (380, 420), (386, 0)]
 BOOSTER_ALT = STACK_ALT + [(190, 88), (230, 98), (260, 92), (330, 35), (372, 2.4), (380, 0.35), (386, 0.1)]
 
@@ -149,14 +165,14 @@ SHOTS = [
     ("boostback", 172.0, 175.5),    # the booster turns back on 13 engines
     ("landing_burn", 377.0, 381.5), # above the tower: 13 engines, then 5
     ("catch", 382.0, 386.0),        # booster into the chopsticks as they close
-    ("ship_orbit", 3176.0, 3184.0), # ship in orbit: payload door opens (placeholder until finished door assets)
-    ("pez_deploy", 3239.0, 3263.0), # all 24 Starlink V3s leave the Pez slot in a line, open their arrays, link to gateways
-    ("deorbit_burn", 4302.0, 4308.0),  # tail first, the three vacuum Raptors fire the deorbit burn
-    ("reentry", 5072.0, 5080.0),    # belly first inside the plasma sheath, the trail streaming behind
-    ("reentry_flapcam", 5100.0, 5104.0),  # onboard view of the aft flap with plasma pouring past its edge
-    ("ship_flip", 5433.0, 5440.0),  # belly flop, then the flip to vertical as the engines relight
-    ("ship_landing", 5448.0, 5454.0),  # ship landing burn over the tower on sea-level Raptors
-    ("ship_catch", 5456.0, 5461.0),    # ship catch pins onto the chopsticks
+    ("ship_orbit", 1696.0, 1704.0), # ship in orbit: payload door opens
+    ("pez_deploy", 1759.0, 1783.0), # all 24 Starlink V3s leave the Pez slot one by one and drift off in a line
+    ("deorbit_burn", 77729.0, 77734.0),  # tail first, one Raptor fires the deorbit burn
+    ("reentry", 79780.0, 79788.0),  # belly first inside the plasma sheath over the Pacific, about 83 km up
+    ("reentry_flapcam", 79996.0, 80002.0),  # onboard view past the aft flap, the glow along the belly, 76 km up
+    ("ship_flip", 81062.0, 81073.5),  # belly flop, three engines relight about 1 km up, the swing to vertical
+    ("ship_landing", 81073.5, 81078.5),  # from the ground: straight down to the open arms, three engines, then two
+    ("ship_catch", 81078.5, 81084.0),  # between the arms as they close, catch pins onto the rails
 ]
 
 
@@ -169,6 +185,27 @@ def lerp_keys(keys, t):
             f = f * f * (3 - 2 * f)            # smooth between keys
             return v0 + (v1 - v0) * f
     return keys[-1][1]
+
+
+def glide(keys, t):
+    """A smooth path through the keys that never stops at one (monotone cubic), for things that move."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+    xs, ys = [k[0] for k in keys], [k[1] for k in keys]
+    i = max(j for j in range(len(xs) - 1) if xs[j] <= t)
+    sl = [(ys[j + 1] - ys[j]) / (xs[j + 1] - xs[j]) for j in range(len(xs) - 1)]
+
+    def slope(j):
+        if j == 0 or j == len(xs) - 1:
+            return sl[0] if j == 0 else sl[-1]
+        a, b = sl[j - 1], sl[j]
+        return 0.0 if a * b <= 0 else 2 * a * b / (a + b)
+    h = xs[i + 1] - xs[i]
+    f = (t - xs[i]) / h
+    return ((2 * f ** 3 - 3 * f ** 2 + 1) * ys[i] + (f ** 3 - 2 * f ** 2 + f) * h * slope(i)
+            + (3 * f ** 2 - 2 * f ** 3) * ys[i + 1] + (f ** 3 - f ** 2) * h * slope(i + 1))
 
 
 def booster_engines_lit(t):
@@ -200,13 +237,11 @@ def ship_engines_lit(t):
     if t < T_SECO:
         return [0, 1, 2, 3, 4, 5]
     if T_DEORBIT[0] <= t < T_DEORBIT[1]:
-        return [3, 4, 5]                         # the vacuum engines, as on an orbital deorbit (game assumption)
+        return [0]                               # one sea-level Raptor, as reported for Flight 16
     if T_SHIP_LANDING_3 <= t < T_SHIP_LANDING_2:
         return [0, 1, 2]
-    if T_SHIP_LANDING_2 <= t < T_SHIP_LANDING_1:
+    if T_SHIP_LANDING_2 <= t < T_SHIP_CATCH:
         return [0, 1]
-    if T_SHIP_LANDING_1 <= t < T_SHIP_CATCH:
-        return [0]
     return []
 
 
@@ -220,13 +255,8 @@ def plasma_heat(t):
 
 
 def flip_tilt_deg(t):
-    """The ship's long axis off vertical: lying on its belly in the fall, then flipped upright with a small overshoot."""
-    if t <= T_FLIP:
-        return BELLY_TILT_DEG
-    f = min(1.0, (t - T_FLIP) / FLIP_TAKES)
-    ease = f * f * (3 - 2 * f)
-    over = 6.0 * math.sin(math.pi * f) * f                # swings a few degrees past vertical, then settles
-    return BELLY_TILT_DEG * (1.0 - ease) - over if f < 1.0 else 0.0
+    """The ship's long axis off vertical: lying on its belly in the fall, then swung upright and a little past."""
+    return glide(RETURN_TILT, t)
 
 
 def liftoff_height(t):
@@ -526,7 +556,7 @@ def box_truss(bm, root, d, L, half, top, drop, n, chord=0.55, web=0.28):
     return pts
 
 
-def build_chopsticks(arm_z, closure):
+def build_chopsticks(arm_z, closure, arm_x=ARM_X):
     """Carriage wrapping the tower at arm_z and Pad 2's two chopsticks, open (closure 0) to closed (1).
     Each arm is a triangular truss: one lower chord, two upper chords and a zigzag web, with a long brace down to
     the carriage. The orange catch rail runs on the inner upper chord with a single catch sled where the grid fin
@@ -552,7 +582,7 @@ def build_chopsticks(arm_z, closure):
     L = root_y - ARM_TIP_Y
     fins = fin_spots()
     for s in (-1, 1):
-        root = Vector((tx + s * ARM_X, root_y, arm_z))
+        root = Vector((tx + s * arm_x, root_y, arm_z))
         d = Vector((s * math.sin(open_a), -math.cos(open_a), 0.0))
         inward = Vector((d.y, -d.x, 0.0)) * s                                    # toward the other arm
         lo = root
@@ -560,7 +590,7 @@ def build_chopsticks(arm_z, closure):
         # Deep at the root, shallow from mid-arm out to the tip, as the arms look in the Booster 23 photos.
         box_truss(st, root, d, L, ARM_HALF, CHORD_UP, lambda f: 5.0 * max(0.0, 1.0 - f / (0.45 * L)) ** 1.3, 12)
         # The long braces under each arm, from the carriage's foot out along the arm, and a gusset between them.
-        foot = Vector((tx + s * ARM_X, root_y + 0.6, arm_z - 13.5))
+        foot = Vector((tx + s * arm_x, root_y + 0.6, arm_z - 13.5))
         for off in (-ARM_HALF, ARM_HALF):
             o = inward * off
             ss.beam(st, foot + o, lo + o + d * (L * 0.5), 0.9)
@@ -580,7 +610,7 @@ def build_chopsticks(arm_z, closure):
         ss.box(sled, p, (1.1, 2.8, SLED_H), Matrix.Rotation(math.atan2(d.y, d.x) - math.pi / 2, 3, "Z"))
         # Telescopic pusher beside the booster's widest point, out when the arms are shut.
         pb = up_in + d * (root_y + 1.5) + Vector((0, 0, -1.6))
-        ss.beam(st, pb, pb + inward * (0.4 + (ARM_X - ARM_HALF - HULL_R - 0.5) * closure), 0.45)
+        ss.beam(st, pb, pb + inward * (0.4 + max(0.0, arm_x - ARM_HALF - HULL_R - 0.5) * closure), 0.45)
     steel = ss.mat_metal("TowerSteel", TOWER_STEEL, 0.45, 0.8)
     return [ss.new_obj("Chopsticks", st, steel, smooth=False),
             ss.new_obj("CatchRails", rail, ss.mat_metal("CatchRail", (0.75, 0.38, 0.12), 0.55, 0.2), smooth=False),
@@ -720,13 +750,24 @@ def tint_methalox():
                         e.color = (0.85, 0.35, 0.62, 1)
                     elif p < 0.9:
                         e.color = (1.0, 0.72, 0.62, 1)
+                    else:
+                        e.color = (1.0, 0.80, 0.78, 1)
+        m["methalox"] = True
+    m = bpy.data.materials.get("ShipPlumeVolumeAir")          # the ship's landing flame: white, then violet and pink
+    if m and not m.get("methalox"):
+        for n in m.node_tree.nodes:
+            if n.type == "VALTORGB":
+                for e, c in zip(n.color_ramp.elements, ((0.85, 0.30, 0.38), (0.78, 0.36, 0.80), (0.55, 0.42, 1.0),
+                                                        (0.92, 0.88, 1.0))):
+                    e.color = (*c, 1)
         m["methalox"] = True
 
 
 class Stack:
     """Booster and ship under their own roots, each with plume sets that the film switches per frame."""
 
-    def __init__(self, sea_level=True, booster_len=60.0, ship_len=40.0, light_scale=1.0, ship_sea_level=None):
+    def __init__(self, sea_level=True, booster_len=60.0, ship_len=40.0, light_scale=1.0, ship_sea_level=None,
+                 fwd_fold=0.0):
         self.root = bpy.data.objects.new("Stack", None)
         bpy.context.collection.objects.link(self.root)
         self.booster_root = bpy.data.objects.new("BoosterRoot", None)
@@ -735,7 +776,7 @@ class Stack:
             bpy.context.collection.objects.link(o)
             o.parent = self.root
         ss.build_booster(base=(0, 0, 0), fin_angles_deg=FIN_ANGLES_DEG).parent = self.booster_root
-        ss.build_ship(base=(0, 0, 0)).parent = self.ship_root
+        ss.build_ship(base=(0, 0, 0), fwd_fold_deg=fwd_fold).parent = self.ship_root
         self.ship_root.location = (0, 0, BOOSTER_H)
         lay = ss.booster_layout()
         self.booster_sets = {}
@@ -800,8 +841,8 @@ def hide_ship(stack):
 
 
 # --- Shots ------------------------------------------------------------------------------------------------------------
-def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=sky.PAD_SUN):
-    sky.pad_world(*sun)
+def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=sky.PAD_SUN, clouds=False):
+    sky.pad_world(*sun, clouds=clouds)
     pad_ground()
     build_pad2()
     build_tower2()
@@ -821,6 +862,20 @@ def track(pos, target, lens, fstop=0.0):
     return cam
 
 
+def use_gpu(sc):
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("METAL", "OPTIX", "CUDA", "HIP"):
+        try:
+            prefs.compute_device_type = kind
+            break
+        except TypeError:
+            continue
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = d.type != "CPU"       # GPU alone: sharing frames with the CPU crashed Cycles' light sampling (5.3.1)
+    sc.device = "GPU"
+
+
 def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1):
     meta = []
     for name, t0, t1 in SHOTS:
@@ -838,17 +893,7 @@ def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1)
             sc.max_bounces, sc.diffuse_bounces, sc.glossy_bounces = 4, 2, 2
             sc.transmission_bounces, sc.transparent_max_bounces, sc.volume_bounces = 2, 6, 0
         if gpu:
-            prefs = bpy.context.preferences.addons["cycles"].preferences
-            for kind in ("METAL", "OPTIX", "CUDA", "HIP"):
-                try:
-                    prefs.compute_device_type = kind
-                    break
-                except TypeError:
-                    continue
-            prefs.get_devices()
-            for d in prefs.devices:
-                d.use = True
-            sc.device = "GPU"
+            use_gpu(sc)
         if oidn:
             sc.use_denoising = True
             sc.denoiser = "OPENIMAGEDENOISE"
@@ -887,6 +932,7 @@ def telemetry(t):
 
 def _noise_w(t, speed_steam=0.15, speed_plume=1.5):
     for name, speed in (("Steam", speed_steam), ("PlumeVolume", speed_plume), ("ShipPlumeVolume", speed_plume),
+                        ("ShipPlumeVolumeAir", 4.0),
                         ("DelugeMist", 0.4)):
         m = bpy.data.materials.get(name)
         if m and "noise_node" in m:
@@ -984,7 +1030,7 @@ def shot_clear_tower():
     return pose
 
 
-def high_world(alt_m, sun_el=25, sun_az=120, down=(0.0, 0.0, -1.0), seed=0.0):
+def high_world(alt_m, sun_el=sky.PAD_SUN[0], sun_az=sky.PAD_SUN[1], down=(0.0, 0.0, -1.0), seed=0.0):
     """Sky and Earth for a vehicle alt_m up (ascent, hot staging, boostback, re-entry): the sky darkens with altitude,
     the limb glows on the sun's side and fades on the far side, and the Earth below is a true-size curved cap
     (flight16_sky.altitude_world). Ram's v2 notes, Dec 23, 2026."""
@@ -1019,7 +1065,7 @@ def shot_hot_staging():
 
 def shot_ship_ascent():
     """Ship pulling away after hot staging, six distinct Raptor jets, booster falling behind."""
-    high_world(72000, 22, 140)
+    high_world(72000)
     stack = Stack(sea_level=False, booster_len=50.0, ship_len=22.0, ship_sea_level=False)
 
     def pose(t):
@@ -1038,7 +1084,7 @@ def shot_ship_ascent():
 
 
 def shot_boostback():
-    high_world(90000, 20, 200)
+    high_world(90000)
     stack = Stack(sea_level=False, booster_len=120.0)
     stack.ship_root.hide_render = True
     for o in stack.ship_root.children_recursive:
@@ -1148,7 +1194,7 @@ DEPLOY_DOWN = (-0.46, 0.18, -0.87)   # toward the Earth's centre in the deploy s
 
 
 def shot_pez_deploy():
-    """All 24 Starlink V3s leave the Pez slot one after another, drift out in a line and open their arrays.
+    """All 24 Starlink V3s leave the Pez slot one after another, keep going, so they draw a straight line away from the ship.
     Sat size, stack count and deploy timing are ASSUMED (flight16_pez).
 
     Background (Ram's v2 note): only the black of the sky, with Starship and the light from the satellites. No Earth
@@ -1183,8 +1229,8 @@ def shot_pez_deploy():
         k = min(1.0, max(0.0, (t - T_DEPLOY - 1.0) / (0.6 * span)))
         k = k * k * (3.0 - 2.0 * k)
         lerp = lambda a, b: tuple(x + (y - x) * k for x, y in zip(a, b))
-        track(lerp((-30.0, -36.0, 36.0), (-58.0, -150.0, 58.0)), lerp((-8.0, 0.0, 31.0), (-66.0, 0.0, 30.0)),
-              28.0 - 4.0 * k)
+        track(lerp((-30.0, -36.0, 36.0), (-150.0, -140.0, 66.0)), lerp((-8.0, 0.0, 31.0), (-84.0, 0.0, 31.0)),
+              28.0 - 8.0 * k)
     pose.pez_hardware = hardware
     pose.pez_sats = sats
     return pose
@@ -1201,13 +1247,13 @@ def orient(ob, nose, belly):
 
 def return_world(alt_m, down=(0.0, 0.0, -1.0), sun_from=(0.3, 0.9, 0.15), seed=3.4):
     """The sky and the Earth from above for the deorbit and re-entry shots (flight16_sky.altitude_world): black sky,
-    thin limb, the Gulf coast below once the ship is low enough to see it."""
+    thin limb, and below it the open Pacific, where Flight 16 came through its plasma."""
     sky.altitude_world(alt_m, sun_from, down=down, seed=seed,
-                       coast_x=sky.GULF_COAST_X if alt_m < 150000.0 else None)
+                       coast_x=None)
 
 
 def shot_deorbit_burn():
-    """Tail first in orbit, the three vacuum Raptors fire the deorbit burn; the Earth below, the sky black."""
+    """Tail first in orbit, one Raptor fires the deorbit burn; the Earth below, the sky black."""
     return_world(275e3, down=(0.0, 0.10, -1.0), sun_from=(0.55, -0.35, 0.30))
     stack = Stack(sea_level=False, ship_len=22.0, ship_sea_level=False)
     hide_booster(stack)
@@ -1221,9 +1267,12 @@ def shot_deorbit_burn():
         stack.show(None, ship_key(t), 1.0)
         _noise_w(t)
         k = (t - SHOTS_T0["deorbit_burn"]) / 6.0
-        # From behind and to the side: the three big vacuum bells firing, the hull stretching away toward the nose.
+        # From behind and to the side: the one lit engine among the six bells, the hull stretching away toward the nose.
         track((-48.0 + 8.0 * k, 36.0 - 6.0 * k, 10.0 - 2.0 * k), (0.0, -12.0, -1.0), 26.0)
     return pose
+
+
+RETURN_SUN = (-0.45, 0.62, 0.64)         # mid-morning over the Pacific: the sea and clouds below are in full daylight
 
 
 def _entry_pose(stack, aoa=plasma.ENTRY_AOA_DEG):
@@ -1237,8 +1286,8 @@ def _entry_pose(stack, aoa=plasma.ENTRY_AOA_DEG):
 
 
 def shot_reentry():
-    """Belly first at about 70 km: the plasma sheath outlines the tiled side and a glowing trail streams behind."""
-    return_world(72e3, sun_from=(0.25, 0.95, 0.04))
+    """Belly first at about 83 km: the plasma sheath outlines the tiled side and a glowing trail streams behind."""
+    return_world(83e3, sun_from=RETURN_SUN)
     stack = Stack(sea_level=False, ship_len=16.0, ship_sea_level=False)
     hide_booster(stack)
     centre = _entry_pose(stack)
@@ -1248,7 +1297,7 @@ def shot_reentry():
     def pose(t):
         hide_booster(stack)
         stack.show(None, None, 1.0)
-        plasma.set_plasma(glow, plasma_heat(t), t)
+        plasma.set_plasma(glow, plasma_heat(t), t, sheath=0.0, glow=0.42, light=1.2e3)
         k = (t - SHOTS_T0["reentry"]) / 8.0
         jit = Vector((0.0, 0.35 * math.sin(23.0 * t), 0.3 * math.sin(31.0 * t + 1.0)))   # buffeting chase camera
         # A chase view from the side and a little behind and above: the ship, its sheath and the trail across frame.
@@ -1258,22 +1307,14 @@ def shot_reentry():
 
 
 def shot_reentry_flapcam():
-    """Onboard camera above the aft flap's hinge looking out along the flap, plasma pouring past its edge."""
-    return_world(66e3, sun_from=(0.25, 0.95, 0.04))
+    """Onboard camera on the ship's side looking aft, as on the Flight 16 broadcast: the dark hull across the top of
+    the frame, the aft flap beyond it, the glow pouring off the belly and the blue, cloudy Pacific far below."""
+    return_world(76e3, sun_from=RETURN_SUN)
     stack = Stack(sea_level=False, ship_len=16.0, ship_sea_level=False)
     hide_booster(stack)
     _entry_pose(stack)
-    glow = plasma.build_plasma(stack.ship_root, clear=((-2.0, -5.3, 20.6), 3.0))   # no glow on the lens
-    # The plasma's orange light spilling round the flap's edge onto the face the camera sees, so the flap reads
-    # clearly against the dark sky (Ram, Dec 24, 2026: "Brighten the flap shot").
-    spill = bpy.data.objects.new("FlapSpill", bpy.data.lights.new("FlapSpill", "AREA"))
-    spill.data.shape, spill.data.size, spill.data.size_y = "RECTANGLE", 6.0, 14.0
-    spill.data.color = (1.0, 0.55, 0.32)
-    bpy.context.collection.objects.link(spill)
-    spill.parent = stack.ship_root
-    spill.location = (-5.5, -8.5, 11.0)
-    spill.rotation_euler = (Vector((0.0, -6.5, 9.0)) - Vector(spill.location)).to_track_quat("-Z", "Y").to_euler()
-    ss.setp(spill, "visible_camera", False)
+    cam_at, aim_at = Vector(FLAPCAM[0]), Vector(FLAPCAM[1])
+    glow = plasma.build_plasma(stack.ship_root, clear=(tuple(cam_at), 2.0))         # no glow on the lens
     bpy.context.view_layer.update()
     mw = stack.ship_root.matrix_world.copy()
 
@@ -1281,98 +1322,94 @@ def shot_reentry_flapcam():
         hide_booster(stack)
         stack.show(None, None, 1.0)
         heat = plasma_heat(t)
-        plasma.set_plasma(glow, heat, t, sheath=0.0, glow=0.9, light=6.0e3)   # lit by the plasma
-        spill.data.energy = 2500.0 * heat
-        shake = 0.04 * math.sin(41.0 * t) + 0.03 * math.sin(67.0 * t + 0.5)
-        cam_local = Vector((-2.0, -5.3 + shake, 20.6))
-        aim_local = Vector((1.6, -10.5, 8.0 + 3.0 * shake))
-        cam = track(tuple(mw @ cam_local), tuple(mw @ aim_local), 14.0)
-        # Roll with the ship, as a camera bolted to the hull does: looking out along the flap past its edge.
-        up = (mw.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()        # the nose is "up" in frame
-        fwd = (mw @ aim_local - mw @ cam_local).normalized()
-        cam.rotation_euler = Matrix((fwd.cross(up).normalized(), fwd.cross(up).normalized().cross(fwd),
-                                     -fwd)).transposed().to_euler()
+        plasma.set_plasma(glow, heat, t, sheath=0.0, glow=0.42, light=1.8e3)
+        shake = Vector((0.03 * math.sin(41.0 * t), 0.03 * math.sin(67.0 * t + 0.5), 0.0))
+        cam = track(tuple(mw @ (cam_at + shake)), tuple(mw @ aim_at), 13.0)
+        # Bolted to the leeward side, looking down past the hull's flank: the hull is up in the frame, the Earth beyond.
+        up = (mw.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
+        fwd = (mw @ aim_at - mw @ cam_at).normalized()
+        right = fwd.cross(up).normalized()
+        cam.rotation_euler = Matrix((right, right.cross(fwd), -fwd)).transposed().to_euler()
     return pose
 
 
-def shot_ship_flip():
-    """Falling on its belly over the Gulf toward the tower, then the flip to vertical as three Raptors relight."""
-    pad_set(closure=0.0, qd=0.0, sun=sky.SHIP_SUN)    # the same sky as the landing and the catch
-    stack = Stack(booster_len=40.0, ship_len=16.0, ship_sea_level=True)
+FLAPCAM = ((-5.2, -6.4, 21.0), (4.0, -7.4, 16.5))   # the onboard camera and what it looks at, in the ship's frame
+
+
+def pose_return(stack, t):
+    """Put the ship on its way home at time t (RETURN_ABOVE, RETURN_Y, RETURN_TILT). Returns its middle."""
+    tilt = math.radians(flip_tilt_deg(t))
+    # Belly down with the nose away from the tower, then up to vertical; the ship turns about its middle.
+    stack.ship_root.rotation_euler = (0.0, tilt, SHIP_CATCH_YAW)
+    centre = Vector((0.0, glide(RETURN_Y, t), ship_catch_base_z(glide(RETURN_ABOVE, t)) + SHIP_H / 2))
+    # local +Z after the tilt and the yaw
+    up = Matrix.Rotation(SHIP_CATCH_YAW, 3, "Z") @ Matrix.Rotation(tilt, 3, "Y") @ Vector((0.0, 0.0, 1.0))
+    stack.ship_root.location = tuple(centre - up * (SHIP_H / 2))
+    return centre
+
+
+def return_stack():
+    stack = Stack(booster_len=40.0, ship_len=40.0, ship_sea_level=True, fwd_fold=SHIP_FWD_FOLD)
     hide_booster(stack)
+    return stack
+
+
+def shot_ship_flip():
+    """Falling on its belly, then three Raptors relight about 1 km up and swing the ship upright."""
+    pad_set(closure=0.0, qd=0.0, sun=sky.SHIP_SUN, clouds=sky.SHIP_CLOUDS)
+    stack = return_stack()
 
     def pose(t):
         hide_booster(stack)
-        u = min(1.0, max(0.0, (t - SHOTS_T0["ship_flip"]) / 7.0))
-        above = 520.0 - 290.0 * u                      # metres above the catch height (game-assumption profile)
-        centre = Vector((0.0, -210.0 * (1.0 - u) - 30.0, ship_catch_base_z(above) + SHIP_H / 2))
-        tilt = math.radians(flip_tilt_deg(t))
-        # Belly down with the nose toward the tower, then up to vertical; the pivot is the ship's middle.
-        stack.ship_root.rotation_euler = (0.0, tilt, SHIP_CATCH_YAW)
-        bpy.context.view_layer.update()
-        mid = stack.ship_root.matrix_world.to_3x3() @ Vector((0.0, 0.0, SHIP_H / 2))
-        stack.ship_root.location = tuple(centre - mid)
+        c = pose_return(stack, t)
         stack.show(None, ship_key(t), 1.0)
         _noise_w(t)
-        # A chase view beside the ship, looking down past it at the ground: the belly flop, then the flip.
-        track(tuple(centre + Vector((-120.0, -110.0, 25.0))), tuple(centre + Vector((0.0, 0.0, -10.0))), 26.0)
+        # A chase view square to the swing, a little above the ship, the flats and lagoons inland behind it.
+        track((c.x + 150.0, c.y - 78.0, c.z + 34.0), (c.x, c.y, c.z - 13.0), 32.0)
     return pose
 
 
 def shot_ship_landing():
-    """Ship descending over the tower on sea-level Raptors after the orbital deploy. Booster already destacked."""
-    pad_set(closure=0.0, qd=0.0, sun=sky.SHIP_SUN)
-    stack = Stack(booster_len=40.0, ship_len=16.0, ship_sea_level=True)
-    hide_booster(stack)
-    stack.ship_root.rotation_euler.z = SHIP_CATCH_YAW
-    steam = build_trench_steam()
+    """From the ground beside the pad: the ship comes straight down to the open arms, three engines, then two."""
+    pad_set(closure=0.0, qd=0.0, sun=sky.SHIP_SUN, clouds=sky.SHIP_CLOUDS)
+    stack = return_stack()
 
     def pose(t):
         hide_booster(stack)
-        if t < T_SHIP_LANDING_2:
-            z = ship_catch_base_z(90.0 * ((T_SHIP_LANDING_2 - t) / 12.0) ** 1.4 + 28.0)
-        else:
-            z = ship_catch_base_z(28.0 * ((T_SHIP_CATCH - t) / (T_SHIP_CATCH - T_SHIP_LANDING_2)) ** 1.4)
-        stack.ship_root.location = (0.0, 0.0, z)
+        c = pose_return(stack, t)
         stack.show(None, ship_key(t), 1.0)
         hide_booster(stack)
-        _grow_steam(steam, t, T_SHIP_LANDING_3)
         _noise_w(t)
-        # From above and behind the ship, looking down past it at the tower, the beach and the Gulf out to the
-        # horizon: the Earth seen from above as the ship comes in (Ram's v2 notes, Dec 23, 2026).
-        track((-110.0, -80.0, z + 60.0), (0.0, 0.0, z + 22.0), 20.0)
+        z = max(ARM_Z + 6.0, 0.55 * c.z + 0.45 * ARM_Z)
+        track((-215.0, -170.0, APRON_Z + 4.0), (4.0, 6.0, z), 24.0)
     return pose
 
 
 def shot_ship_catch():
-    """Ship catch pins settle onto the closed chopsticks. Same tower as the booster catch, booster already destacked."""
-    sky.pad_world(*sky.SHIP_SUN)
+    """The ship comes down between the arms as they close; its catch pins settle onto the rails, flaps above them."""
+    sky.pad_world(*sky.SHIP_SUN, clouds=sky.SHIP_CLOUDS)
     pad_ground()
     build_pad2()
     build_tower2()
     build_ship_qd(0.0)
-    stack = Stack(booster_len=40.0, ship_len=14.0, ship_sea_level=True)
-    hide_booster(stack)
-    stack.ship_root.rotation_euler.z = SHIP_CATCH_YAW
+    stack = return_stack()
     arm_z = ARM_Z
-    steam = build_trench_steam()
     state = {"arms": []}
 
     def pose(t):
         hide_booster(stack)
-        z = ship_catch_base_z(28.0 * max(0.0, (T_SHIP_CATCH - t) / (T_SHIP_CATCH - T_SHIP_LANDING_2)) ** 1.4)
-        stack.ship_root.location = (0.0, 0.0, z)
+        pose_return(stack, t)
         stack.show(None, ship_key(t), 1.0)
         hide_booster(stack)
-        closure = arm_closure(t, T_SHIP_CATCH)
+        closure = arm_closure(t, T_SHIP_CATCH + 1.0)
         for o in state["arms"]:
             bpy.data.objects.remove(o, do_unlink=True)
-        state["arms"] = build_chopsticks(arm_z, closure)
-        _grow_steam(steam, t, T_SHIP_LANDING_3)
+        state["arms"] = build_chopsticks(arm_z, closure, SHIP_ARM_X)
         _noise_w(t)
-        # Frame the whole ship: nose above the rails, body hanging between the tower and the arms.
-        k = min(1.0, max(0.0, (t - (T_SHIP_CATCH - 4.0)) / 4.0))
-        track((-110.0, -78.0, arm_z - 18.0 + 6.0 * k), (0.0, 0.0, z + 26.0), 30.0)
+        # From just above the arms, closing in on the pins, the flaps and the nose standing clear over the rails.
+        k = min(1.0, max(0.0, (t - (T_SHIP_CATCH - 3.5)) / 4.5))
+        k = k * k * (3.0 - 2.0 * k)
+        track((-92.0 + 66.0 * k, -88.0 + 6.0 * k, arm_z + 24.0 - 4.0 * k), (0.0, 1.0, arm_z - 1.0 + 7.5 * k), 30.0 + 8.0 * k)
     return pose
 
 
@@ -1386,25 +1423,31 @@ SHOTS_T0 = {name: t0 for name, t0, _ in SHOTS}
 
 
 def stills(out: Path, res, samples, names, gpu=False, oidn=False):
-    """One frame of each named shot at its most telling moment, e.g. for 4K stills."""
+    """One frame of each named shot at its most telling moment, e.g. for 4K stills. name@T asks for mission time T."""
     moments = {"deluge": -3.2, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 161.0, "ship_ascent": 165.5,
-               "boostback": 173.5, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 3182.0, "pez_deploy": 3258.0,
-               "deorbit_burn": 4305.0, "reentry": 5078.0, "reentry_flapcam": 5102.0, "ship_flip": 5437.5,
-               "ship_landing": 5451.0, "ship_catch": 5460.0}
+               "boostback": 173.5, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 1702.0, "pez_deploy": 1776.0,
+               "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,
+               "ship_landing": 81076.5, "ship_catch": 81083.5}
     out.mkdir(parents=True, exist_ok=True)
-    for name in names:
-        ss.clear()
-        pose = SHOT_BUILDERS[name]()
+    built = None
+    for item in names:
+        name, _, when = item.partition("@")
+        t, item = float(when) if when else moments[name], item.replace("@", "_")
+        if name != built:
+            ss.clear()
+            pose, built = SHOT_BUILDERS[name](), name
         ss.setup_render(res, samples)
         bpy.context.scene.view_settings.exposure = EXPOSURE.get(name, -0.4)
         ss.setp(bpy.context.scene.cycles, "volume_step_rate", 6.0)
         if oidn:
             bpy.context.scene.cycles.use_denoising = True
-        pose(moments[name])
-        bpy.context.scene.render.filepath = str((out / f"{name}.png").resolve())
+        if gpu:
+            use_gpu(bpy.context.scene.cycles)
+        pose(t)
+        bpy.context.scene.render.filepath = str((out / f"{item}.png").resolve())
         bpy.ops.render.render(write_still=True)
-        (out / f"{name}.json").write_text(json.dumps(telemetry(moments[name])))
-        print(f"= {out / name}.png", flush=True)
+        (out / f"{item}.json").write_text(json.dumps(telemetry(t)))
+        print(f"= {out / item}.png", flush=True)
 
 
 def main(argv):

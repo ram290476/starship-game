@@ -594,12 +594,23 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
     return root
 
 
+NOSE_BLUNT = 1.3                          # m the rounded tip stands below the nose curve's own point (catch views)
+SHIP_PIN_Z = 39.6                       # underside of the ship's catch pins above its base
+FWD_FLAP_Z = (41.2, 49.6)               # the forward flaps' root, bottom and top: just above the catch pins
+
+
 def ogive_r(z, r, h, z_start):
     if z <= z_start:
         return r
-    length = h - z_start
-    x = min(z - z_start, length)
-    rho = (r * r + length * length) / (2 * r)
+    # A tangent ogive whose point would lie NOSE_BLUNT above the real tip, closed by the sphere that touches it
+    # smoothly and tops out at h: the flight photos show a rounded nose, not a needle.
+    top = h - z_start
+    length = top + NOSE_BLUNT
+    rho = (r * r + length * length) / (2 * r)              # the ogive's arc, centred rho - r beyond the axis
+    cap = (top * top + (rho - r) ** 2 - rho * rho) / (2 * (top - rho))
+    x = min(z - z_start, top)
+    if x > (top - cap) * rho / (rho - cap):                # above where the arc and the sphere touch
+        return max(0.06, math.sqrt(max(0.0, cap * cap - (x - (top - cap)) ** 2)))
     return max(0.06, math.sqrt(max(0.0, rho * rho - x * x)) + r - rho)
 
 # --- Heat-shield tiles -------------------------------------------------------------------------------------------
@@ -754,8 +765,9 @@ def tile_ship_body(bm, layer, rnd, r, h, z_og, z0):
 
     v = z_tip
     ring = 0
-    while radius(v + t["tip_row"]) > 0.22:
-        v1 = v + t["tip_row"]
+    while radius(v) > 0.25:
+        slope = (radius(v) - radius(v + 0.02)) / 0.02
+        v1 = min(h - 0.004, v + t["tip_row"] / math.sqrt(1.0 + slope * slope))   # rows of even width over the round tip
         n = max(3, int(round(math.pi * radius(v) / 0.3)))
         stagger = 0.5 if ring % 2 else 0.0
         for i in range(n):
@@ -769,7 +781,9 @@ def tile_ship_body(bm, layer, rnd, r, h, z_og, z0):
         v, ring = v1, ring + 1
 
 
-def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
+def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
+    """The ship. fwd_fold_deg folds the forward flaps back toward the leeward side about their hinges (0 = spread),
+    as they are stowed for the tower catch."""
     r = VEHICLE["diameter"] / 2
     h = VEHICLE["ship_h"]
     z_skirt = 0.9                         # sea-level bells hang ~0.9 m below the aft skirt
@@ -779,7 +793,8 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
     shade = heat.faces.layers.float.new("tile_shade")
     import random as _random
     rnd = _random.Random(42)
-    zs = [z_skirt] + [z_og + (h - z_og) * k / 24 for k in range(25)]
+    zs = [z_skirt] + [z_og + (h - z_og) * k / 24 for k in range(23)]
+    zs += [h - (h - zs[-1]) * (1 - k / 12) ** 2 for k in range(1, 13)]      # closer rings round the blunt tip
     prof = [(ogive_r(z, r, h, z_og), z) for z in zs]
     # Leeward half stainless, windward half tiled: build both halves as half-lathes.
     for half, bm in ((0, steel), (1, tiles)):
@@ -811,15 +826,24 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
     # nose and further round toward the leeward side, 140 degrees apart. Shapes after the X Pulse ship teardown
     # (Dec 23, 2026): the aft flaps are long, thin plates about 17 m long down the lower body, and the forward
     # flaps slim and swept back along the nose.
-    def flap(phi, outline, thick):
+    def flap(phi, outline, thick, fold=None):
         dvec = Vector((math.cos(phi), math.sin(phi), 0.0))
         tvec = Vector((-math.sin(phi), math.cos(phi), 0.0))
         wind = tvec if tvec.x > 0 else -tvec
+        put, wind_f = (lambda p: p), wind
+        if fold:                                  # ((radius, z) of the hinge's two ends, degrees toward leeward)
+            (ra, za), (rb, zb), deg = fold
+            h0, h1 = dvec * ra + Vector((0, 0, za)), dvec * rb + Vector((0, 0, zb))
+            axis = (h1 - h0).normalized()
+            rot = Matrix.Rotation(math.radians(deg), 3, axis)
+            if (rot @ dvec).x > dvec.x:           # leeward is -X
+                rot = Matrix.Rotation(-math.radians(deg), 3, axis)
+            put, wind_f = (lambda p: h0 + rot @ (p - h0)), rot @ wind
         tile_flap(heat, shade, rnd, outline,
-                  lambda u, z: (dvec * u + Vector((0, 0, z)) + wind * (thick / 2), wind))
+                  lambda u, z: (put(dvec * u + Vector((0, 0, z)) + wind * (thick / 2)), wind_f))
         for bm_, o0, o1 in ((tiles, 0.0, thick / 2), (steel, -thick / 2, 0.0)):
-            top = [bm_.verts.new(dvec * u + Vector((0, 0, z)) + wind * o1) for (u, z) in outline]
-            bot = [bm_.verts.new(dvec * u + Vector((0, 0, z)) + wind * o0) for (u, z) in outline]
+            top = [bm_.verts.new(put(dvec * u + Vector((0, 0, z)) + wind * o1)) for (u, z) in outline]
+            bot = [bm_.verts.new(put(dvec * u + Vector((0, 0, z)) + wind * o0)) for (u, z) in outline]
             bm_.faces.new(top)
             bm_.faces.new(list(reversed(bot)))
             for i in range(len(outline)):
@@ -828,22 +852,27 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0):
 
     aft = [(r + 0.1, 1.0), (r + 2.3, 1.05), (r + 2.8, 1.5), (r + 2.8, 11.5), (r + 2.4, 13.8), (r + 1.2, 16.4),
            (r + 0.1, 18.1)]
-    fz0, fz1 = h - 17.5, h - 6.5
+    fz0, fz1 = FWD_FLAP_Z
     root = [(ogive_r(fz1 - (fz1 - fz0) * k / 8, r, h, z_og) + 0.08, fz1 - (fz1 - fz0) * k / 8) for k in range(9)]
     r0 = root[-1][0]
-    fwd = [root[-1], (r0 + 1.3, fz0 + 0.3), (r0 + 1.9, fz0 + 1.2), (r0 + 1.75, fz0 + 5.5),
-           (r0 + 1.0, fz0 + 9.2)] + root[:-1]
+    # A tall trapezoid: square lower edge, upright outer edge, long swept leading edge up the nose (Flight 15 and 16
+    # catch close-ups).
+    fwd = [root[-1], (r0 + 2.2, fz0 + 0.05), (r0 + 2.55, fz0 + 0.5), (r0 + 2.35, fz0 + 2.9),
+           (r0 + 0.2, fz0 + 6.9)] + root[:-1]
+    fold = (root[-1], root[0], fwd_fold_deg) if fwd_fold_deg else None
     for s in (-1, 1):
         flap(s * math.pi / 2, aft, 0.4)
-        flap(s * math.radians(110.0), list(reversed(fwd)) if s < 0 else fwd, 0.35)
+        flap(s * math.radians(110.0), list(reversed(fwd)) if s < 0 else fwd, 0.35, fold)
         a_cov = s * math.radians(98.0)                                    # aft flap hinge fairing, leeward
         box(steel, (math.cos(a_cov) * (r + 0.25), math.sin(a_cov) * (r + 0.25), 9.5), (0.5, 1.1, 17.0),
             Matrix.Rotation(a_cov, 3, "Z"))
         box(steel, (math.cos(a_cov) * (r + 0.35), math.sin(a_cov) * (r + 0.35), 19.0), (0.7, 2.0, 2.6),
             Matrix.Rotation(a_cov, 3, "Z"))                               # aft flap actuator housing
-        # Catch pins at the top of the barrel, just under the forward flaps, where the hull is still full width
-        # (higher up the nose narrows and they would stand off the hull).
-        box(steel, (0.6, s * (r + 0.35), z_og - 1.0), (0.8, 0.9, 0.6))
+        # Catch pins: stout lugs standing out from each side of the hull just under the forward flaps. The ship hangs
+        # from their undersides on the chopsticks' rails, with the flaps and the nose above the arms.
+        rp = ogive_r(SHIP_PIN_Z + 0.35, r, h, z_og)
+        box(hw, (0.0, s * (rp + 0.45), SHIP_PIN_Z + 0.35), (0.95, 1.7, 0.7))
+        box(steel, (0.0, s * (rp - 0.02), SHIP_PIN_Z + 0.35), (2.2, 0.3, 1.6))    # doubler plate on the hull
     # Raceway: the conduit running up the leeward side, and the payload door, as in the teardown.
     a_rw = math.radians(-145.0)
     box(steel, (math.cos(a_rw) * (r + 0.18), math.sin(a_rw) * (r + 0.18), (3.0 + z_og) / 2),
@@ -1043,7 +1072,7 @@ def build_plume(vehicle_base, engines, length, throttle=1.0, sea_level=True):
           cap_bottom=True, cap_top=True)
     bmesh.ops.recalc_face_normals(env_bm, faces=env_bm.faces[:])
     objs = [new_obj("PlumeCores", core_bm, mat_emit("PlumeCore", (1.0, 0.88, 0.70), 45 * throttle, soft=0.35)),
-            new_obj("PlumeEnvelope", env_bm, mat_plume_volume("PlumeVolume", 0.9 * throttle), False)]
+            new_obj("PlumeEnvelope", env_bm, mat_plume_volume("PlumeVolume", 0.38 * throttle, smoke=0.005), False)]
     if sea_level:
         objs.append(new_obj("MachDiamonds", diamond_bm, mat_emit("Diamond", (1.0, 0.85, 0.6), 160 * throttle)))
     # The plume lights everything around it.
@@ -1068,7 +1097,7 @@ def ship_plume_metrics(engines, length, sea_level=False):
     for e in engines:
         vac = bool(e[2]) if len(e) > 2 else False
         if sea_level:
-            r0, r1, jet_len = (0.95, 1.12, min(length, 16.0)) if vac else (0.48, 0.62, min(length * 0.85, 13.0))
+            r0, r1, jet_len = (0.95, 1.12, min(length, 16.0)) if vac else (0.52, 1.25, min(length * 0.85, 34.0))
         elif vac:
             r0, r1, jet_len = 0.92, 1.12, min(length, 22.0)
         else:
@@ -1090,7 +1119,10 @@ def build_ship_plume(vehicle_base, engines, length, throttle=1.0, sea_level=Fals
     bx, by, bz = vehicle_base
     spec = ship_plume_metrics(engines, length, sea_level)
     core_bm, diamond_bm = bmesh.new(), bmesh.new()
-    env_mat = mat_plume_volume("ShipPlumeVolume", 0.48 * throttle, smoke=0.007)
+    # In the air a Raptor leaves a long violet-pink flame, about as long as the ship is tall in the catch footage; its
+    # own material keeps it brighter against the blue sky than the near-invisible jets in vacuum.
+    env_mat = (mat_plume_volume("ShipPlumeVolumeAir", 3.4 * throttle, smoke=0.004) if sea_level
+               else mat_plume_volume("ShipPlumeVolume", 0.48 * throttle, smoke=0.007))
     objs = []
     for i, j in enumerate(spec["jets"]):
         x, y, r0, r1, jet_len = j["x"], j["y"], j["r0"], j["r1"], j["length"]

@@ -1,7 +1,7 @@
 """Backgrounds for the Flight 16 film, by phase of flight (Ram's v2 notes, Dec 23, 2026).
 
-  pad       Launch, booster landing and catch: one golden-hour Nishita sky with the same sun and clouds, so the
-            booster coming home looks like the same afternoon as the liftoff. Bluer than the old hazy white.
+  pad       Launch, booster landing and catch: the clear, deep blue mid-afternoon sky of the Flight 16 broadcast, with
+            the sun where it really stood. The ship's catch the next day has the sun higher and small cumulus.
   high      Ascent, hot staging, boostback, re-entry (20-120 km): a near-black sky that darkens with altitude, the
             Earth below as a true-size curved cap, and a thin blue limb that glows on the sun's side and fades to
             dark on the far side, as the booster and ship cameras show it.
@@ -43,8 +43,11 @@ LIMB_BAND_M = 25000.0                 # the deeper blue band above it
 SHORE_X = 450.0                       # beach east of the pad, m (ASSUMED)
 ROAD_Y = -420.0                       # Highway 4 south of the pad, m (ASSUMED)
 GULF_COAST_X = -80000.0               # Texas/Mexico coast seen behind the climb, m (ASSUMED: ~80 km uprange)
-PAD_SUN = (12.0, 40.0)                # the launch's golden-hour sun, also used for the booster's return
-SHIP_SUN = (25.0, -45.0)              # ~1.5 h later for the ship's return: higher, in the south-east (ASSUMED)
+# The sun over Starbase (26.0 N, 97.2 W) at the real times, as (elevation, azimuth from east counter-clockwise):
+PAD_SUN = (26.0, 227.0)               # launch and booster catch: Dec 21, 2026, 3:14 pm CST, in the south-west
+SHIP_SUN = (37.0, 247.0)              # ship catch the next day, 1:45 pm CST, in the south-south-west
+SHIP_CLOUDS = 0.36                    # share of the sky with small cumulus at the ship's catch; the launch was clear
+CLOUD_BASE = 1100.0                   # m, flat base of those clouds (film assumption)
 
 
 # --- Numbers (pure Python) ---------------------------------------------------------------------------------------------
@@ -195,14 +198,14 @@ def _space_sky(alt_m, up, sun_from, glow=1.0):
     d_h = g.vmath("NORMALIZE", g.vmath("SUBTRACT", d, sc.outputs["Vector"]))
     c = g.vmath("DOT_PRODUCT", d_h, tuple(sun_h))
     f = g.math("POWER", g.math("MULTIPLY", g.math("ADD", c, 1.0), 0.5), 1.8)
-    side = g.mixf(f, 0.06, 1.0)
+    side = g.mixf(f, 0.22, 1.0)
     # Forward scatter: a soft glow around the sun's direction (the lamp itself draws no disc).
     cs = g.vmath("DOT_PRODUCT", d, tuple(sun))
     halo = g.math("EXPONENT", g.math("DIVIDE", g.math("SUBTRACT", cs, 1.0), 0.012))
     disc = g.smooth(cs, 0.99996, 0.99999)
     z = max(zenith_level(alt_m), 0.0)
-    col = g.scale_rgb((0.62, 0.80, 1.0), g.math("MULTIPLY", bright, g.math("MULTIPLY", side, 0.85 * glow)))
-    col = g.add_rgb(col, g.scale_rgb((0.10, 0.27, 0.85), g.math("MULTIPLY", band, g.math("MULTIPLY", side, 0.35 * glow))))
+    col = g.scale_rgb((0.45, 0.76, 1.0), g.math("MULTIPLY", bright, g.math("MULTIPLY", side, 1.7 * glow)))
+    col = g.add_rgb(col, g.scale_rgb((0.035, 0.20, 1.0), g.math("MULTIPLY", band, g.math("MULTIPLY", side, 0.95 * glow))))
     sky_z = g.mixf(g.math("POWER", g.math("MAXIMUM", s, 0.0), 0.5), 1.0, 0.45)       # paler toward the horizon
     col = g.add_rgb(col, g.scale_rgb((0.16, 0.34, 0.95), g.math("MULTIPLY", sky_z, 0.9 * z)))
     col = g.add_rgb(col, g.scale_rgb((1.0, 0.97, 0.93), g.math("ADD", g.math("MULTIPLY", halo, 0.25 * glow),
@@ -238,13 +241,15 @@ def mat_earth_above(seed=0.0, alt_m=70000.0, coast_x=None):
         near = g.smooth(g.math("ADD", sx.outputs["X"], wig), coast_x + 2000.0, coast_x - 2000.0)
         land = g.math("MAXIMUM", land, near)
     ground = g.mix(g.smooth(g.noise(km, 0.04, 8, 0.6), 0.4, 0.6), (0.17, 0.15, 0.10), (0.06, 0.09, 0.045))
-    sea = g.mix(g.smooth(g.noise(km, 0.004, 4, 0.5), 0.35, 0.65), (0.006, 0.028, 0.075), (0.012, 0.050, 0.110))
+    sea = g.mix(g.smooth(g.noise(km, 0.004, 4, 0.5), 0.35, 0.65), (0.012, 0.075, 0.27), (0.022, 0.115, 0.36))
     base = g.mix(land, sea, ground)
-    # Clouds: weather systems (~600 km) gate fields of cumulus (~5 km cells) and some stratus decks.
-    systems = g.smooth(g.noise(km, 0.0017, 4, 0.55, 0.2), 0.46, 0.60)
-    cum = g.smooth(g.noise(km, 0.18, 4, 0.55, 0.3), 0.52, 0.68)
-    deck = g.smooth(g.noise(km, 0.008, 9, 0.62, 0.25), 0.56, 0.70)
-    cloud = g.math("MINIMUM", g.math("ADD", g.math("MULTIPLY", systems, cum), g.math("MULTIPLY", deck, 0.85)), 1.0)
+    # Clouds: weather systems (~300 km) raise and lower the cover of one cloud field that has detail from 40 km masses
+    # down to a few hundred metres, so banks thin out into broken cumulus at their edges and open sea between them.
+    systems = g.math("MULTIPLY", g.math("SUBTRACT", g.noise(km, 0.0035, 4, 0.55, 0.3), 0.5), 0.9)
+    masses = g.noise(km, 0.028, 12, 0.62, 0.25)
+    puffs = g.noise(km, 0.17, 8, 0.6, 0.1)
+    field = g.math("ADD", g.mixf(0.35, masses, puffs), systems)
+    cloud = g.math("MULTIPLY", g.smooth(field, 0.52, 0.70), 0.95)
     base = g.mix(cloud, base, (0.82, 0.84, 0.87))
     # Aerial haze toward the limb, lit by the sun like the ground under it (so the night side stays dark).
     # The haze grows with the length of the sight line through the air, measured against the distance to the horizon.
@@ -252,7 +257,7 @@ def mat_earth_above(seed=0.0, alt_m=70000.0, coast_x=None):
     ratio = g.math("DIVIDE", ray, horizon_distance(alt_m))
     haze = g.math("POWER", g.smooth(ratio, 0.15, 1.02, 0.0, 1.0), 1.6)
     haze = g.math("MULTIPLY", haze, 0.85)
-    base = g.mix(haze, base, (0.22, 0.40, 0.80))
+    base = g.mix(haze, base, (0.17, 0.44, 0.98))
     b = g.node("ShaderNodeBsdfPrincipled")
     g.put(b.inputs["Base Color"], base)
     water = g.math("MULTIPLY", g.math("SUBTRACT", 1.0, land), g.math("SUBTRACT", 1.0, cloud))
@@ -310,6 +315,9 @@ def sun_lamp(sun_from, sun=6.0):
     return so
 
 
+# Afternoon sky over Starbase, scene-linear, matched to the Flight 16 broadcast through the film's AgX view.
+SKY_HIGH, SKY_LOW, SKY_HAZE = (0.040, 0.155, 0.46), (0.15, 0.37, 0.72), (0.38, 0.57, 0.80)
+
 BLACK_SKY = (0.0, 0.0, 0.0)           # the deploy's background: the black of the sky, no stars at this exposure
 
 
@@ -333,14 +341,55 @@ def black_sky_world(sun_from, sun=6.0):
 
 
 # --- The pad and the coast -----------------------------------------------------------------------------------------------
-def pad_world(sun_el=PAD_SUN[0], sun_az=PAD_SUN[1], clouds=True):
-    """The launch sky: golden-hour Nishita with clearer air than starship_scene's default, so the sky reads blue."""
+def pad_world(sun_el=PAD_SUN[0], sun_az=PAD_SUN[1], clouds=False):
+    """The afternoon sky over the pad, after the Flight 16 broadcast: deep blue overhead, paler to a thin milky haze
+    at the horizon, brighter toward the sun. clouds: False for the clear launch sky, or the share of the sky (0 to 1)
+    carrying small white cumulus, as at the ship's catch. The clouds are drawn on a plane in the sky shader, so they
+    shrink and crowd toward the horizon as real ones do and cost nothing to render."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import starship_scene as ss
-    sun = ss.build_world(sun_el, sun_az, 1.0, clouds=clouds)
-    sky = [n for n in bpy.context.scene.world.node_tree.nodes if n.type == "TEX_SKY"][0]
-    ss.setp(sky, ("dust_density", "aerosol_density"), 0.25)              # less white haze, a bluer launch sky
-    ss.setp(sky, "ozone_density", 1.5)
+    sun = ss.build_world(sun_el, sun_az, 1.0, clouds=False)          # the sun lamp; the sky itself is drawn below
+    sun.data.energy, sun.data.color = 5.0, (1.0, 0.95, 0.87)
+    w = bpy.context.scene.world
+    nt = w.node_tree
+    nt.nodes.clear()
+    g = _G(nt)
+    out, bg = g.node("ShaderNodeOutputWorld"), g.node("ShaderNodeBackground")
+    d = g.node("ShaderNodeTexCoord").outputs["Generated"]
+    xyz = g.node("ShaderNodeSeparateXYZ", Vector=d)
+    up = g.math("MAXIMUM", xyz.outputs["Z"], 0.0)
+    sv = sun_vector(sun_el, sun_az)
+    cs = g.vmath("DOT_PRODUCT", d, sv)
+    # Blue that deepens with height, then the haze layer near the horizon.
+    col = g.mix(g.math("POWER", up, 0.55), SKY_LOW, SKY_HIGH)
+    col = g.mix(g.math("EXPONENT", g.math("DIVIDE", up, -0.075)), col, SKY_HAZE)
+    # Paler and brighter toward the sun, darkest about 90 degrees from it.
+    aur = g.math("EXPONENT", g.math("DIVIDE", g.math("SUBTRACT", cs, 1.0), 0.16))
+    col = g.add_rgb(col, g.scale_rgb((0.55, 0.66, 0.78), g.math("MULTIPLY", aur, 0.9)))
+    halo = g.math("EXPONENT", g.math("DIVIDE", g.math("SUBTRACT", cs, 1.0), 0.010))
+    col = g.add_rgb(col, g.scale_rgb((1.0, 0.95, 0.85), g.math("MULTIPLY", halo, 2.5)))
+    if clouds:
+        # Where the view ray meets the cloud plane, in kilometres.
+        inv = g.math("DIVIDE", CLOUD_BASE / 1000.0, g.math("MAXIMUM", up, 0.012))
+        km = nt.nodes.new("ShaderNodeVectorMath")
+        km.operation = "SCALE"
+        g.put(km.inputs[0], g.node("ShaderNodeCombineXYZ", X=xyz.outputs["X"], Y=xyz.outputs["Y"], Z=0.0).outputs[0])
+        g.put(km.inputs["Scale"], inv)
+        p = km.outputs["Vector"]
+        lift = g.node("ShaderNodeCombineXYZ", Z=g.math("MULTIPLY", up, 1.6)).outputs[0]    # some height in each puff
+        p = g.vmath("ADD", p, lift)
+        n = g.noise(p, 0.85, 7.0, 0.56, 0.15)
+        edge = 0.70 - 0.30 * float(clouds)
+        body = g.smooth(n, edge, edge + 0.075)
+        # Bright toward the sun, blue-grey on the side away from it: the same noise a step toward the sun.
+        n2 = g.noise(g.vmath("ADD", p, (sv[0] * 0.16, sv[1] * 0.16, 0.05)), 0.85, 7.0, 0.56, 0.15)
+        lit = g.smooth(g.math("SUBTRACT", n, n2), -0.06, 0.05)
+        white = g.mix(lit, (0.50, 0.58, 0.68), (1.25, 1.20, 1.12))
+        fade = g.smooth(up, 0.02, 0.09)                              # the far ones melt into the haze
+        col = g.mix(g.math("MULTIPLY", body, g.math("MULTIPLY", fade, 0.94)), col, white)
+    g.put(bg.inputs["Color"], col)
+    bg.inputs["Strength"].default_value = 1.0
+    nt.links.new(bg.outputs[0], out.inputs[0])
     return sun
 
 
@@ -360,14 +409,18 @@ def mat_coast():
     dx = g.math("SUBTRACT", x, shore)                                     # metres east of the waterline
     ocean = g.smooth(dx, -1.5, 1.5)
     # Land: salt flats and marsh, broken by lagoons and tidal pools inland.
-    tone = g.smooth(g.noise(pos, 0.0025, 8, 0.6), 0.35, 0.65)
-    land = g.mix(tone, (0.30, 0.27, 0.19), (0.13, 0.14, 0.08))
-    land = g.mix(g.smooth(g.noise(pos, 0.03, 4, 0.6), 0.55, 0.75), land, (0.40, 0.37, 0.29))
-    lag_n = g.noise(pos, 0.00045, 6, 0.6, 0.4)
+    # Long bands of olive marsh, pinkish-tan mud and shallow water, as the broadcast's drone views show round the pad.
+    band = g.node("ShaderNodeMapping", Scale=(0.0011, 0.0042, 1.0))
+    band.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(24.0))
+    g.put(band.inputs["Vector"], pos)
+    tone = g.smooth(g.noise(band.outputs[0], 1.0, 9, 0.62, 0.6), 0.42, 0.56)
+    land = g.mix(tone, (0.25, 0.185, 0.135), (0.075, 0.085, 0.040))
+    land = g.mix(g.smooth(g.noise(pos, 0.03, 4, 0.6), 0.55, 0.75), land, (0.21, 0.17, 0.125))
+    lag_n = g.noise(band.outputs[0], 0.55, 8, 0.62, 0.8)
     inland = g.smooth(dx, -900.0, -600.0, 1.0, 0.0)
     lagoon = g.math("MULTIPLY", g.smooth(lag_n, 0.60, 0.62), inland)
     tidal = g.math("MULTIPLY", g.smooth(lag_n, 0.56, 0.60), inland)
-    land = g.mix(tidal, land, (0.46, 0.43, 0.36))
+    land = g.mix(tidal, land, (0.30, 0.25, 0.20))
     land = g.mix(lagoon, land, (0.05, 0.10, 0.10))
     # Highway 4 to the beach.
     road = g.math("MULTIPLY", g.smooth(g.math("ABSOLUTE", g.math("SUBTRACT", y, ROAD_Y)), 6.0, 4.0),
@@ -391,7 +444,16 @@ def mat_coast():
     bump = g.node("ShaderNodeBump", Strength=0.15, Distance=0.2)
     g.put(bump.inputs["Height"], g.math("MULTIPLY", g.noise(pos, 0.06, 6, 0.6), wet))
     nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
-    nt.links.new(b.outputs[0], out.inputs[0])
+    # Sea haze: the far ground and Gulf fade into the sky's horizon colour, so the horizon is soft, not a hard edge.
+    ray = g.node("ShaderNodeLightPath").outputs["Ray Length"]
+    veil = g.math("SUBTRACT", 1.0, g.math("EXPONENT", g.math("DIVIDE", ray, -32000.0)))
+    air = g.node("ShaderNodeEmission")
+    air.inputs["Color"].default_value = (*SKY_HAZE, 1.0)
+    mixs = g.node("ShaderNodeMixShader")
+    g.put(mixs.inputs[0], veil)
+    nt.links.new(b.outputs[0], mixs.inputs[1])
+    nt.links.new(air.outputs[0], mixs.inputs[2])
+    nt.links.new(mixs.outputs[0], out.inputs[0])
     return m
 
 
