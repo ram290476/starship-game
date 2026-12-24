@@ -1297,7 +1297,7 @@ def shot_reentry():
     def pose(t):
         hide_booster(stack)
         stack.show(None, None, 1.0)
-        plasma.set_plasma(glow, plasma_heat(t), t, sheath=14.0, glow=0.38, light=1.2e3)
+        plasma.set_plasma(glow, plasma_heat(t), t, sheath=0.0, glow=0.42, light=1.2e3)
         k = (t - SHOTS_T0["reentry"]) / 8.0
         jit = Vector((0.0, 0.35 * math.sin(23.0 * t), 0.3 * math.sin(31.0 * t + 1.0)))   # buffeting chase camera
         # A chase view from the side and a little behind and above: the ship, its sheath and the trail across frame.

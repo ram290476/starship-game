@@ -594,7 +594,7 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
     return root
 
 
-NOSE_BLUNT, NOSE_CAP_R = 1.3, 1.0       # m; the rounded nose tip, read off the Flight 15 and 16 catch views
+NOSE_BLUNT = 1.3                          # m the rounded tip stands below the nose curve's own point (catch views)
 SHIP_PIN_Z = 39.6                       # underside of the ship's catch pins above its base
 FWD_FLAP_Z = (41.2, 49.6)               # the forward flaps' root, bottom and top: just above the catch pins
 
@@ -602,15 +602,16 @@ FWD_FLAP_Z = (41.2, 49.6)               # the forward flaps' root, bottom and to
 def ogive_r(z, r, h, z_start):
     if z <= z_start:
         return r
-    # A tangent ogive whose point lies NOSE_BLUNT above the real tip, closed by a small round cap: the flight photos
-    # show a rounded nose, not a needle.
-    length = h + NOSE_BLUNT - z_start
-    x = min(z - z_start, h - z_start)
-    rho = (r * r + length * length) / (2 * r)
-    ogive = math.sqrt(max(0.0, rho * rho - x * x)) + r - rho
-    d = max(0.0, h - z)
-    cap = math.sqrt(max(0.0, 2 * NOSE_CAP_R * d - d * d)) if d < NOSE_CAP_R else ogive
-    return max(0.06, min(ogive, cap))
+    # A tangent ogive whose point would lie NOSE_BLUNT above the real tip, closed by the sphere that touches it
+    # smoothly and tops out at h: the flight photos show a rounded nose, not a needle.
+    top = h - z_start
+    length = top + NOSE_BLUNT
+    rho = (r * r + length * length) / (2 * r)              # the ogive's arc, centred rho - r beyond the axis
+    cap = (top * top + (rho - r) ** 2 - rho * rho) / (2 * (top - rho))
+    x = min(z - z_start, top)
+    if x > (top - cap) * rho / (rho - cap):                # above where the arc and the sphere touch
+        return max(0.06, math.sqrt(max(0.0, cap * cap - (x - (top - cap)) ** 2)))
+    return max(0.06, math.sqrt(max(0.0, rho * rho - x * x)) + r - rho)
 
 # --- Heat-shield tiles -------------------------------------------------------------------------------------------
 # Each tile is its own small slab with a gap round it, so the paler felt shows between them as on the real ship.
@@ -764,8 +765,9 @@ def tile_ship_body(bm, layer, rnd, r, h, z_og, z0):
 
     v = z_tip
     ring = 0
-    while radius(v + t["tip_row"]) > 0.22:
-        v1 = v + t["tip_row"]
+    while radius(v) > 0.25:
+        slope = (radius(v) - radius(v + 0.02)) / 0.02
+        v1 = min(h - 0.004, v + t["tip_row"] / math.sqrt(1.0 + slope * slope))   # rows of even width over the round tip
         n = max(3, int(round(math.pi * radius(v) / 0.3)))
         stagger = 0.5 if ring % 2 else 0.0
         for i in range(n):
@@ -791,7 +793,8 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
     shade = heat.faces.layers.float.new("tile_shade")
     import random as _random
     rnd = _random.Random(42)
-    zs = [z_skirt] + [z_og + (h - z_og) * k / 24 for k in range(25)]
+    zs = [z_skirt] + [z_og + (h - z_og) * k / 24 for k in range(23)]
+    zs += [h - (h - zs[-1]) * (1 - k / 12) ** 2 for k in range(1, 13)]      # closer rings round the blunt tip
     prof = [(ogive_r(z, r, h, z_og), z) for z in zs]
     # Leeward half stainless, windward half tiled: build both halves as half-lathes.
     for half, bm in ((0, steel), (1, tiles)):

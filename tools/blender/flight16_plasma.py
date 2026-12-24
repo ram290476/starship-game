@@ -175,7 +175,7 @@ def _envelope_material(aoa_deg, clear=None):
     # Colour by distance downstream: orange-white at the shock, pink, then violet.
     ramp = N("ShaderNodeValToRGB")
     els = ramp.color_ramp.elements
-    els[0].position, els[0].color = 0.0, (1.0, 0.42, 0.26, 1)
+    els[0].position, els[0].color = 0.0, (1.0, 0.27, 0.13, 1)
     els[1].position, els[1].color = 0.45, (0.42, 0.16, 0.90, 1)
     mid = els.new(0.045)
     mid.color = (*SHEATH_COLOR, 1)
