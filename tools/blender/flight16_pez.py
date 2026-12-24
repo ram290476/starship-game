@@ -248,7 +248,7 @@ def open_up_ship(ship_root, cut=False):
     ob = eng_ob
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 20], context="VERTS")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if 20 < v.co.z < 38], context="VERTS")
     bm.to_mesh(ob.data)
     bm.free()
     ob = steel_ob
@@ -779,12 +779,13 @@ def _set_hidden(ob, hidden):
 # first are furthest away and the stack reads as a train in a line, ~GAP * SPEED apart, never on top of each other.
 DEPLOY = {
     "gap": 0.75,          # s between releases
-    "speed": 8.5,         # m/s out of the slot (film timing)
-    "rise": 0.35,         # m/s slow climb, so the line doesn't hide behind itself
-    "scatter": 0.12,      # m/s of random sideways drift per satellite
-    "spin": 2.5,          # deg/s of random tumble at most
+    "speed": 11.0,        # m/s out of the slot (film timing), never slowing: 8 m between one and the next
+    "rise": 0.30,         # m/s slow climb, the same for all, so the line stays straight
+    "scatter": 0.015,     # m/s of random sideways drift per satellite: they hold the line
+    "spin": 3.0,          # deg/s of random tumble at most, as the onboard cameras show
     "drop": (0.46, 0.70), # s after a release: the stack steps down one satellite onto the track
-    "unfold_at": 1.9,     # s after release the arrays start to open (about 16 m out)
+    "unfold": False,      # they leave folded and stay folded near the ship, as on the Flight 14 to 16 cameras
+    "unfold_at": 1.9,     # s after release the arrays start to open, when "unfold" is on
     "unfold_for": 1.7,    # s to open fully
 }
 
@@ -798,7 +799,7 @@ def deploy_state(i, t, t0):
     if age < 0.0:
         return False, None, None, 0.0
     rng = random.Random(1000 + i)
-    side, rise = rng.uniform(-1, 1) * DEPLOY["scatter"], DEPLOY["rise"] * rng.uniform(0.8, 1.2)
+    side, rise = rng.uniform(-1, 1) * DEPLOY["scatter"], DEPLOY["rise"]
     spin = [rng.uniform(-1, 1) * DEPLOY["spin"] for _ in range(3)]
     x0 = -0.35 if i == 0 else 0.0                                # the first one waits part-way out on the track
     if age < 0.12:                                               # the dispenser's push: up to speed in 0.12 s
@@ -808,6 +809,8 @@ def deploy_state(i, t, t0):
     drift = max(0.0, age - 0.5)                                  # free of the slot, the drift starts
     loc = (x, side * drift, TRACK_Z + rise * drift)
     rot = tuple(math.radians(w * drift) for w in spin)
+    if not DEPLOY["unfold"]:
+        return True, loc, rot, 0.0
     unfold = (age - DEPLOY["unfold_at"]) / DEPLOY["unfold_for"]
     unfold = min(1.0, max(0.0, unfold))
     return True, loc, rot, unfold * unfold * (3.0 - 2.0 * unfold)
@@ -827,7 +830,9 @@ def stack_drop(t, t0, n):
 
 
 def deploy_duration(n=N_STACK):
-    """Seconds from the first release until the last satellite's arrays are fully open."""
+    """Seconds from the first release until the last satellite is well clear (or its arrays are open)."""
+    if not DEPLOY["unfold"]:
+        return (n - 1) * DEPLOY["gap"] + 2.0
     return (n - 1) * DEPLOY["gap"] + DEPLOY["unfold_at"] + DEPLOY["unfold_for"]
 
 
@@ -1015,12 +1020,12 @@ def light_black_sky(sun_from=(-0.48, -0.58, 0.66), sun=6.0):
 
 # --- Light from the satellites (deploy on a black sky) ------------------------------------------------------------------
 BEACON = {
-    "radius": 0.22,        # m, the glowing light on top of each bus (film dressing, ASSUMED)
-    "strength": 140.0,     # emission strength, so each reads as a bright point against the black
+    "radius": 0.10,        # m, the glowing light on top of each bus (film dressing, ASSUMED)
+    "strength": 400.0,     # emission strength, so each reads as a bright point against the black
     "watts": 60.0,         # a small lamp at each beacon, so its light falls on the satellite's own arrays
     "color": (0.80, 0.92, 1.0),
     "fade": 0.5,           # s to come on after the satellite leaves the slot
-    "offset": 0.45,        # m above the bus
+    "offset": 0.07,        # m above the bus
 }
 
 

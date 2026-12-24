@@ -24,8 +24,8 @@ ENTRY_AOA_DEG = 60.0                      # angle between the ship's long axis a
 R = ss.VEHICLE["diameter"] / 2
 H = ss.VEHICLE["ship_h"]
 SHEATH_OFF = 1.3                          # how far the bright sheath stands off the tiles (stand-off of the shock)
-SHEATH_COLOR = (1.0, 0.36, 0.14)          # orange-pink at the windward face
-WAKE_COLOR = (0.90, 0.16, 0.55)           # magenta-violet downstream
+SHEATH_COLOR = (1.0, 0.30, 0.26)          # orange-pink at the windward face
+WAKE_COLOR = (0.95, 0.15, 0.48)           # magenta-violet downstream
 
 
 def flow_dir(aoa_deg=ENTRY_AOA_DEG):
@@ -143,7 +143,7 @@ def _envelope_material(aoa_deg, clear=None):
     q = M.op("ADD", M.op("POWER", M.op("DIVIDE", x, wx), 2.0), M.op("POWER", M.op("DIVIDE", y, wy), 2.0))
     across = M.op("POWER", M.smooth(1.0, 0.15, q), 1.3)
     start = M.smooth(-2.2, 0.2, sp)                        # the shock layer stands just off the tiles
-    fade = M.op("EXPONENT", M.op("MULTIPLY", spos, -1.0 / 45.0))
+    fade = M.op("EXPONENT", M.op("MULTIPLY", spos, -1.0 / 24.0))
     # Dim close behind the hull, so the edges and the stream carry the light.
     q_ship = M.op("ADD", M.op("POWER", M.op("DIVIDE", x, half_x), 2.0), M.op("POWER", M.op("DIVIDE", y, R + 0.6), 2.0))
     inside = M.smooth(1.3, 0.7, q_ship)
@@ -175,11 +175,11 @@ def _envelope_material(aoa_deg, clear=None):
     # Colour by distance downstream: orange-white at the shock, pink, then violet.
     ramp = N("ShaderNodeValToRGB")
     els = ramp.color_ramp.elements
-    els[0].position, els[0].color = 0.0, (1.0, 0.55, 0.25, 1)
-    els[1].position, els[1].color = 0.55, (0.62, 0.20, 0.85, 1)
-    mid = els.new(0.12)
+    els[0].position, els[0].color = 0.0, (1.0, 0.66, 0.42, 1)
+    els[1].position, els[1].color = 0.45, (0.42, 0.16, 0.90, 1)
+    mid = els.new(0.045)
     mid.color = (*SHEATH_COLOR, 1)
-    mid2 = els.new(0.3)
+    mid2 = els.new(0.16)
     mid2.color = (*WAKE_COLOR, 1)
     Lk(M.op("DIVIDE", spos, 110.0), ramp.inputs["Fac"])
     em = N("ShaderNodeEmission")

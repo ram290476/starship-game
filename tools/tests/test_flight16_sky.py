@@ -49,11 +49,12 @@ class TestFlight16Sky(unittest.TestCase):
 
     def test_booster_landing_uses_the_launch_sky(self):
         film = (REPO / "tools/blender/flight16_film.py").read_text(encoding="utf-8")
-        self.assertIn("def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=sky.PAD_SUN)", film)
+        self.assertIn("qd=1.0, sun=sky.PAD_SUN, clouds=False)", film)
         self.assertIn("pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN)", film)          # landing burn
         self.assertIn("sky.pad_world(*sky.PAD_SUN)", film)                          # booster catch
         self.assertIn("sky.altitude_world(", film)                                  # high_world
         self.assertIn("sky.mat_coast()", film)                                      # ground out to the horizon
+        self.assertGreater(sky.PAD_SUN[0], 20.0)                                     # mid-afternoon, not golden hour
         self.assertNotIn("TEX_SKY\"][0]\n    ss.setp(sky, \"altitude\"", film)       # no flat plate under Nishita
         pez = (REPO / "tools/blender/flight16_pez.py").read_text(encoding="utf-8")
         self.assertIn("sky.altitude_world(alt, sun_from", pez)                      # orbit shots share it
@@ -61,7 +62,7 @@ class TestFlight16Sky(unittest.TestCase):
     def test_coast_layout(self):
         self.assertTrue(200.0 < sky.SHORE_X < 1500.0)
         self.assertLess(sky.GULF_COAST_X, -20000.0)
-        self.assertEqual(sky.PAD_SUN, (12.0, 40.0))
+        self.assertEqual(sky.PAD_SUN, (26.0, 227.0))              # 3:14 pm CST on Dec 21 at Starbase
 
     def test_deploy_background_is_black_sky_with_lit_satellites(self):
         # Ram's v2 note: the deploy's background is the black of the sky, Starship and the light from the satellites.
