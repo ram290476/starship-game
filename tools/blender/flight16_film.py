@@ -811,7 +811,7 @@ def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=sky.PAD_SUN):
 
 
 EXPOSURE = {"deluge": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2,
-            "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": -0.8,
+            "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
 
@@ -1264,13 +1264,25 @@ def shot_reentry_flapcam():
     hide_booster(stack)
     _entry_pose(stack)
     glow = plasma.build_plasma(stack.ship_root, clear=((-2.0, -5.3, 20.6), 3.0))   # no glow on the lens
+    # The plasma's orange light spilling round the flap's edge onto the face the camera sees, so the flap reads
+    # clearly against the dark sky (Ram, Dec 24, 2026: "Brighten the flap shot").
+    spill = bpy.data.objects.new("FlapSpill", bpy.data.lights.new("FlapSpill", "AREA"))
+    spill.data.shape, spill.data.size, spill.data.size_y = "RECTANGLE", 6.0, 14.0
+    spill.data.color = (1.0, 0.55, 0.32)
+    bpy.context.collection.objects.link(spill)
+    spill.parent = stack.ship_root
+    spill.location = (-5.5, -8.5, 11.0)
+    spill.rotation_euler = (Vector((0.0, -6.5, 9.0)) - Vector(spill.location)).to_track_quat("-Z", "Y").to_euler()
+    ss.setp(spill, "visible_camera", False)
     bpy.context.view_layer.update()
     mw = stack.ship_root.matrix_world.copy()
 
     def pose(t):
         hide_booster(stack)
         stack.show(None, None, 1.0)
-        plasma.set_plasma(glow, plasma_heat(t), t, sheath=0.0, glow=0.6, light=1.2e3)   # lit by the plasma
+        heat = plasma_heat(t)
+        plasma.set_plasma(glow, heat, t, sheath=0.0, glow=0.9, light=6.0e3)   # lit by the plasma
+        spill.data.energy = 2500.0 * heat
         shake = 0.04 * math.sin(41.0 * t) + 0.03 * math.sin(67.0 * t + 0.5)
         cam_local = Vector((-2.0, -5.3 + shake, 20.6))
         aim_local = Vector((1.6, -10.5, 8.0 + 3.0 * shake))
