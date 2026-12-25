@@ -161,7 +161,7 @@ BOOSTER_ALT = STACK_ALT + [(190, 88), (230, 98), (260, 92), (330, 35), (372, 2.4
 # Film: (name, T+ start, T+ end, title for the cut list). Times overlap nothing; the cuts skip the long coasts.
 SHOTS = [
     ("fuel_site", -2165.0, -2050.0),     # loading starts: vapour pours off the farm and rolls over the site
-    ("fuel_cutaway", -2050.0, -270.0),   # half of both stages see-through: the four tanks filling
+    ("fuel_frost", -2050.0, -270.0),      # frost climbs the booster as the tanks fill
     ("fuel_topping", -268.0, -130.0),    # nearly full: the frosted stack standing in the bank of vapour
     ("pad_drone", -16.0, -10.0),    # from a drone: the stack, the tower, the deluge farm and the propellant farm
     ("pad_wide", -10.0, -6.5),      # the whole stack on Pad 2's pyramid mount, cold vapour drifting off the farm
@@ -189,8 +189,8 @@ SHOTS = [
 
 # Mission seconds per second of film, where a shot does not run in real time: the loading is a time-lapse, and the
 # liftoff's close-ups run a little slow, as SpaceX shows them.
-PACE = {"fuel_site": 23.0, "fuel_cutaway": 111.25, "fuel_topping": 23.0, "liftoff_wide": 0.5, "release": 0.7, "rise_below": 0.7}
-FUEL_SHOTS = ("fuel_site", "fuel_cutaway", "fuel_topping")   # these carry the propellant panel
+PACE = {"fuel_site": 23.0, "fuel_frost": 178.0, "fuel_topping": 23.0, "liftoff_wide": 0.5, "release": 0.7, "rise_below": 0.7}
+FUEL_SHOTS = ("fuel_site", "fuel_frost", "fuel_topping")   # these carry the propellant panel
 
 
 def lerp_keys(keys, t):
@@ -820,7 +820,7 @@ def let_go(pad, t):
     site.release(top, (t + 0.15) / 0.9)
 
 
-EXPOSURE = {"fuel_site": 0.15, "fuel_cutaway": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2,
+EXPOSURE = {"fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2,
             "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
@@ -863,7 +863,7 @@ def use_gpu(sc):
     sc.device = "GPU"
 
 
-CLOUDY = ("fuel_site", "fuel_cutaway", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge", "liftoff_wide", "release",
+CLOUDY = ("fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge", "liftoff_wide", "release",
           "rise_below", "clear_tower")            # shots with a voxel cloud in them
 
 
@@ -1177,30 +1177,24 @@ def shot_fuel_site():
     return pose
 
 
-FUEL_AZ = -128.0                           # degrees: the side of the stack that turns to glass faces this camera
-# (film s, height looked at above the booster's base, metres of the stack in the frame)
-FUEL_MOVES = [(0.0, 62.0, 146.0), (2.2, 62.0, 146.0), (4.8, 20.0, 50.0), (7.2, 27.0, 50.0), (9.6, 57.0, 50.0),
-              (12.2, 95.0, 62.0), (14.0, 98.0, 62.0), (16.0, 62.0, 146.0)]
+FUEL_AZ = -128.0                           # degrees: where the camera stands, round the stack
+# (film s, height looked at above the booster's foot, m of height in the picture)
+FUEL_MOVES = [(0.0, 30.0, 76.0), (1.0, 30.0, 76.0), (5.5, 46.0, 80.0), (8.5, 62.0, 146.0), (10.0, 62.0, 146.0)]
 
 
-def shot_fuel_cutaway():
-    """The near half of booster and ship turns to glass, from the engines up, and the camera follows the propellant
-    rising: the booster's oxygen, its methane above, then the ship's two tanks, and back out to the whole stack."""
+def shot_fuel_frost():
+    """Half an hour of loading in ten seconds: frost climbs the booster behind the rising propellant, and the camera
+    climbs with it and draws back to the whole stack."""
     pad_set(qd=1.0)
     stack = Stack(booster_len=14.0)
     cold = _frost_booster(stack)
     stack.show(None, None)
     n = (math.cos(math.radians(FUEL_AZ)), math.sin(math.radians(FUEL_AZ)))
-    tanks = fuel.Tanks(stack.root, {"booster": 0.0, "ship": BOOSTER_H}, n)
-    fuel.see_through(list(stack.root.children_recursive), n)
     bank = pad_cloud(site.LoadingBank(APRON_Z, keep=lambda x, y, r: x * n[0] + y * n[1] < -r - 14.0).at, fire=False)    # only behind the stack
 
     def pose(t):
-        s = film_s("fuel_cutaway", t)
+        s = film_s("fuel_frost", t)
         fuel.set_frost(cold, REST_Z, t)
-        tanks.set(t)
-        fuel.set_window(REST_Z - 1.0, REST_Z + 128.0 * min(1.0, max(0.0, (s - 0.5) / 1.5)) - 1.0)
-        tanks.show(s > 0.5)
         bank.set(s, 1.0)
         _noise_w(s, heat=0.0)
         z = REST_Z + glide([(a, b) for a, b, _ in FUEL_MOVES], s)
@@ -1670,7 +1664,7 @@ def shot_ship_catch():
     return pose
 
 
-SHOT_BUILDERS = {"fuel_site": shot_fuel_site, "fuel_cutaway": shot_fuel_cutaway, "fuel_topping": shot_fuel_topping,
+SHOT_BUILDERS = {"fuel_site": shot_fuel_site, "fuel_frost": shot_fuel_frost, "fuel_topping": shot_fuel_topping,
                  "liftoff_wide": shot_liftoff_wide,
                  "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "clear_tower": shot_clear_tower,
                  "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback,
@@ -1683,7 +1677,7 @@ SHOTS_T0 = {name: t0 for name, t0, _ in SHOTS}
 
 def stills(out: Path, res, samples, names, gpu=False, oidn=False):
     """One frame of each named shot at its most telling moment, e.g. for 4K stills. name@T asks for mission time T."""
-    moments = {"fuel_site": -2085.0, "fuel_cutaway": -1200.0, "fuel_topping": -200.0, "liftoff_wide": -0.3,
+    moments = {"fuel_site": -2085.0, "fuel_frost": -1200.0, "fuel_topping": -200.0, "liftoff_wide": -0.3,
                "pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
                "boostback": 173.5, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 1702.0, "pez_deploy": 1776.0,
                "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,

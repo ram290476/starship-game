@@ -34,7 +34,7 @@ MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (140, "STAGE SEP"), (168, "BOOSTBAC
 FLIGHT = "STARSHIP FLIGHT 16"
 # The AgX view pales strong colours. These shots get theirs back, so the fire, the plume and the afternoon sky at the
 # pad come out as deep as in SpaceX's footage.
-SATURATION = {"fuel_site": 1.25, "fuel_cutaway": 1.25, "fuel_topping": 1.3, "liftoff_wide": 1.4, "pad_drone": 1.25, "pad_wide": 1.35, "deluge_top": 1.25, "deluge": 1.5, "release": 1.4, "rise_below": 1.5, "clear_tower": 1.4, "landing_burn": 1.35, "catch": 1.35}
+SATURATION = {"fuel_site": 1.25, "fuel_frost": 1.25, "fuel_topping": 1.3, "liftoff_wide": 1.4, "pad_drone": 1.25, "pad_wide": 1.35, "deluge_top": 1.25, "deluge": 1.5, "release": 1.4, "rise_below": 1.5, "clear_tower": 1.4, "landing_burn": 1.35, "catch": 1.35}
 
 
 def font(size, bold=False):
@@ -92,7 +92,7 @@ def engine_map(d, cx, cy, r, layout, lit, k, sizes=None):
         d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(255, 255, 255, 250) if on else (90, 90, 90, 200))
 
 
-PROP = {"ch4": (240, 150, 70), "lox": (90, 150, 245)}      # as in the cutaway: methane amber, oxygen blue
+PROP = {"ch4": (240, 150, 70), "lox": (90, 150, 245)}      # our colours, to tell them apart
 SHIP_BASE, STACK_TOP = 72.3, 124.4                          # m above the booster's foot
 
 

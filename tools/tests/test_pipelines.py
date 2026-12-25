@@ -1809,7 +1809,7 @@ class TestFlight16Film(unittest.TestCase):
         shots = ns["SHOTS"]
         names = [x[0] for x in shots]
         # The site from a drone, the pad from the flats, the water from above and below, then the clamps letting go.
-        self.assertEqual(names[:11], ["fuel_site", "fuel_cutaway", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge",
+        self.assertEqual(names[:11], ["fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge",
                                       "liftoff_wide", "release", "rise_below", "clear_tower"])
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         self.assertEqual(names[names.index("catch") + 1], "ship_orbit")  # orbit after the booster catch
@@ -1869,6 +1869,7 @@ class TestFlight16Film(unittest.TestCase):
         first = ns["SHOTS"][0]
         self.assertEqual(first[0], "fuel_site")
         self.assertLess(ns["SHOTS"][2][2], ns["T_DELUGE"])              # loaded before the water starts
+        self.assertNotIn("see_through", self.SRC)                       # the vehicles stay solid: the panel shows the fill
         for name in ns["FUEL_SHOTS"]:
             self.assertGreater(ns["PACE"][name], 10.0)                  # half an hour of loading, sped up
         try:
