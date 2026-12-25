@@ -1762,7 +1762,7 @@ class TestFlight16Film(unittest.TestCase):
         keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
             getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE", "SHOTS_T0")
             for t in n.targets)] + keep
-        ns: dict = {"math": math, "MOUNT_H": 20.0, "BOOSTER_H": 72.0, "TOWER": {"h": 145.0, "w": 15.0, "pos": (0.0, 28.0)}}
+        ns: dict = {"math": math, "MOUNT_H": 20.0, "BOOSTER_H": 72.0, "TOWER": {"h": 145.0, "w": 12.2, "pos": (0.0, 28.0)}}
         exec(compile(ast.Module(body=keep, type_ignores=[]), "flight16_film", "exec"), ns)
         return ns
 
@@ -1808,7 +1808,8 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(lk(ns["BOOSTER_SPEED"], ns["T_CATCH"]), 0)
         shots = ns["SHOTS"]
         names = [x[0] for x in shots]
-        self.assertEqual(names[:2], ["pad_wide", "deluge"])                # the pad from outside, then under it
+        # The site from a drone, the pad from the flats, the water from above and below, then the clamps letting go.
+        self.assertEqual(names[:7], ["pad_drone", "pad_wide", "deluge_top", "deluge", "release", "rise_below", "clear_tower"])
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         self.assertEqual(names[names.index("catch") + 1], "ship_orbit")  # orbit after the booster catch
         # After the deploy the ship comes home: deorbit burn, re-entry, the flip, landing burn, catch.
@@ -1846,6 +1847,21 @@ class TestFlight16Film(unittest.TestCase):
             body = self.SRC[self.SRC.index(f"def shot_{shot}("):]
             self.assertIn("sky.fly_over(", body[:body.index("return pose")])
         self.assertEqual(ns["T_STAGE_SEP"], 140.0)                      # as on the broadcast's clock
+
+    def test_launch_site_follows_the_pad_2_video(self):
+        """Ram's Pad 2 video (Dec 25, 2026): tower corner-on, clamps and disconnects that let go, farms, real deluge."""
+        ns = self._ns()
+        site = (REPO / "tools/blender/flight16_site.py").read_text(encoding="utf-8")
+        for name in ("build_tower", "build_arms", "build_ship_qd", "build_mount_top", "release", "build_farms", "class Deluge"):
+            self.assertIn(name if name.startswith("class") else f"def {name}(", site)
+        self.assertRegex(site, r"YAW = math.radians\(45")
+        self.assertAlmostEqual(math.degrees(ns["TRENCH_ANG"]), -45.0)    # the trench is parallel with a tower face
+        self.assertLess(ns["T_DELUGE"], ns["T_RING"])                    # water leaves the trench before the deck's ring
+        self.assertLess(ns["T_RING"], ns["T_IGNITION"])
+        self.assertLess(ns["T_ARM_AWAY"], 0.0)                           # the ship arm is moving before liftoff
+        for shot in ("release", "rise_below", "clear_tower"):
+            body = self.SRC[self.SRC.index(f"def shot_{shot}("):]
+            self.assertIn("let_go(pad, t)", body[:body.index("return pose")])
 
     def test_ship_return_deorbit_reentry_flip(self):
         ns = self._ns()
@@ -1918,7 +1934,7 @@ class TestFlight16Film(unittest.TestCase):
         ns = self._ns()
         pin = float(re.search(r"^SHIP_PIN_Z = ([\d.]+)", ss_src, re.M).group(1))
         self.assertEqual(ns["SHIP_PIN_Z"], pin)                        # the film hangs the ship where the pins are built
-        ring = self.SRC[self.SRC.index("lip = mtop - 0.3"):self.SRC.index("for i in range(20):")]
+        ring = self.SRC[self.SRC.index("lip = mtop - 0.3"):self.SRC.index("# The flame bucket: pipes side by side")]
         self.assertNotIn("cap_bottom=True", ring)                       # no discs across the opening
         self.assertNotIn("cap_top=True", ring)
 

@@ -29,6 +29,13 @@ VIEWS = {
     # Straight down from a drone, as in SpaceX's "Critical Path".
     "pad_topdown": ((0.0, -2.0, 125.0), (0.0, 0.0, 5.0), 34.0, False, 0.0, 0.0),
     "mount_front": ((10.0, -95.0, 22.0), (0.0, 0.0, 14.0), 36.0, False, 0.0, 0.0),
+    # The drone view at 69 s in "Critical Path": the tower, the stack, the deluge farm and the propellant farm.
+    "site_drone": ((-95.0, -165.0, 235.0), (38.0, 28.0, 32.0), 25.0, True, 1.0, 0.0),
+    "farms": ((40.0, -60.0, 95.0), (95.0, 45.0, 5.0), 24.0, False, 0.0, 0.0),
+    # The close-ups in Ram's Pad 2 video.
+    "arms_open": ((-6.0, -42.0, f.ARM_Z + 22.0), (0.0, 14.0, f.ARM_Z - 4.0), 24.0, False, 0.0, 0.0),
+    "ship_qd": ((-42.0, 24.0, 104.0), (-8.0, 20.0, 96.0), 24.0, True, 1.0, 0.0),
+    "clamps": ((-9.0, 14.0, 29.0), (0.5, -5.0, 20.5), 20.0, False, 0.0, 0.0),
     # From high above, as in the NOAA aerial of January 2026 that the trench and the ground were matched to.
     "pad_overhead": ((70.0, -150.0, 430.0), (0.0, 0.0, 8.0), 32.0, False, 0.0, 0.0),
     # On the apron at the south-east end of the flame trench, looking up it to the mount.
@@ -50,6 +57,7 @@ def build(name):
             for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
                 o.hide_render = True
         stack.show(None, None)
+        f.frost(stack)
         for objs in list(stack.booster_sets.values()) + list(stack.ship_sets.values()):
             for o in objs:
                 o.hide_render = True

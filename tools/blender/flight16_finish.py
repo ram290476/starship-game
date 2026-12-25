@@ -30,7 +30,7 @@ MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (140, "STAGE SEP"), (168, "BOOSTBAC
 FLIGHT = "STARSHIP FLIGHT 16"
 # The AgX view pales strong colours. These shots get theirs back, so the fire, the plume and the afternoon sky at the
 # pad come out as deep as in SpaceX's footage.
-SATURATION = {"pad_wide": 1.35, "deluge": 1.5, "rise_below": 1.5, "clear_tower": 1.4, "landing_burn": 1.35, "catch": 1.35}
+SATURATION = {"pad_drone": 1.25, "pad_wide": 1.35, "deluge_top": 1.25, "deluge": 1.5, "release": 1.4, "rise_below": 1.5, "clear_tower": 1.4, "landing_burn": 1.35, "catch": 1.35}
 
 
 def font(size, bold=False):

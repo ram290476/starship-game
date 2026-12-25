@@ -41,7 +41,7 @@ SCALE_H = 7500.0                      # sky brightness scale height, m (film ass
 LIMB_BRIGHT_M = 8000.0                # the bright, white-blue lowest air at the limb
 LIMB_BAND_M = 25000.0                 # the deeper blue band above it
 SHORE_X = 450.0                       # beach east of the pad, m (ASSUMED)
-ROAD_Y = -420.0                       # Highway 4 south of the pad, m (ASSUMED)
+ROAD_Y = 128.0                         # Highway 4, just behind the tower and the farms ("Critical Path", 69 s)
 GULF_COAST_X = -80000.0               # Texas/Mexico coast seen behind the climb, m (ASSUMED: ~80 km uprange)
 # The sun over Starbase (26.0 N, 97.2 W) at the real times, as (elevation, azimuth from east counter-clockwise):
 PAD_SUN = (26.0, 227.0)               # launch and booster catch: Dec 21, 2026, 3:14 pm CST, in the south-west
