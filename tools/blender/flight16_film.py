@@ -786,12 +786,14 @@ def build_deluge(seed=7):
         bmesh.ops.translate(jets, verts=vs, vec=base)
         tilt = (tip - base).normalized().to_track_quat("Z", "Y").to_matrix().to_4x4()
         bmesh.ops.transform(jets, matrix=tilt, verts=vs, space=Matrix.Translation(-base))
+    ring = bmesh.new()
     for i in range(48):                                   # ring nozzles spraying inward and up
         a = 2 * math.pi * i / 48
         base = Vector((7.2 * math.cos(a), 7.2 * math.sin(a), MOUNT_H + 0.3))
         tip = Vector((5.4 * math.cos(a), 5.4 * math.sin(a), MOUNT_H + 4.5))
-        ss.beam(jets, base, tip, 0.18)
+        ss.beam(ring, base, tip, 0.18)
     jets_ob = ss.new_obj("DelugeJets", jets, mat_water(), smooth=True)
+    ss.new_obj("RingJets", ring, mat_water(), smooth=True).parent = jets_ob
     jets_ob.rotation_euler.z = TRENCH_ANG                 # the bucket's ridge lies across the trench
     mist = []
     mat = ss.mat_volume("DelugeMist", 0.03, (0.95, 0.97, 1.0), scale=0.12, anisotropy=0.5)
@@ -1142,6 +1144,8 @@ def shot_deluge():
         for L, e in bore:                                  # the fire outshines the lamps once the engines are lit
             L.data.energy = e * (1.0 - 0.95 * heat)
         jets.scale.z *= 1.0 - 0.8 * heat                   # and the exhaust beats the water back down
+        for o in jets.children:                            # the ring's sprays are blown away at once
+            o.hide_render = jets.hide_render or heat > 0.0
         _noise_w(t, heat=heat)
         # Down in the trench at the foot of the flame bucket, looking up through the water and the mount's opening.
         track((*trench_world((10.5, -5.0)), 2.2), (*trench_world((-0.8, 0.8)), REST_Z + 2.0 + 0.5 * h), 12.0)
