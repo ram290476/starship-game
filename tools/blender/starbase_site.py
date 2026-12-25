@@ -47,7 +47,7 @@ HIGHWAY = [tuple(p) for i in (140641138, 1436120304, 1436120303, 1488562833, 697
 HIGHWAY = [p for i, p in enumerate(HIGHWAY) if i == 0 or p != HIGHWAY[i - 1]]
 JOIN = (-8.0, -157.5)                                    # where the yard road meets the highway
 
-BOOSTER_ON, SHIP_ON = 3.0, 4.15                          # the vehicles' bell exits above the road, on their stands
+BOOSTER_ON, SHIP_ON = 3.0, 3.19                          # the vehicles' bell exits above the road, on their stands
 WHEEL_R = 0.52
 
 
@@ -1149,160 +1149,371 @@ def _townhouses(body, roof, win, trim):
             obox(win if i % 3 == 0 else trim, f(0.22, 1.4, hv + 0.05), d, (w * 0.3, 0.1, 2.2))
 
 
+def sign(body, size, at, facing, mat, parent=None, tilt=0.0):
+    """Painted lettering on an upright face whose outward direction is `facing` (radians from +x), leaned back `tilt`."""
+    cu = bpy.data.curves.new("Sign", "FONT")
+    cu.body, cu.size, cu.align_x, cu.align_y, cu.extrude = body, size, "CENTER", "CENTER", 0.004
+    cu.materials.append(mat)
+    o = bpy.data.objects.new("Sign", cu)
+    o.location, o.rotation_euler, o.parent = at, (math.pi / 2 - tilt, 0, facing + math.pi / 2), parent
+    bpy.context.collection.objects.link(o)
+    return o
+
+
+def hose(bm, pts, r=0.03, n=10):
+    """A slack hose through three points."""
+    a, b, c = (Vector(p) for p in pts)
+    row = [a * (1 - t) ** 2 + b * 2 * t * (1 - t) + c * t * t for t in (i / n for i in range(n + 1))]
+    for p, q in zip(row, row[1:]):
+        site.tube(bm, p, q, r, 6)
+
+
 # --- Transporters -----------------------------------------------------------------------------------------------------------------------------
 class Transporter:
-    """Self-propelled modular transporters under a vehicle's stand. Two trains of axle lines run either side of a gap,
-    each two modules wide, with a power pack hung on the back ("Critical Path", 1047 s and 1066 s). Local +x is ahead."""
+    """Self-propelled modular transporters (SPMTs, by Scheuerle) under a vehicle's stand: two trains, each one 2.43 m
+    module wide and 16 axle lines long, with a silver power pack hung on the back and black ballast blocks on the deck.
+    Local +x is ahead. Read off SpaceX's own pictures and scaled from the 9 m hulls and the 2.43 m modules: the trains
+    from "Critical Path" 1047 s (front), 1066 s (rear), 1079 s (wheels) and 1220 s (whole ship transporter), the layout
+    from above from the May 2026 photo over Ship 39 and the Dec 2026 booster video on X (27 s)."""
 
-    LINES = {"booster": 14, "ship": 14}
+    LINES, PITCH, TRACK = 16, 1.4, 4.25                       # axle lines, metres between them, each train's centre
+    AHEAD = {"booster": 8.0, "ship": 11.2}                    # the booster stands near the front, the ship in the middle
 
     def __init__(self, kind):
-        self.kind = kind
+        self.kind, self.night = kind, bool(bpy.context.scene.get("night"))
         self.root = site.empty(kind + "Transporter", (0, 0, 0))
-        n, pitch = self.LINES[kind], 1.4
-        deck, legs, pack, lampb = (bmesh.new() for _ in range(4))
-        half = n * pitch / 2
+        self.x1 = self.AHEAD[kind]
+        self.x0 = self.x1 - self.LINES * self.PITCH
         self.wheels = []
         axle = self._axle()
+        self.bm = {k: bmesh.new() for k in ("frame", "deck", "column", "gear", "dark", "steel", "amber", "white", "orange",
+                                            "pack", "panel", "ballast", "bolt")}
         for s in (-1, 1):
-            for m in (-1, 1):
-                y = s * 4.25 + m * 1.27
-                ss.box(deck, (0, y, 1.22), (2 * half, 2.43, 0.44))
-                ss.box(deck, (0, y, 1.47), (2 * half + 0.2, 1.1, 0.07))
-                for i in range(n):
-                    x = (i + 0.5) * pitch - half
-                    for e in (-0.62, 0.62):
-                        ss.beam(legs, (x + 0.16, y + e, 1.05), (x - 0.22, y + e, 0.74), 0.2)   # each pendulum axle's knee
-                        ss.beam(legs, (x - 0.22, y + e, 0.74), (x, y + e, WHEEL_R), 0.17)
-                        site.tube(legs, (x + 0.3, y + e, 1.05), (x + 0.02, y + e, 0.66), 0.07, 8)
-                    w = link(axle, "Axle", (x, y, WHEEL_R), parent=self.root)
-                    self.wheels.append(w)
-            ss.box(pack, (-half - 2.35, s * 4.25, 1.75), (4.2, 2.4, 1.7))
-            ss.box(legs, (-half - 2.35, s * 4.25, 0.85), (4.4, 2.0, 0.12))
-            for k in range(6):
-                ss.box(legs, (-half - 0.9 - k * 0.55, s * 5.47, 1.8), (0.32, 0.04, 1.2))
-            for y in (s * 4.25 - 1.9, s * 4.25 + 1.9):
-                ss.box(lampb, (half + 0.12, y, 1.25), (0.05, 0.22, 0.12))
-        objs = [ss.new_obj("SpmtDeck", deck, site.paint("SpmtBlack", (0.022, 0.023, 0.025), 0.5, 0.15), False),
-                ss.new_obj("SpmtLegs", legs, site.paint("SpmtGrey", (0.085, 0.085, 0.088), 0.5, 0.4), False),
-                ss.new_obj("SpmtPack", pack, plain("PackGrey", (0.46, 0.47, 0.47), 0.5), False),
-                ss.new_obj("SpmtLamps", lampb, plain("AmberLamp", (1.0, 0.45, 0.05), 0.4, 0.0, 12.0), False)]
-        objs += self._booster_stand() if kind == "booster" else self._ship_stand()
-        for o in objs:
+            self._train(s, axle)
+            self._pack(s)
+        mats = {"frame": plain("SpmtFrame", (0.050, 0.053, 0.058), 0.5), "deck": plain("SpmtDeck", (0.27, 0.29, 0.31), 0.7),
+                "column": site.paint("SpmtColumn", (0.20, 0.25, 0.30), 0.35, 0.35), "gear": plain("SpmtGear", (0.30, 0.30, 0.27), 0.6),
+                "dark": plain("TrimBlack", (0.018, 0.018, 0.02), 0.6), "steel": site.paint("TrimSteel", (0.42, 0.43, 0.44), 0.35, 0.7),
+                "amber": plain("AmberLamp", (1.0, 0.42, 0.04), 0.4, 0.0, 14.0),
+                "white": plain("DeckLight", (0.92, 0.97, 1.0), 0.4, 0.0, 22.0 if self.night else 1.5),
+                "orange": plain("BeaconOrange", (0.85, 0.17, 0.02), 0.5, 0.0, 0.4), "pack": plain("PackSilver", (0.52, 0.53, 0.53), 0.45),
+                "panel": plain("PackPanel", (0.40, 0.41, 0.41), 0.5), "ballast": plain("Ballast", (0.018, 0.019, 0.021), 0.32),
+                "bolt": plain("DeckEdge", (0.26, 0.20, 0.12), 0.7)}
+        for k, bm in self.bm.items():
+            ss.new_obj("Spmt_" + k, bm, mats[k], False).parent = self.root
+        for o in self._booster_stand() if kind == "booster" else self._ship_stand():
             o.parent = self.root
+
+    def _train(self, s, axle):
+        b, y, x0, x1 = self.bm, s * self.TRACK, self.x0, self.x1
+        mid, L = (x0 + x1) / 2, x1 - x0
+        ss.box(b["frame"], (mid, y, 1.27), (L, 2.36, 0.42))
+        ss.box(b["deck"], (mid, y, 1.49), (L, 2.43, 0.05))
+        for i in range(self.LINES):
+            x = x0 + (i + 0.5) * self.PITCH
+            w = link(axle, "Axle", (x, y, WHEEL_R), parent=self.root)
+            self.wheels.append(w)
+            for e in (-0.62, 0.62):                                 # each pendulum axle: a steel-blue slewing column,
+                t = 1 if e > 0 else -1                              # a triangular arm either side, and its lift ram
+                site.tube(b["column"], (x + 0.12, y + e, 1.08), (x + 0.12, y + e, 0.80), 0.15, 16)
+                site.tube(b["steel"], (x + 0.12, y + e, 0.82), (x + 0.04, y + e, 0.60), 0.09, 12)
+                for q in (-0.13, 0.13):
+                    f = b["column"].faces.new([b["column"].verts.new(v) for v in (
+                        (x - 0.52, y + e + q, 1.06), (x - 0.12, y + e + q, 1.06), (x + 0.06, y + e + q, WHEEL_R - 0.03), (x - 0.10, y + e + q, WHEEL_R - 0.05))])
+                    assert f
+                site.tube(b["gear"], (x - 0.36, y + e, 0.98), (x - 0.08, y + e, 0.62), 0.05, 8)
+                ss.box(b["gear"], (x - 0.32, y + e + t * 0.44, 0.90), (0.26, 0.06, 0.32))          # guard plates
+                site.tube(b["gear"], (x + 0.28, y + e + t * 0.30, 0.45), (x + 0.28, y + e + t * 0.46, 0.45), 0.09, 12)
+                hose(b["dark"], ((x + 0.2, y + e + t * 0.2, 1.0), (x + 0.34, y + e + t * 0.4, 0.72), (x + 0.22, y + e + t * 0.3, 0.50)), 0.02, 6)
+        for e in (-1, 1):
+            side = y + e * 1.185
+            for i in range(self.LINES):
+                x = x0 + (i + 0.5) * self.PITCH
+                ss.box(b["frame"], (x + 0.7, side + e * 0.02, 1.27), (0.07, 0.05, 0.42))            # frame joints
+                ss.box(b["white"], (x + 0.15, side, 1.045), (0.55, 0.05, 0.025))                    # the light strip under it
+                if i % 2 == 0:
+                    ss.box(b["amber"], (x - 0.45, side + e * 0.03, 1.08), (0.12, 0.05, 0.06))
+                    site.tube(b["steel"], (x + 0.5, side - e * 0.12, 1.50), (x + 0.5, side - e * 0.12, 1.56), 0.06, 8)   # lashing rings
+            for i in range(0, self.LINES, 2):
+                x = x0 + (i + 1.5) * self.PITCH                                                     # between two frame joints
+                name = sign("SCHEUERLE", 0.155, (x - e * 0.10, side + e * 0.012, 1.28), e * math.pi / 2, plain("PaintGrey", (0.42, 0.43, 0.44), 0.5), self.root)
+                name.name = "Maker"
+                site.tube(b["steel"], (x + e * 0.55, side, 1.28), (x + e * 0.55, side + e * 0.012, 1.28), 0.09, 16)
+            if self.night:
+                for f in (0.15, 0.38, 0.62, 0.85):                                                 # what the strips throw on the road
+                    o = lamp("AREA", (x0 + L * f, side + e * 0.12, 1.0), 260.0, (0.92, 0.97, 1.0), (x0 + L * f, side + e * 0.7, 0), 1.0)
+                    o.data.shape, o.data.size, o.data.size_y, o.parent = "RECTANGLE", 4.5, 0.08, self.root
+        # The front end: a bolted coupling beam along the top edge, the maker's badge, reflectors, hoses, and a beacon pole.
+        ss.box(b["bolt"], (x1 + 0.07, y, 1.44), (0.14, 2.43, 0.15))
+        for k in range(8):
+            site.tube(b["steel"], (x1 + 0.12, y - 1.05 + 0.3 * k, 1.44), (x1 + 0.18, y - 1.05 + 0.3 * k, 1.44), 0.045, 8)
+        ss.box(b["frame"], (x1 + 0.04, y, 1.14), (0.08, 1.5, 0.45))
+        site.tube(b["steel"], (x1 + 0.08, y, 1.16), (x1 + 0.10, y, 1.16), 0.15, 20)
+        for e in (-1, 1):
+            ss.box(b["steel"], (x1 + 0.09, y + e * 0.62, 1.25), (0.02, 0.16, 0.10))
+            ss.box(b["amber"], (x1 + 0.15, y + e * 1.12, 1.27), (0.05, 0.12, 0.07))
+            for k in range(3):
+                hose(b["dark"], ((x1 + 0.05, y + e * (0.80 + 0.1 * k), 1.30), (x1 + 0.34, y + e * (0.9 + 0.1 * k), 0.92), (x1 + 0.02, y + e * (0.75 + 0.1 * k), 0.78)), 0.025)
+        site.tube(b["orange"], (x1 - 0.2, y + s * 1.05, 1.5), (x1 - 0.2, y + s * 1.05, 2.85), 0.045, 10)
+        for z in (2.45, 2.65):
+            site.tube(b["steel"], (x1 - 0.2, y + s * 1.05, z), (x1 - 0.2, y + s * 1.05, z + 0.08), 0.048, 10)
+        # Ballast. Behind the booster four stacks, five blocks high; on the ship's trains one block at each end.
+        stacks = [(x0 + 0.75 + 1.18 * k, 5) for k in range(4)] if self.kind == "booster" else [(x0 + 1.05, 2), (x1 - 1.35, 2)]
+        for x, n in stacks:
+            wide = 1.12 if self.kind == "booster" else 1.7
+            for k in range(n):
+                z = 1.52 + 0.65 * (k + 0.5)
+                ss.box(b["ballast"], (x, y, z), (wide, 2.36, 0.62))
+                for e in (-1, 1):
+                    ss.box(b["dark"], (x, y + e * 1.185, z + 0.10), (0.30, 0.02, 0.16))             # lifting pockets
+                    for q in (-0.4, 0.4):
+                        ss.box(b["steel"], (x + q * wide, y + e * 1.19, z - 0.2), (0.05, 0.02, 0.05))
+            for e in (-1, 1):
+                ss.beam(b["dark"], (x + 0.2, y + e * 1.2, 1.5), (x + 0.2, y + e * 1.2, 1.52 + 0.65 * n), 0.05)   # chains
+        if self.kind == "ship":
+            hose(b["orange"], ((x0 + 1.7, y - 0.6, 2.6), (x0 + 3.2, y, 1.7), (x0 + 5.0, y + 0.5, 1.55)), 0.03, 12)
+
+    def _pack(self, s):
+        """The power pack hung on the back of a train: 5.6 m long, level with the deck, louvred at its tail."""
+        b, y, L = self.bm, s * self.TRACK, 5.6
+        x = self.x0 - 0.25 - L / 2
+        ss.box(b["pack"], (x, y, 1.18), (L, 2.40, 1.25))
+        ss.box(b["frame"], (x, y, 0.50), (L + 0.2, 2.2, 0.14))
+        ss.box(b["frame"], (self.x0 - 0.12, y, 1.2), (0.3, 1.6, 0.4))
+        for e in (-1, 1):
+            for k in range(5):                                                                     # doors down each side
+                ss.box(b["panel"], (x - L / 2 + 0.62 + 1.09 * k, y + e * 1.205, 1.18), (1.0, 0.02, 1.05))
+                ss.box(b["dark"], (x - L / 2 + 1.0 + 1.09 * k, y + e * 1.22, 1.18), (0.05, 0.02, 0.16))
+            for k in (0, 2, 4):
+                ss.box(b["amber"], (x - L / 2 + 0.3 + 1.1 * k, y + e * 1.225, 0.72), (0.12, 0.03, 0.06))
+            ss.box(b["amber"], (x - L / 2 - 0.02, y + e * 1.08, 1.68), (0.04, 0.12, 0.08))
+        ss.box(b["dark"], (x - L / 2 - 0.005, y, 1.18), (0.02, 1.7, 0.95))
+        for k in range(12):
+            ss.box(b["pack"], (x - L / 2 - 0.03, y, 0.76 + 0.077 * k), (0.05, 1.7, 0.035))
+        for u in range(6):                                                                         # vents and hatches on the lid
+            for v in (-0.7, 0.0, 0.7):
+                ss.box(b["panel"], (x - 2.2 + 0.85 * u, y + v, 1.812), (0.62, 0.5, 0.02))
+        for u in (-1.8, -1.6, -1.4, 1.2, 1.4, 1.6):
+            ss.box(b["dark"], (x + u, y + 0.35, 1.826), (0.07, 0.9, 0.01))
+        ss.box(b["pack"], (x - 1.9, y - s * 0.6, 2.06), (0.34, 0.72, 0.46))                          # the display box
+        ss.box(b["dark"], (x - 2.08, y - s * 0.6, 2.08), (0.02, 0.58, 0.32))
+        ss.box(b["orange"], (x - 1.7, y + s * 0.5, 1.88), (0.35, 0.55, 0.14))
+        site.tube(b["dark"], (x + 0.9, y - s * 0.8, 1.8), (x + 0.9, y - s * 0.8, 2.15), 0.09, 12)
+        for e in (-0.5, 0.5):
+            hose(b["dark"], ((self.x0 - 0.3, y + e, 1.82), (self.x0 + 0.1, y + e, 2.1), (self.x0 + 0.5, y + e, 1.52)), 0.04)
 
     @staticmethod
     def _axle():
-        bm = bmesh.new()
+        """One axle line: four broad tyres with deep zigzag treads on grey hubs."""
+        bm, r = bmesh.new(), WHEEL_R
         for e in (-0.62, 0.62):
-            for d in (-0.22, 0.22):
+            for d in (-0.235, 0.235):
                 n = len(bm.faces)
-                r = WHEEL_R
-                m = Matrix.Translation((0, e + d, 0)) @ Matrix.Rotation(math.pi / 2, 4, "X")
-                prof = [(0.27, -0.13), (r - 0.05, -0.15), (r, -0.11), (r, 0.11), (r - 0.05, 0.15), (0.27, 0.13)]
                 tmp = bmesh.new()
-                ss.lathe(tmp, prof, segs=28)
-                for k in range(28):                                             # tread bars, so the wheels are seen to turn
-                    a = 2 * math.pi * k / 28
-                    ss.box(tmp, (math.cos(a) * r, math.sin(a) * r, 0), (0.03, 0.05, 0.24), Matrix.Rotation(a, 3, "Z"))
-                bmesh.ops.transform(tmp, matrix=m, verts=tmp.verts[:])
+                ss.lathe(tmp, [(0.25, -0.15), (r - 0.09, -0.18), (r - 0.035, -0.165), (r - 0.025, 0.0), (r - 0.035, 0.165), (r - 0.09, 0.18), (0.25, 0.15)], segs=36)
+                for k in range(18):                                                               # the zigzag lugs
+                    a = 2 * math.pi * k / 18
+                    zig = [(-0.175, 0.0), (-0.085, 0.075), (0.0, 0.0), (0.085, 0.075), (0.175, 0.0)]
+                    for (u0, a0), (u1, a1) in zip(zig, zig[1:]):
+                        v = [(math.cos(a + aa) * rr, math.sin(a + aa) * rr, u) for u, aa, rr in (
+                            (u0, a0 - 0.10, r), (u1, a1 - 0.10, r), (u1, a1 + 0.10, r), (u0, a0 + 0.10, r),
+                            (u0, a0 - 0.13, r - 0.04), (u1, a1 - 0.13, r - 0.04), (u1, a1 + 0.13, r - 0.04), (u0, a0 + 0.13, r - 0.04))]
+                        w = [tmp.verts.new(q) for q in v]
+                        for f in ((0, 1, 2, 3), (4, 5, 1, 0), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2)):
+                            tmp.faces.new([w[q] for q in f])
+                bmesh.ops.transform(tmp, matrix=Matrix.Translation((0, e + d, 0)) @ Matrix.Rotation(math.pi / 2, 4, "X"), verts=tmp.verts[:])
                 me = bpy.data.meshes.new("tmp")
                 tmp.to_mesh(me)
                 tmp.free()
                 bm.from_mesh(me)
                 bpy.data.meshes.remove(me)
-                bm.faces.ensure_lookup_table()
-                for f in bm.faces[n:]:
-                    f.material_index = 0
                 n = len(bm.faces)
-                s = 1 if d > 0 else -1
-                site.tube(bm, (0, e + d - 0.10, 0), (0, e + d + 0.10, 0), 0.275, 20)
-                for k in range(8):
-                    a = 2 * math.pi * k / 8
-                    site.tube(bm, (0.19 * math.cos(a), e + d + s * 0.10, 0.19 * math.sin(a)), (0.19 * math.cos(a), e + d + s * 0.14, 0.19 * math.sin(a)), 0.022, 6)
+                t = 1 if d > 0 else -1
+                site.tube(bm, (0, e + d - 0.12, 0), (0, e + d + 0.12, 0), 0.255, 24)
+                site.tube(bm, (0, e + d + t * 0.12, 0), (0, e + d + t * 0.15, 0), 0.11, 16)
+                for k in range(10):
+                    a = 2 * math.pi * k / 10
+                    site.tube(bm, (0.18 * math.cos(a), e + d + t * 0.12, 0.18 * math.sin(a)), (0.18 * math.cos(a), e + d + t * 0.15, 0.18 * math.sin(a)), 0.02, 6)
                 bm.faces.ensure_lookup_table()
                 for f in bm.faces[n:]:
                     f.material_index = 1
-        ob = ss.new_obj("Axle", bm, plain("Tyre", (0.02, 0.02, 0.02), 0.9), False)
-        ob.data.materials.append(site.paint("Hub", (0.20, 0.20, 0.21), 0.45, 0.6))
+            n = len(bm.faces)
+            site.tube(bm, (0, e - 0.1, 0), (0, e + 0.1, 0), 0.10, 12)
+            bm.faces.ensure_lookup_table()
+            for f in bm.faces[n:]:
+                f.material_index = 1
+        ob = ss.new_obj("Axle", bm, plain("Tyre", (0.028, 0.027, 0.026), 0.92), False)
+        ob.data.materials.append(site.paint("Hub", (0.24, 0.25, 0.26), 0.45, 0.4))
         return mesh_of(ob)
 
+    @staticmethod
+    def _leg(bm, x, y, z1, r=0.29):
+        """A round steel leg hanging from a stand, a flange at its head and a pad just off the road."""
+        site.tube(bm, (x, y, 0.36), (x, y, z1), r, 24)
+        site.tube(bm, (x, y, 0.30), (x, y, 0.36), r + 0.12, 24)
+        site.tube(bm, (x, y, z1 - 0.10), (x, y, z1), r + 0.16, 24)
+
     def _booster_stand(self):
-        """A black steel drum 12.5 m across and 4.2 m tall that swallows the engines: ribs, clamp heads and hanging
-        gear round it, a ladder up the front, and a railed walkway on top round the booster's skirt."""
-        r, z0, z1 = 6.05, 1.52, 5.7
-        drum, rail, gear, pale = (bmesh.new() for _ in range(4))
-        ss.lathe(drum, [(4.95, z0), (r, z0), (r, z1), (6.35, z1), (6.35, z1 + 0.12), (4.62, z1 + 0.12), (4.62, z0 + 0.6), (4.95, z0)], segs=72)
+        """The booster's stand: a black steel ring wall 12.2 m across and 3.5 m high on eight round legs, held off the
+        decks by packing beams. Twenty numbered panels, each with a pale clamp plate and its black rod; tall slots with
+        a ram inside between some of them; at the front the bare steel panel "11 -Z RINGWALL" with the ladder beside
+        it; a silver railing in separate frames round the walkway on top ("Critical Path", 1047 s)."""
+        r, z0, z1 = 6.1, 1.86, 5.38
+        drum, rail, gear, pale, bare = (bmesh.new() for _ in range(5))
+        white = plain("PaintWhite", (0.8, 0.8, 0.8), 0.5)
+        ss.lathe(drum, [(4.75, z0), (r, z0), (r, z1), (6.32, z1), (6.32, z1 + 0.10), (4.75, z1 + 0.10), (4.75, z0)], segs=80)
+        step = 2 * math.pi / 20
         for i in range(20):
-            a = 2 * math.pi * (i + 0.5) / 20
-            c, s = math.cos(a), math.sin(a)
-            rot = Matrix.Rotation(a, 3, "Z")
-            ss.box(drum, (c * (r + 0.09), s * (r + 0.09), (z0 + z1) / 2), (0.2, 0.16, z1 - z0), rot)
-            b = a + math.pi / 20
-            c2, s2, rot2 = math.cos(b), math.sin(b), Matrix.Rotation(b, 3, "Z")
-            ss.box(gear, (c2 * (r + 0.16), s2 * (r + 0.16), z1 - 0.55), (0.35, 0.62, 0.7), rot2)            # clamp heads
-            ss.box(gear, (c2 * 4.85, s2 * 4.85, z1 + 0.42), (0.5, 0.5, 0.65), rot2)
-            if i % 2:
-                ss.box(gear, (c2 * (r + 0.12), s2 * (r + 0.12), z1 - 2.2), (0.12, 0.10, 2.4), rot2)
-            else:
-                ss.box(pale, (c2 * (r + 0.14), s2 * (r + 0.14), z0 + 1.2), (0.16, 0.5, 0.55), rot2)
-        n = 40
-        for i in range(n):
-            a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
-            p, q = (Vector((6.25 * math.cos(v), 6.25 * math.sin(v), z1 + 0.12)) for v in (a, b))
-            for h in (0.55, 1.1):
-                ss.beam(rail, p + Vector((0, 0, h)), q + Vector((0, 0, h)), 0.055)
-            ss.beam(rail, p, p + Vector((0, 0, 1.1)), 0.055)
-        for y in (-0.28, 0.28):
-            ss.beam(gear, (r + 0.35, y, 0.5), (r + 0.35, y, z1 + 1.1), 0.07)
+            a = i * step                                                     # panel 11 faces ahead; numbers run round to its left
+            num = (10 - i) % 20 + 1
+            c, s, rot = math.cos(a), math.sin(a), Matrix.Rotation(a, 3, "Z")
+            at = lambda rr, z, u=0.0: (c * rr - s * u, s * rr + c * u, z)     # noqa: E731,B023
+            j = a + step / 2
+            ss.box(drum, (math.cos(j) * (r + 0.02), math.sin(j) * (r + 0.02), (z0 + z1) / 2), (0.06, 0.05, z1 - z0), Matrix.Rotation(j, 3, "Z"))
+            u = 0.0
+            ss.box(gear, at(r + 0.03, z1 - 0.62, u), (0.07, 0.66, 0.84), rot)                      # the bolted clamp plate,
+            ss.box(pale, at(r + 0.09, z1 - 0.52, u), (0.05, 0.42, 0.50), rot)                      # pale in the middle,
+            site.tube(gear, at(r + 0.16, z1 - 0.55, u), at(r + 0.16, z1 - 1.08, u), 0.045, 8)      # and its rod
+            for k in range(6):
+                for e in (-0.28, 0.28):
+                    ss.box(pale, at(r + 0.075, z1 - 0.28 - 0.14 * k, u + e), (0.03, 0.045, 0.045), rot)
+            if i in (2, 5, 8, 12, 15, 18):                                                          # slots with a ram in them
+                q = at(r + 0.012, (z0 + z1) / 2 - 0.05, 0.86)
+                ss.box(gear, q, (0.05, 0.52, 2.2), rot)
+                site.tube(pale, at(r + 0.08, z0 + 0.75, 0.86), at(r + 0.08, z1 - 0.85, 0.86), 0.07, 10)
+            if i:
+                sign(str(num), 0.26, at(r * 1.0 + 0.012, z0 + 0.62), a, white, self.root)
+            # Inside: shoes that carry the booster's skirt, on ribs down the wall.
+            ss.box(gear, at(4.50, 3.95), (0.5, 0.62, 0.56), rot)
+            ss.box(pale, at(4.46, 4.26), (0.40, 0.50, 0.06), rot)
+            ss.box(drum, at(4.64, 2.9), (0.22, 0.22, 1.7), rot)
+            ss.box(gear, at(4.68, z1 - 0.3), (0.12, 0.34, 0.5), rot)
+        ss.box(bare, (r + 0.03, 0, (z0 + z1) / 2 - 0.42), (0.06, 1.05, z1 - z0 - 0.86))
+        ss.box(pale, (r + 0.09, 0.0, z0 + 1.15), (0.08, 0.46, 0.46))
+        for t, h, z in (("11", 0.28, z0 + 0.72), ("-Z", 0.24, z0 + 0.42), ("RINGWALL", 0.15, z0 + 0.15)):
+            sign(t, h, (r + 0.065, 0, z), 0.0, white, self.root)
+        ss.lathe(drum, [(4.75, 2.0), (0.05, 2.0)], segs=48)
+        for y in (-3.0, -1.5, 0.0, 1.5, 3.0):
+            w = math.sqrt(4.6 ** 2 - y * y)
+            ss.beam(gear, (-w, y, 2.08), (w, y, 2.08), 0.18)
+            ss.beam(gear, (y, -w, 2.10), (y, w, 2.10), 0.14)
+        ss.lathe(gear, [(4.75, z1 + 0.11), (6.3, z1 + 0.11)], segs=80)
+        pt = lambda v, h: Vector((6.24 * math.cos(v), 6.24 * math.sin(v), z1 + 0.11 + h))         # noqa: E731
+        lad = 1.12 / 6.1                                                                           # the ladder's bearing
+        cuts = [lad + 0.075] + [lad + 0.075 + (2 * math.pi - 0.15) * k / 16 for k in range(1, 17)]
+        for v0, v1 in zip(cuts, cuts[1:]):                                                         # railing frames, rounded corners
+            a, b, q = v0 + 0.012, v1 - 0.012, 0.03
+            n = 5
+            loop = [pt(a, 0), pt(a, 1.0), pt(a + q, 1.18)] + [pt(a + (b - a) * k / n, 1.18) for k in range(1, n)] + [pt(b - q, 1.18), pt(b, 1.0), pt(b, 0)]
+            for u, v in zip(loop, loop[1:]):
+                site.tube(rail, u, v, 0.034, 8)
+            for h in (0.62,):
+                for k in range(n):
+                    site.tube(rail, pt(a + (b - a) * k / n, h), pt(a + (b - a) * (k + 1) / n, h), 0.026, 6)
+            site.tube(rail, pt((a + b) / 2, 0), pt((a + b) / 2, 1.18), 0.028, 8)
+            for k in range(n):
+                ss.beam(rail, pt(a + (b - a) * k / n, 0.07), pt(a + (b - a) * (k + 1) / n, 0.07), 0.11)
+        la = lambda rr, u, z: (rr * math.cos(lad) - u * math.sin(lad), rr * math.sin(lad) + u * math.cos(lad), z)      # noqa: E731
+        for u in (-0.36, 0.36):
+            ss.beam(gear, la(r + 0.16, u, z0 + 0.35), la(r + 0.16, u, z1 + 1.2), 0.08)
         for k in range(17):
-            ss.beam(gear, (r + 0.35, -0.28, 0.6 + k * 0.32), (r + 0.35, 0.28, 0.6 + k * 0.32), 0.05)
-        for s in (-1, 1):                                                       # legs in the gap and outside the trains
-            for x in (-3.6, 3.6):
-                ss.box(drum, (x, s * 1.0, 0.95), (0.9, 0.7, 1.25))
-        return [ss.new_obj("StandDrum", drum, site.paint("StandBlack", (0.014, 0.0145, 0.016), 0.5, 0.15), False),
-                ss.new_obj("StandRail", rail, site.paint("RailGrey", (0.48, 0.49, 0.50), 0.4, 0.5), False),
-                ss.new_obj("StandGear", gear, site.paint("StandGear", (0.055, 0.055, 0.058), 0.45, 0.5), False),
-                ss.new_obj("StandPlates", pale, plain("StandPale", (0.20, 0.205, 0.21), 0.5), False)]
+            ss.beam(gear, la(r + 0.16, -0.36, z0 + 0.5 + 0.24 * k), la(r + 0.16, 0.36, z0 + 0.5 + 0.24 * k), 0.06)
+        for x in (-4.4, 4.4):                                                                      # eight legs, inside and outside
+            for y in (-2.45, 2.45):                                                                # the trains
+                self._leg(gear, x, y, z0)
+        for x in (-2.0, 2.0):
+            for y in (-5.85, 5.85):
+                self._leg(gear, x, y, z0, 0.24)
+        for s in (-1, 1):                                                                          # packing beams on the decks
+            for x in (-4.0, -1.4, 1.4, 4.0):
+                ss.box(gear, (x, s * self.TRACK, 1.69), (0.42, 2.3, 0.34))
+        return [ss.new_obj("StandDrum", drum, plain("StandBlack", (0.0165, 0.017, 0.0185), 0.36), False),
+                ss.new_obj("StandRail", rail, site.paint("RailSilver", (0.50, 0.51, 0.52), 0.35, 0.6), False),
+                ss.new_obj("StandGear", gear, plain("StandGear", (0.028, 0.0285, 0.030), 0.45), False),
+                ss.new_obj("StandPlates", pale, plain("StandCream", (0.42, 0.40, 0.34), 0.5), False),
+                ss.new_obj("StandBare", bare, site.paint("BareSteel", (0.20, 0.205, 0.21), 0.4, 0.5), False)]
 
     def _ship_stand(self):
-        """The ship's stand: a twelve-sided black skirt flaring down from the hull, every other panel a dark grey wedge,
-        four box feet, and its number painted on the front ("Critical Path", 1251 s)."""
-        z0, z1, r0, r1 = 1.52, 4.95, 7.0, 5.15
-        skirt, wedge, feet = bmesh.new(), bmesh.new(), bmesh.new()
-        n = 12
-        ring = lambda r, z: [(r * math.cos(2 * math.pi * (i + 0.5) / n), r * math.sin(2 * math.pi * (i + 0.5) / n), z) for i in range(n)]  # noqa: E731
-        A, B, C, D = ring(r0, z0), ring(r0, z0 + 0.75), ring(r1, z1), ring(4.62, z1)
-        E = ring(4.62, z0 + 0.4)
+        """The ship's stand: a low twelve-sided platform, 12 m across its flat top and 13 m at its foot, 2 m deep, with
+        eight folded wedges round it that taper down into legs, and rows of triangular braces where it bears on the
+        decks. The front reads -Y STR1 ("Critical Path", 1220 s and 1251 s; from behind and above in the May 2026
+        photos)."""
+        z0, z1, r0, r1, n = 2.02, 4.02, 6.45, 6.05, 12
+        body, wedge, legs, shoe, pad, red = (bmesh.new() for _ in range(6))
+        ring = lambda r, z: [Vector((r / math.cos(math.pi / n) * math.cos(2 * math.pi * (i + 0.5) / n),       # noqa: E731
+                                     r / math.cos(math.pi / n) * math.sin(2 * math.pi * (i + 0.5) / n), z)) for i in range(n)]
+        F, A, C = ring(r0, z0), ring(r0 - 0.02, z0 + 0.22), ring(r1, z1)
         for i in range(n):
             j = (i + 1) % n
-            quad(skirt, A[i], A[j], B[j], B[i])
-            quad(skirt, C[i], C[j], D[j], D[i])
-            quad(skirt, D[i], D[j], E[j], E[i])
+            quad(body, F[i], F[j], A[j], A[i])
+            quad(body, A[i], A[j], C[j], C[i])
+            ss.beam(body, F[i], C[i], 0.10)
+            ss.beam(body, C[i], C[j], 0.10)
+            ss.beam(body, F[i], F[j], 0.12)
+        for i in range(48):                                                                        # the flat top, and its underside
+            a, b = 2 * math.pi * i / 48, 2 * math.pi * (i + 1) / 48
+            for z in (z1, z0):
+                R = [(r1 if z == z1 else r0) * math.cos(0) / math.cos((v % (2 * math.pi / n)) - math.pi / n + 0.0) for v in (a + math.pi / n, b + math.pi / n)]
+                quad(body, (4.72 * math.cos(a), 4.72 * math.sin(a), z), (R[0] * math.cos(a), R[0] * math.sin(a), z),
+                     (R[1] * math.cos(b), R[1] * math.sin(b), z), (4.72 * math.cos(b), 4.72 * math.sin(b), z))
+        ss.lathe(body, [(4.72, z0), (4.72, z1)], segs=64)
+        for k in range(8):
+            a = math.radians(22.5 + 45 * k)
+            d, t = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+            P = lambda rr, u, z: d * rr + t * u + Vector((0, 0, z))                                 # noqa: E731,B023
+            zt, zb = z1 - 0.02, z0 - 0.15                                                           # a folded plate, wide above
+            T = [P(6.0, -1.25, zt), P(6.85, -0.62, zt), P(6.85, 0.62, zt), P(6.0, 1.25, zt)]
+            B = [P(6.35, -0.52, zb), P(6.92, -0.30, zb), P(6.92, 0.30, zb), P(6.35, 0.52, zb)]
+            for q in range(3):
+                quad(wedge, B[q], B[q + 1], T[q + 1], T[q])
+            quad(wedge, *T)
+            quad(wedge, *B)
+            p = P(6.62, 0, 0)
+            ss.box(legs, (p.x, p.y, (zb + 0.42) / 2), (0.52, 0.52, zb - 0.42), Matrix.Rotation(a, 3, "Z"))
+            ss.box(legs, (p.x, p.y, 0.36), (0.8, 0.8, 0.12), Matrix.Rotation(a, 3, "Z"))
+        for s in (-1, 1):
+            for x in (-4.3, -1.5, 1.5, 4.3):                                                        # packing beams on the decks
+                ss.box(legs, (x, s * self.TRACK, 1.77), (0.45, 2.35, 0.5))
+            for f in (-1, 1):                                                                       # braces, fore and aft
+                x = 5.05
+                ss.box(body, (f * (x + 0.75), s * self.TRACK, z0 - 0.24), (2.4, 2.3, 0.10))
+                for k in range(6):
+                    y = s * self.TRACK - 0.95 + 0.38 * k
+                    v = [(f * x, y, z0 - 0.2), (f * (x + 1.9), y, z0 - 0.2), (f * x, y, z0 + 1.05)]
+                    for e in (-0.025, 0.025):
+                        body.faces.new([body.verts.new((q[0], q[1] + e, q[2])) for q in v])
+                    ss.beam(body, v[1], v[2], 0.06)
+        for i in range(24):                                                                        # shoes under the ship's skirt
+            a = 2 * math.pi * i / 24
+            c, s_, rot = math.cos(a), math.sin(a), Matrix.Rotation(a, 3, "Z")
+            ss.box(shoe, (c * 4.52, s_ * 4.52, z1 - 0.16), (0.5, 0.5, 0.40), rot)
+            ss.box(pad, (c * 4.50, s_ * 4.50, z1 + 0.06), (0.40, 0.42, 0.06), rot)
+            ss.box(shoe, (c * 4.64, s_ * 4.64, 2.9), (0.16, 0.16, 1.7), rot)
             if i % 2:
-                quad(skirt, B[i], B[j], C[j], C[i])
-            else:                                                               # a wedge panel standing a little proud
-                quad(wedge, B[i], B[j], C[j], C[i])
-            ss.beam(skirt, B[i], C[i], 0.16)
-            m = (Vector(A[i]) + Vector(A[j])) / 2
-            for k in (-1.0, 0.0, 1.0):
-                t = (Vector(A[j]) - Vector(A[i])).normalized()
-                ss.beam(skirt, m + t * k + Vector((0, 0, 0.1)), m + t * k + m.normalized() * 0.35 + Vector((0, 0, 0.1)), 0.12)
-        for x in (-5.4, 5.4):
-            for s in (-1, 1):
-                ss.box(feet, (x, s * 1.05, 0.95), (1.1, 0.8, 1.2))
-                ss.box(feet, (x * 0.62, s * 7.25, 1.0), (1.3, 0.8, 1.35))
-                ss.beam(feet, (x * 0.62, s * 7.0, 1.6), (x * 0.55, s * 6.0, 2.6), 0.5)
-        cu = bpy.data.curves.new("StandNo", "FONT")
-        cu.body, cu.size, cu.align_x, cu.extrude = "STR1", 0.62, "CENTER", 0.01
-        tx = bpy.data.objects.new("StandNo", cu)
-        tx.data.materials.append(plain("PaintWhite", (0.8, 0.8, 0.8), 0.5))
-        rr = r0 * math.cos(math.pi / n) + 0.02
-        tx.location, tx.rotation_euler = (rr, 0, z0 + 0.12), (math.pi / 2, 0, math.pi / 2)
-        bpy.context.collection.objects.link(tx)
-        return [ss.new_obj("ShipStand", skirt, site.paint("StandBlack", (0.014, 0.0145, 0.016), 0.4, 0.15), False),
-                ss.new_obj("ShipStandWedge", wedge, site.paint("StandWedge", (0.050, 0.052, 0.058), 0.35, 0.35), False),
-                ss.new_obj("ShipStandFeet", feet, site.paint("StandGear", (0.055, 0.055, 0.058), 0.45, 0.5), False), tx]
+                site.tube(pad, (c * 5.5, s_ * 5.5, z1), (c * 5.5, s_ * 5.5, z1 + 0.06), 0.09, 10)   # deck sockets
+        ss.lathe(body, [(4.72, 2.04), (0.05, 2.04)], segs=48)
+        for y in (-3.0, -1.5, 0.0, 1.5, 3.0):
+            w = math.sqrt(4.6 ** 2 - y * y)
+            ss.beam(shoe, (-w, y, 2.12), (w, y, 2.12), 0.18)
+            ss.beam(shoe, (y, -w, 2.14), (y, w, 2.14), 0.14)
+        for e in (0.0, 0.42):                                                                      # a red ladder on the front ledge
+            ss.beam(red, (6.75 + e, 3.3, 1.95), (6.45 + e, 5.3, 1.95), 0.07)
+        for k in range(8):
+            f = (k + 0.5) / 8
+            ss.beam(red, (6.75 - 0.3 * f, 3.3 + 2.0 * f, 1.95), (7.17 - 0.3 * f, 3.3 + 2.0 * f, 1.95), 0.04)
+        white = plain("PaintWhite", (0.8, 0.8, 0.8), 0.5)
+        lean = math.atan2(r0 - r1, z1 - z0)
+        for face, name in ((0.0, "-Y"), (math.pi, "+Y")):
+            c = math.cos(face)
+            for txt, h, z in (("STR1", 0.34, z0 + 0.42), (name, 0.24, z0 + 0.74)):
+                rr = r0 - (r0 - r1) * (z - z0) / (z1 - z0) + 0.03
+                sign(txt, h, (rr * c, 0, z), face, white, self.root, lean)
+        gear = plain("StandGear", (0.028, 0.0285, 0.030), 0.45)
+        return [ss.new_obj("ShipStand", body, plain("StandBlack", (0.0165, 0.017, 0.0185), 0.36), False),
+                ss.new_obj("ShipStandWedge", wedge, plain("StandWedge", (0.040, 0.043, 0.050), 0.33), False),
+                ss.new_obj("ShipStandLegs", legs, gear, False), ss.new_obj("ShipStandShoes", shoe, gear, False),
+                ss.new_obj("ShipStandPads", pad, plain("StandCream", (0.42, 0.40, 0.34), 0.5), False),
+                ss.new_obj("ShipStandLadder", red, plain("LadderRed", (0.45, 0.03, 0.02), 0.5), False)]
 
     def drive(self, path, s, side=0.0):
         """Put the transporter s metres along a path, its wheels rolled that far."""

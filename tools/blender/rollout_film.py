@@ -349,6 +349,52 @@ def shot_ship_highway():
     return pose
 
 
+def empties(night=False):
+    """Both transporters with nothing on their stands, driving down the highway past Starfactory."""
+    sb.build_site(night)
+    b, s = sb.Transporter("booster"), sb.Transporter("ship")
+    s0 = sb.SHIP_PATH.near(215, 76) + 60.0
+    crew = [(sb.person(), a, e) for a, e in ((13, -8.4), (-3, 8.9), (-27, -8.6), (-42, 8.9))]
+
+    def move(t):
+        b.drive(sb.SHIP_PATH, s0 + 1.8 * t)
+        s.drive(sb.SHIP_PATH, s0 + 1.8 * t - 46.0)
+        for i, (who, a, e) in enumerate(crew):
+            p, h = sb.SHIP_PATH.at(s0 + 1.8 * t + a, e)
+            sb.walk(who, p + Vector((0, 0, 0.05)), h, 1.8 * t + 0.4 * i)
+    return b, s, move
+
+
+def _view(which, eye, aim, lens):
+    """A camera fixed to one of the empty transporters; eye and aim are ahead, left, up in its own frame."""
+    def build():
+        b, s, move = empties()
+        tr = b if which == "booster" else s
+
+        def pose(t, k):
+            move(t)
+            bpy.context.view_layer.update()
+            m = tr.root.matrix_world
+            fm.track(tuple(m @ Vector(eye)), tuple(m @ Vector(aim)), lens)
+        return pose
+    return build
+
+
+# Reference pictures of the empty transporters (--shots empty_... --stills). Not part of the film's cut.
+EXTRA = [(n, 4.0, c, ()) for n, c in (
+    ("empty_booster_front", "Booster transporter and stand, empty"), ("empty_booster_top", "Booster stand from above, empty"),
+    ("empty_booster_rear", "Booster transporter, rear: power packs and equipment rack"),
+    ("empty_ship_front", "Ship transporter and stand, empty"), ("empty_ship_top", "Ship stand from above, empty"),
+    ("empty_ship_side", "Ship transporter, side"), ("empty_both", "Ship and booster transporters driving empty"))]
+shot_empty_booster_front = _view("booster", (25, -13, 3.6), (0.5, 0, 3.0), 26.0)
+shot_empty_booster_top = _view("booster", (15, -13, 17), (-0.5, 0, 3.0), 24.0)
+shot_empty_booster_rear = _view("booster", (-34, -15, 6.0), (-7.5, 0, 2.4), 26.0)
+shot_empty_ship_front = _view("ship", (25, 6, 4.2), (0.5, 0, 2.5), 26.0)
+shot_empty_ship_top = _view("ship", (14, 14, 17), (-0.5, 0, 2.6), 24.0)
+shot_empty_ship_side = _view("ship", (-13, 33, 8.0), (-3.0, 0, 1.8), 24.0)
+shot_empty_both = _view("booster", (34, 17, 13), (-15, 0, 2), 22.0)
+
+
 def far_towers():
     """Pad 2's tower and Pad 1's at their surveyed places down the highway."""
     for x, y in (sb.TOWER2, sb.TOWER1):
@@ -478,14 +524,14 @@ def labels(places):
 
 
 def render(out, res, samples, fps, only, gpu, stills=None, step=1):
-    for name, secs, caption, places in SHOTS:
+    for name, secs, caption, places in SHOTS + (EXTRA if only else []):
         if only and name not in only:
             continue
         ss.clear()
         pose = globals()["shot_" + name]()
         ss.setup_render(res, samples)
         sc = bpy.context.scene
-        sc.view_settings.exposure = EXPOSURE.get(name, 1.4 if name in NIGHT else -0.05)
+        sc.view_settings.exposure = EXPOSURE.get(name, 1.4 if name in NIGHT else 0.5 if name.startswith("empty") else -0.05)
         cy = sc.cycles
         sc.render.use_persistent_data = True               # the site stays loaded between frames; only movers update
         cy.use_denoising, cy.denoiser = True, "OPENIMAGEDENOISE"
@@ -509,7 +555,7 @@ def render(out, res, samples, fps, only, gpu, stills=None, step=1):
             print(f"= {path}", flush=True)
         (d / ("telemetry.json" if stills is None else f"{name}.json")).write_text(json.dumps(frames, indent=1))
     if stills is None:
-        order = [s[0] for s in SHOTS if not only or s[0] in only]
+        order = [s[0] for s in SHOTS if not only or s[0] in only] + [e[0] for e in EXTRA if only and e[0] in only]
         (out / "shots.json").write_text(json.dumps({"order": order, "fps": fps}, indent=1))
 
 
