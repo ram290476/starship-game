@@ -224,6 +224,9 @@ class PadRig:
                         ((-40, 40, 12), (0, 20, 30), 7.0e4), ((70, -8, 8), (17, 14, 45), 2.2e5), ((30, -58, 8), (12, 8, 55), 2.4e5),
                         ((-46, -20, 9), (0, 28, 80), 1.6e5), ((60, 70, 10), (40, 50, 4), 8.0e4)):
             sb.lamp("SPOT", p, w, (0.93, 0.97, 1.0), q, 0.6, 75)
+        # Broad soft light from the camera's side: bare steel only looks lit where it mirrors something bright.
+        sb.lamp("AREA", (95, -70, 45), 6.0e4, (0.86, 0.93, 1.0), (10, 8, 50), 34.0)
+        sb.lamp("AREA", (-60, -80, 30), 3.0e4, (0.90, 0.95, 1.0), (0, 0, 45), 24.0)
         for z in range(18, 135, 13):                       # lamps up the inside of the tower
             sb.lamp("POINT", (0, fm.TOWER["pos"][1], z), 5000.0, (0.95, 0.98, 1.0), size=0.8)
 
@@ -459,7 +462,7 @@ SHOTS = [
     ("ship_mate", 7.0, "Stacking: ship onto the hot-staging ring", ()),
     ("stacked", 8.0, "Starship stacked on Pad 2", ()),
 ]
-EXPOSURE = {"ship_door": 0.35, "door": 0.3, "wheels": -0.3, "booster_lift": 0.5, "booster_mount": 0.0}
+EXPOSURE = {"ship_door": 0.55, "ship_wheels": 0.15, "door": 0.3, "wheels": -0.3, "booster_lift": 0.5, "booster_mount": 0.0}
 NIGHT = {"door", "yard", "wheels", "factory_night", "village_night", "highway_night", "booster_lift", "booster_mount"}
 
 
@@ -482,7 +485,7 @@ def render(out, res, samples, fps, only, gpu, stills=None, step=1):
         pose = globals()["shot_" + name]()
         ss.setup_render(res, samples)
         sc = bpy.context.scene
-        sc.view_settings.exposure = EXPOSURE.get(name, 1.4 if name in NIGHT else -0.4)
+        sc.view_settings.exposure = EXPOSURE.get(name, 1.4 if name in NIGHT else -0.05)
         cy = sc.cycles
         cy.use_denoising, cy.denoiser = True, "OPENIMAGEDENOISE"
         cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transparent_max_bounces = 5, 3, 3, 8
