@@ -487,11 +487,13 @@ def render(out, res, samples, fps, only, gpu, stills=None, step=1):
         sc = bpy.context.scene
         sc.view_settings.exposure = EXPOSURE.get(name, 1.4 if name in NIGHT else -0.05)
         cy = sc.cycles
+        sc.render.use_persistent_data = True               # the site stays loaded between frames; only movers update
         cy.use_denoising, cy.denoiser = True, "OPENIMAGEDENOISE"
         cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transparent_max_bounces = 5, 3, 3, 8
         ss.setp(cy, "use_light_tree", True)
         if gpu:
             fm.use_gpu(cy)
+            ss.setp(cy, "denoising_use_gpu", True)
         d = out if stills is not None else out / name
         d.mkdir(parents=True, exist_ok=True)
         n = int(round(secs * fps))
