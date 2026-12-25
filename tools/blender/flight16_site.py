@@ -725,11 +725,11 @@ def build_ground_plan(grade, reach=175.0):
     its west side and the old Starhopper across the road."""
     z = grade + 0.12
     bm = bmesh.new()
-    R = 260.0
-    quads = [[(-R, -R), (APRON[1][0], -R), (APRON[0][0], R), (-R, R)],
-             [(APRON[1][0], -R), (APRON[2][0], -R), APRON[2], APRON[1]],
-             [(APRON[2][0], -R), (APRON[3][0], -R), APRON[3], APRON[2]],
-             [(APRON[3][0], -R), (R, -R), (R, -60.0), APRON[3]],
+    R, S = 260.0, 520.0                                     # S: south past the wide shot's camera, which would see the edge
+    quads = [[(-R, -S), (APRON[1][0], -S), (APRON[0][0], R), (-R, R)],
+             [(APRON[1][0], -S), (APRON[2][0], -S), APRON[2], APRON[1]],
+             [(APRON[2][0], -S), (APRON[3][0], -S), APRON[3], APRON[2]],
+             [(APRON[3][0], -S), (R, -S), (R, -60.0), APRON[3]],
              [APRON[3], (R, -60.0), (R, -34.0), APRON[5], APRON[4]],
              [(APRON[0][0], APRON[0][1]), (R, APRON[0][1]), (R, R), (APRON[0][0], R)]]
     for q in quads:
