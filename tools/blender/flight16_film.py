@@ -1162,7 +1162,7 @@ def shot_pad_wide():
         _grow_steam(steam, t, T_DELUGE - 2.0)
         _noise_w(t, heat=0.0)
         k = (t - SHOTS_T0["pad_wide"]) / 4.0
-        track((4.0 * k, -335.0 + 12.0 * k, APRON_Z + 2.5), (6.0, 0.0, 54.0), 28.0)
+        track((4.0 * k, -335.0 + 12.0 * k, APRON_Z + 2.5), (6.0, 0.0, 57.0), 25.5)
     return pose
 
 
