@@ -1809,7 +1809,8 @@ class TestFlight16Film(unittest.TestCase):
         shots = ns["SHOTS"]
         names = [x[0] for x in shots]
         # The site from a drone, the pad from the flats, the water from above and below, then the clamps letting go.
-        self.assertEqual(names[:7], ["pad_drone", "pad_wide", "deluge_top", "deluge", "release", "rise_below", "clear_tower"])
+        self.assertEqual(names[:11], ["fuel_site", "fuel_cutaway", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge",
+                                      "liftoff_wide", "release", "rise_below", "clear_tower"])
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         self.assertEqual(names[names.index("catch") + 1], "ship_orbit")  # orbit after the booster catch
         # After the deploy the ship comes home: deorbit burn, re-entry, the flip, landing burn, catch.
@@ -1847,6 +1848,39 @@ class TestFlight16Film(unittest.TestCase):
             body = self.SRC[self.SRC.index(f"def shot_{shot}("):]
             self.assertIn("sky.fly_over(", body[:body.index("return pose")])
         self.assertEqual(ns["T_STAGE_SEP"], 140.0)                      # as on the broadcast's clock
+
+    def test_fuel_loading_matches_the_webcast_panel(self):
+        """Ram's notes (Dec 25, 2026): the tanks fill before the deluge, with the percentages on the left."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fuel", REPO / "tools/blender/flight16_fuel.py")
+        fuel = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fuel)
+        read = {-948: (0.745, 0.775, 0.577, 0.585), -318: (0.982, 0.989, 0.919, 0.923), -203: (0.983, 0.989, 0.977, 0.980)}
+        for t, want in read.items():                                    # read off SpaceX's screen
+            got = fuel.fill(t)
+            for tank, v in zip(("ship_ch4", "ship_lox", "booster_ch4", "booster_lox"), want):
+                self.assertAlmostEqual(got[tank], v, places=3)
+        self.assertEqual(set(fuel.fill(-3000).values()), {0.0})
+        for tank, (outer, _) in fuel.TANKS.items():
+            hs = [fuel.level(tank, k / 20) for k in range(21)]
+            self.assertEqual(hs, sorted(hs))                            # a fuller tank stands higher
+            self.assertLessEqual(hs[-1], outer[-1][1] + 1e-6)
+        ns = self._ns()
+        first = ns["SHOTS"][0]
+        self.assertEqual(first[0], "fuel_site")
+        self.assertLess(ns["SHOTS"][2][2], ns["T_DELUGE"])              # loaded before the water starts
+        for name in ns["FUEL_SHOTS"]:
+            self.assertGreater(ns["PACE"][name], 10.0)                  # half an hour of loading, sped up
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("pillow not installed")
+        sys.path.insert(0, str(REPO / "tools" / "blender"))
+        import flight16_finish as ff
+        frame = Image.new("RGB", (960, 540), (120, 120, 120))
+        out = ff.overlay(frame, {"t": -900.0, "fuel": fuel.fill(-900)})
+        self.assertNotEqual(out.getpixel((40, 300)), (120, 120, 120))   # the panel stands on the left
+        self.assertEqual(out.getpixel((700, 500)), (120, 120, 120))     # and leaves the rest of the picture alone
 
     def test_launch_site_follows_the_pad_2_video(self):
         """Ram's Pad 2 video (Dec 25, 2026): tower corner-on, clamps and disconnects that let go, farms, real deluge."""
@@ -1967,7 +2001,7 @@ class TestFlight16Film(unittest.TestCase):
         film = self.SRC
         self.assertIn("pez.attach_payload_hardware", film)
         self.assertIn("pez.pose_deployed_sats", film)
-        self.assertIn("pez.light_orbit", film)
+        self.assertIn("pez.light_black_sky", film)
         self.assertNotIn("N_PLACEHOLDER_SATS", film)
 
     def test_starlink_deploy_goes_out_in_a_line(self):

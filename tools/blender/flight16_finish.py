@@ -7,6 +7,9 @@ the frame's telemetry, and cut the shots into one H.264 MP4.
 The overlay follows the layout of SpaceX's Starship webcasts (Flight 16 broadcast) in our own drawing: Super Heavy
 on the left and Starship on the right, each with its engine map (lit engines white) and speed and altitude dials;
 in the middle the mission clock over a timeline with the flight's milestones. No logos.
+
+While propellant loads, the webcast shows a different screen, and so do we: a panel on the left with the stack, its tanks
+filling, and how full each one is, under the countdown clock.
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import finish_stills  # noqa: E402
+import flight16_fuel as fuel  # noqa: E402
 
 MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (140, "STAGE SEP"), (168, "BOOSTBACK"), (386, "SUPER HEAVY LANDING"),
               (510, "SECO"), (1760, "PAYLOAD DEPLOY"), (77727, "DEORBIT BURN"), (79200, "ENTRY"),
@@ -30,7 +34,7 @@ MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (140, "STAGE SEP"), (168, "BOOSTBAC
 FLIGHT = "STARSHIP FLIGHT 16"
 # The AgX view pales strong colours. These shots get theirs back, so the fire, the plume and the afternoon sky at the
 # pad come out as deep as in SpaceX's footage.
-SATURATION = {"pad_drone": 1.25, "pad_wide": 1.35, "deluge_top": 1.25, "deluge": 1.5, "release": 1.4, "rise_below": 1.5, "clear_tower": 1.4, "landing_burn": 1.35, "catch": 1.35}
+SATURATION = {"fuel_site": 1.25, "fuel_cutaway": 1.25, "fuel_topping": 1.3, "liftoff_wide": 1.4, "pad_drone": 1.25, "pad_wide": 1.35, "deluge_top": 1.25, "deluge": 1.5, "release": 1.4, "rise_below": 1.5, "clear_tower": 1.4, "landing_burn": 1.35, "catch": 1.35}
 
 
 def font(size, bold=False):
@@ -88,7 +92,68 @@ def engine_map(d, cx, cy, r, layout, lit, k, sizes=None):
         d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(255, 255, 255, 250) if on else (90, 90, 90, 200))
 
 
+PROP = {"ch4": (240, 150, 70), "lox": (90, 150, 245)}      # as in the cutaway: methane amber, oxygen blue
+SHIP_BASE, STACK_TOP = 72.3, 124.4                          # m above the booster's foot
+
+
+def hull(z):
+    """Radius of the stack's outline at height z."""
+    nose = STACK_TOP - 15.0
+    return 4.5 if z < nose else 4.5 * math.sqrt(max(0.0, 1.0 - ((z - nose) / 15.0) ** 2))
+
+
+def fuel_panel(d, tm, H):
+    k = H / 1080.0
+    x0, y0, x1, y1 = 56 * k, 206 * k, 372 * k, 1042 * k
+    d.rounded_rectangle([x0, y0, x1, y1], 16 * k, fill=(12, 16, 22, 185), outline=(255, 255, 255, 60), width=max(1, int(k)))
+    foot, scale, cx = y1 - 38 * k, (y1 - y0 - 76 * k) / STACK_TOP, x0 + 78 * k
+
+    def shape(prof, base):
+        side = [(r * scale * 1.12, foot - (base + z) * scale) for r, z in prof]
+        return [(cx + r, y) for r, y in side] + [(cx - r, y) for r, y in reversed(side)]
+
+    line = (255, 255, 255, 225)
+    for tank, (outer, inner) in fuel.TANKS.items():
+        stage, prop = tank.split("_")
+        base = SHIP_BASE if stage == "ship" else 0.0
+        d.polygon(shape(outer, base), fill=(62, 70, 80, 215))
+        full = tm["fuel"][tank]
+        if full > 0.002:
+            top = fuel.level(tank, full)
+            zs = [outer[0][1] + (top - outer[0][1]) * i / 60 for i in range(61)]
+            d.polygon(shape([(fuel.radius_at(outer, z), z) for z in zs], base), fill=(*PROP[prop], 235))
+        d.line(shape(outer, base) + shape(outer, base)[:1], fill=(255, 255, 255, 120), width=max(1, int(1.5 * k)))
+    zs = [STACK_TOP * i / 160 for i in range(161)]
+    out = shape([(hull(z), z) for z in zs], 0.0)
+    d.line(out + out[:1], fill=line, width=max(2, int(2 * k)))
+    w = 4.5 * scale * 1.12
+    d.line([(cx - w, foot - SHIP_BASE * scale), (cx + w, foot - SHIP_BASE * scale)], fill=line, width=max(2, int(2 * k)))
+    for a, b, out_r in ((74.0, 83.0, 8.2), (110.0, 116.0, 7.4)):              # aft and forward flaps
+        for sg in (-1, 1):
+            d.line([(cx + sg * hull(a) * scale * 1.12, foot - a * scale), (cx + sg * out_r * scale, foot - (a + 1) * scale),
+                    (cx + sg * hull(b) * scale * 1.12, foot - b * scale)], fill=line, width=max(1, int(2 * k)))
+    tx = x0 + 158 * k
+    for name, stage, z in (("STARSHIP", "ship", 108.0), ("SUPER HEAVY", "booster", 50.0)):
+        y = foot - z * scale
+        d.text((tx, y), name, font=font(int(17 * k), True), fill=(255, 255, 255, 240), anchor="ls")
+        for i, prop in enumerate(("ch4", "lox")):
+            yy = y + (34 + 78 * i) * k
+            d.rectangle([tx, yy - 11 * k, tx + 5 * k, yy + 42 * k], fill=(*PROP[prop], 255))
+            d.text((tx + 16 * k, yy), {"ch4": "CH4", "lox": "LOX"}[prop], font=font(int(15 * k)), fill=(205, 210, 218, 240), anchor="lm")
+            d.text((tx + 16 * k, yy + 28 * k), f"{100 * tm['fuel'][stage + '_' + prop]:.1f}%", font=font(int(33 * k), True),
+                   fill=(255, 255, 255, 255), anchor="lm")
+    # The countdown clock, top left.
+    a, b, c, e = 56 * k, 62 * k, 470 * k, 176 * k
+    d.polygon([(a, b), (c, b), (c - 34 * k, e), (a, e)], fill=(12, 16, 22, 185))
+    d.text((a + 22 * k, b + 42 * k), clock(tm["t"]), font=font(int(46 * k), True), fill=(255, 255, 255, 255), anchor="lm")
+    d.text((a + 24 * k, b + 88 * k), FLIGHT + "  |  PROPELLANT LOAD", font=font(int(15 * k), True), fill=(210, 210, 210, 235), anchor="lm")
+
+
 def overlay(img: Image.Image, tm: dict) -> Image.Image:
+    if "fuel" in tm:
+        ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        fuel_panel(ImageDraw.Draw(ov), tm, img.size[1])
+        return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
     W, H = img.size
     k = H / 1080.0
     ov = Image.new("RGBA", img.size, (0, 0, 0, 0))

@@ -77,7 +77,9 @@ class TestFlight16Sky(unittest.TestCase):
         self.assertRegex(film, r"(?m)^GATEWAY_LINKS = False")
         self.assertIn("pez.pose_sat_beacons(", deploy)
         orbit = film[film.index("def shot_ship_orbit"):film.index("def shot_pez_deploy")]
-        self.assertIn("pez.light_orbit(", orbit)                                   # the door shot keeps its Earth
+        # Ram (Dec 25): the door opens against the same black sky as the deploy, so night doesn't fall between them.
+        self.assertIn("pez.light_black_sky(", orbit)
+        self.assertNotIn("light_orbit(", orbit)
         pez = (REPO / "tools/blender/flight16_pez.py").read_text(encoding="utf-8")
         self.assertIn("sky.black_sky_world(sun_from", pez)
 

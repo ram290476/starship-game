@@ -804,6 +804,61 @@ def build_farm_vapour(grade, seed=3):
     return out
 
 
+class LoadingBank:
+    """The site while propellant is loading: cold vapour pours off the farm in one huge white bank that rolls over the
+    apron and past the pad, hiding the mount and the lower third of the booster (Flight 16 webcast, T-15:48 to T-3:23).
+    Puffs for flight16_cloud."""
+
+    def __init__(self, grade, seed=12, n=110, keep=None):
+        rnd = random.Random(seed)
+        self.grade, self.puffs = grade, []
+        src = farm_point(118.0, 14.0)
+        for i in range(n):
+            f = i / (n - 1)                                        # 0 at the farm's pumps, 1 far downwind of the pad
+            x = src.x + (-185.0 - src.x) * f + rnd.uniform(-12, 12)
+            y = src.y * (1 - f) + rnd.uniform(-32.0, 44.0) * f + rnd.uniform(-16, 16)
+            r = 11.0 + 7.0 * math.sin(math.pi * min(1.0, f * 1.25)) + rnd.uniform(-3, 5)
+            up = rnd.uniform(0.0, 1.0) ** 1.5 * 27.0 * (1.15 - 0.6 * f)
+            if not keep or keep(x, y, r):
+                self.puffs.append((x, y, grade + up, r, f, rnd.uniform(0, 6.28), i))
+
+    def at(self, s, k=1.0):
+        """s: film seconds, for the roll. k: how far the bank has spread, 0 to 1."""
+        out = []
+        for x, y, z, r, f, ph, i in self.puffs:
+            g = min(1.0, max(0.0, (k * 1.35 - f) / 0.35))
+            g = g * g * (3 - 2 * g)
+            if g < 0.03:
+                continue
+            q = r * (0.25 + 0.75 * g)
+            out.append((x - 2.4 * s + 9.0 * (1 - g), y + 1.5 * math.sin(0.5 * s + ph), z + 0.3 * r * g + 1.2 * math.sin(0.8 * s + ph),
+                        q * 1.35, q * 1.15, q * 0.85, i))
+        return out
+
+
+class Sheath:
+    """Cold air and vapour sliding down one side of the loaded booster and off its foot (the webcast's last half
+    minute). The wind carries it to the camera's left. Puffs for flight16_cloud, in the booster's own frame."""
+
+    def __init__(self, hull_r, z_lo, z_hi, wind=(-0.92, -0.40), n=56, seed=6, k=1.0):
+        rnd = random.Random(seed)
+        self.lo, self.hi, self.r, self.k = z_lo, z_hi, hull_r, k
+        self.w = Vector((wind[0], wind[1], 0.0)).normalized()
+        self.bits = [(i / n + rnd.uniform(-0.01, 0.01), rnd.uniform(-1.0, 1.0), rnd.uniform(0.65, 1.35), i) for i in range(n)]
+
+    def at(self, s, base=0.0):
+        side, out = Vector((-self.w.y, self.w.x, 0.0)), []
+        for ph, off, size, i in self.bits:
+            f = (ph + s * 0.075) % 1.0                              # 0 at the top, 1 at the booster's foot
+            r = (1.3 + 4.2 * f ** 1.2) * size * self.k * min(1.0, 9.0 * f, 7.0 * (1.0 - f) + 0.25)
+            if r < 0.2:
+                continue
+            away = self.r + 0.1 + 0.35 * r + 9.0 * f ** 2.0 * (0.4 + 0.6 * abs(off))
+            p = self.w * away + side * (off * (2.8 + 2.5 * f))
+            out.append((p.x, p.y, base + self.hi + (self.lo - self.hi) * f, r, r, r * 1.7, i))
+        return out
+
+
 def drift(vapour, t):
     for ob, p, s, ph in vapour:
         ob.location = p + Vector((-1.6 * t % 6.0 - 3.0, -0.4 * math.sin(t * 0.3 + 6.28 * ph), 0.0))
@@ -976,7 +1031,7 @@ class IceFall:
         for ob, a, r, z, t0, out, size, spin in self.bits:
             dt = t - t0
             fall = 0.0 if dt <= 0 else (4.9 * dt * dt if dt < 2.85 else 39.8 + 28.0 * (dt - 2.85))
-            v0 = 4.5 * max(0.0, t0)                          # it starts with the stack's own speed
+            v0 = 3.6 * max(0.0, t0)                          # it starts with the stack's own speed
             zz = z + height(t0) + (v0 * dt if dt > 0 else 0.0) - fall
             ob.hide_render = dt <= 0 or zz < floor
             rr = r + out * max(0.0, dt)

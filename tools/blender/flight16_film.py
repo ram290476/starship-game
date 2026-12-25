@@ -44,6 +44,8 @@ import flight16_sky as sky  # noqa: E402
 import flight16_exhaust as exhaust  # noqa: E402
 import flight16_plasma as plasma  # noqa: E402
 import flight16_site as site  # noqa: E402
+import flight16_fuel as fuel  # noqa: E402
+import flight16_cloud as cloud  # noqa: E402
 
 MOUNT_H = ss.MOUNT_H
 # Pad 2: the tower stands closer to the mount than Pad 1's, so its chopsticks are about 10 m shorter (NSF, Aug 2025).
@@ -158,11 +160,15 @@ BOOSTER_ALT = STACK_ALT + [(190, 88), (230, 98), (260, 92), (330, 35), (372, 2.4
 
 # Film: (name, T+ start, T+ end, title for the cut list). Times overlap nothing; the cuts skip the long coasts.
 SHOTS = [
+    ("fuel_site", -2165.0, -2050.0),     # loading starts: vapour pours off the farm and rolls over the site
+    ("fuel_cutaway", -2050.0, -270.0),   # half of both stages see-through: the four tanks filling
+    ("fuel_topping", -268.0, -130.0),    # nearly full: the frosted stack standing in the bank of vapour
     ("pad_drone", -16.0, -10.0),    # from a drone: the stack, the tower, the deluge farm and the propellant farm
     ("pad_wide", -10.0, -6.5),      # the whole stack on Pad 2's pyramid mount, cold vapour drifting off the farm
     ("deluge_top", -6.3, -3.2),     # straight down on the mount: water out of the trench, then off the deck's ring
-    ("deluge", -3.2, -0.5),         # under the pad: the water, then the engines lighting
-    ("release", -0.5, 1.5),         # on the deck: the clamps drop away and the disconnects draw into their hoods
+    ("deluge", -3.2, -1.4),         # under the pad: the water, then the engines lighting
+    ("liftoff_wide", -1.4, 0.1),    # the whole pad: steam bursting out of both ends of the trench and climbing
+    ("release", 0.0, 1.5),          # on the deck: the clamps drop away and the disconnects draw into their hoods
     ("rise_below", 1.5, 5.5),       # from in front of the mount, tilting up at the 33 engines as the stack climbs
     ("clear_tower", 5.5, 11.0),     # low three-quarter view, the stack clearing the tower
     ("ascent", 78.0, 82.0),         # climbing out over the Gulf: the coast and clouds sliding back underneath
@@ -180,6 +186,11 @@ SHOTS = [
     ("ship_landing", 81073.5, 81078.5),  # from the ground: straight down to the open arms, three engines, then two
     ("ship_catch", 81078.5, 81084.0),  # between the arms as they close, catch pins onto the rails
 ]
+
+# Mission seconds per second of film, where a shot does not run in real time: the loading is a time-lapse, and the
+# liftoff's close-ups run a little slow, as SpaceX shows them.
+PACE = {"fuel_site": 23.0, "fuel_cutaway": 111.25, "fuel_topping": 23.0, "liftoff_wide": 0.5, "release": 0.7, "rise_below": 0.7}
+FUEL_SHOTS = ("fuel_site", "fuel_cutaway", "fuel_topping")   # these carry the propellant panel
 
 
 def lerp_keys(keys, t):
@@ -267,7 +278,7 @@ def flip_tilt_deg(t):
 
 def liftoff_height(t):
     """Height of the stack above its rest on the ring, metres (pad shots only)."""
-    return 0.0 if t <= 0 else 0.5 * 4.5 * t * t
+    return 0.0 if t <= 0 else 0.5 * 3.6 * t * t
 
 
 # --- Pad 2 -------------------------------------------------------------------------------------------------------------
@@ -607,6 +618,21 @@ def build_trench_steam(seed=11, pad_ring=True, trench_from=20.0, big=1.0):
     return out
 
 
+def pad_cloud(*sources, voxel=1.3, fire=True, density=0.30, near=False):
+    """The steam and vapour round the pad as one voxel cloud (flight16_cloud), lit from the trench when it burns."""
+    mat = cloud.mat_cloud("PadCloud", 0.7 if near else density, fine=0.34 if near else 0.22, fires=[(*trench_world((x, 0.0)), APRON_Z + 7.0) for x in (-36.0, 36.0)] + [(0.0, 0.0, MOUNT_H + 2.0)] if fire else ())
+    if near:                                               # the close shot sees less of it, so it gets finer voxels
+        return cloud.Cloud("PadCloud", (-75.0, -75.0, APRON_Z - 1.0), (105.0, 105.0, 110.0), 0.75, mat, sources)
+    return cloud.Cloud("PadCloud", (-210.0, -150.0, APRON_Z - 1.0), (230.0, 150.0, 190.0 if fire else 62.0), voxel, mat, sources)
+
+
+def hull_sheath(k=1.0):
+    """Vapour sliding down the loaded booster."""
+    sheath = site.Sheath(HULL_R, REST_Z + 1.0, REST_Z + 64.0, k=k)
+    return cloud.Cloud("Sheath", (-27.0, -22.0, REST_Z - 9.0), (16.0, 16.0, REST_Z + 150.0), 0.55,
+                       cloud.mat_cloud("SheathCloud", 0.55, fine=0.6), (sheath.at,), 0.9)
+
+
 def build_trench_fire(light=1.0):
     """The fire leaving both mouths of the trench: it fills the mouth under the deck and rides up the end ramps."""
     mat = exhaust.mat_fire(0.13 * light)
@@ -629,6 +655,7 @@ def build_trench_fire(light=1.0):
 def _burn(fire, t, h):
     """The trench fire comes up with the engines and dies away as the stack climbs off the pad."""
     heat = min(1.0, max(0.0, (t - T_IGNITION - 0.4) / 0.8)) * math.exp(-max(0.0, h - 15.0) / 45.0)
+    heat *= 0.86 + 0.14 * exhaust.rattle(0.7 * t, 9.0)[1]            # it flares and gutters
     for o in fire:
         if o.type == "LIGHT":
             o.data.energy = o["full"] * heat
@@ -667,14 +694,14 @@ def tint_methalox():
         m["methalox"] = True
 
 
-BELL = {"booster": (1.75, 0.22), "ship": (1.45, 0.26)}     # thin-air plumes: how fast they open, how bright at the bells
+BELL = {"booster": (2.5, 0.34), "ship": (3.3, 0.60)}     # thin-air plumes: how fast they open, how bright at the bells
 
 
 class Stack:
     """Booster and ship under their own roots, each with plume sets that the film switches per frame."""
 
     def __init__(self, sea_level=True, booster_len=60.0, ship_len=40.0, light_scale=1.0, ship_sea_level=None,
-                 fwd_fold=0.0, thin_air=False, bell_spread=None):
+                 fwd_fold=0.0, thin_air=False, bell_spread=None, rough=0.0):
         self.root = bpy.data.objects.new("Stack", None)
         bpy.context.collection.objects.link(self.root)
         self.booster_root = bpy.data.objects.new("BoosterRoot", None)
@@ -692,7 +719,7 @@ class Stack:
             eng = [lay[i] for i in idx]
             length = booster_len if key == "33" else booster_len * 0.8
             if sea_level:
-                objs = exhaust.build_column(eng, length, 1.0 if key == "33" else 0.8)
+                objs = exhaust.build_column(eng, length, 1.0 if key == "33" else 0.8, rough)
             else:
                 objs = exhaust.build_bell(eng, booster_len, bell_spread or BELL["booster"][0], BELL["booster"][1],
                                           len(eng) / 33.0)
@@ -793,7 +820,7 @@ def let_go(pad, t):
     site.release(top, (t + 0.15) / 0.9)
 
 
-EXPOSURE = {"pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2,
+EXPOSURE = {"fuel_site": 0.15, "fuel_cutaway": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2,
             "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
@@ -802,6 +829,24 @@ def track(pos, target, lens, fstop=0.0):
     cam = ss.camera(pos, target, lens, fstop)
     cam.data.clip_end = 1.0e7                         # the Earth is 70-100 km below in the high shots
     return cam
+
+
+def track_shaken(pos, target, lens, t, amount=1.0):
+    """track(), with the ground shaking under the camera. amount 1 throws the picture about 1.5% of its width."""
+    k = amount * exhaust.shake(t, T_IGNITION)
+    across, up, roll = exhaust.rattle(t)
+    a, b = Vector(pos), Vector(target)
+    d = b - a
+    side = d.cross(Vector((0.0, 0.0, 1.0))).normalized()
+    size = k * 0.015 * d.length * 24.89 / lens
+    cam = track(pos, tuple(b + side * (across * size) + Vector((0.0, 0.0, up * size))), lens)
+    cam.rotation_euler.rotate_axis("Z", math.radians(0.55 * roll * k))
+    return cam
+
+
+def film_s(name, t):
+    """Seconds of film since the shot started."""
+    return (t - SHOTS_T0[name]) / PACE.get(name, 1.0)
 
 
 def use_gpu(sc):
@@ -818,6 +863,17 @@ def use_gpu(sc):
     sc.device = "GPU"
 
 
+CLOUDY = ("fuel_site", "fuel_cutaway", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge", "liftoff_wide", "release",
+          "rise_below", "clear_tower")            # shots with a voxel cloud in them
+
+
+def march_clouds(sc):
+    ss.setp(sc, "volume_biased", True)
+    ss.setp(sc, "volume_step_rate", 10.0)
+    ss.setp(sc, "volume_max_steps", 96)
+    sc.volume_bounces = 0
+
+
 def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1):
     meta = []
     for name, t0, t1 in SHOTS:
@@ -831,6 +887,8 @@ def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1)
         sc = bpy.context.scene.cycles
         ss.setp(sc, "volume_step_rate", 12.0 if not gpu else 4.0)
         ss.setp(sc, "volume_max_steps", 256)
+        if name in CLOUDY:                            # four times faster on the big clouds, and it looks the same
+            march_clouds(sc)
         if not gpu:                                   # CPU: fewer bounces, the temporal denoise covers the noise
             sc.max_bounces, sc.diffuse_bounces, sc.glossy_bounces = 4, 2, 2
             sc.transmission_bounces, sc.transparent_max_bounces, sc.volume_bounces = 2, 6, 0
@@ -841,13 +899,14 @@ def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1)
             sc.denoiser = "OPENIMAGEDENOISE"
         d = out / name
         d.mkdir(parents=True, exist_ok=True)
-        n = int(round((t1 - t0) * fps))
+        pace = PACE.get(name, 1.0)
+        n = int(round((t1 - t0) / pace * fps))
         frames = []
         for f in range(0, n, step):
-            t = t0 + f / fps
+            t = t0 + f / fps * pace
             pose(t)
             path = d / f"{f + 1:04d}.png"
-            frames.append(telemetry(t) | {"file": path.name})
+            frames.append(telemetry(t, name) | {"file": path.name})
             if path.exists():
                 continue
             bpy.context.scene.render.filepath = str(path.resolve())
@@ -859,9 +918,9 @@ def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1)
     (out / "shots.json").write_text(json.dumps({"order": order, "fps": fps}, indent=1))
 
 
-def telemetry(t):
+def telemetry(t, name=""):
     stage = t >= T_STAGE_SEP
-    return {
+    return ({"fuel": {k: round(v, 4) for k, v in fuel.fill(t).items()}} if name in FUEL_SHOTS else {}) | {
         "t": round(t, 3),
         "booster_lit": booster_engines_lit(t),
         "ship_lit": ship_engines_lit(t),
@@ -895,7 +954,7 @@ def shot_deluge():
     stack = Stack(booster_len=14.0, light_scale=0.08)   # the plume strikes the deluge plate under the ring
     stack.root.location = (0, 0, REST_Z)
     water = build_water()
-    steam = []
+    steam = pad_cloud(exhaust.Billows(trench_world, APRON_Z, 34.0, 40, t_end=2.0, big=0.7).at)     # past both mouths
     fire = build_trench_fire(0.10)
     for (x, y, z, e) in ((5.5, 5.5, 14.0, 3000.0), (-5.5, -5.5, 14.0, 3000.0), (14.0, 0.0, 6.0, 5000.0)):
         L = bpy.data.objects.new("Flood", bpy.data.lights.new("Flood", "AREA"))
@@ -921,7 +980,7 @@ def shot_deluge():
         bk = booster_key(t)
         grow = min(1.0, max(0.05, (t - T_IGNITION) / 1.5)) * (1.0 + min(1.5, h / 10.0))
         stack.show(bk, None, grow)
-        _grow_steam(steam, t, T_IGNITION + 0.5)
+        steam.set(t)
         heat = _burn(fire, t, h)
         for L, e in bore:                                  # the fire outshines the lamps once the engines are lit
             L.data.energy = e * (1.0 - 0.95 * heat)
@@ -929,7 +988,7 @@ def shot_deluge():
         let_go(pad, t)
         _noise_w(t, heat=heat)
         # In the trench on the water's edge, looking up the flame bucket at the ring and the booster's engines.
-        track((*trench_world((15.5, -6.0)), 4.6), (*trench_world((-1.0, 1.0)), REST_Z - 4.0 + 0.5 * h), 15.0)
+        track_shaken((*trench_world((15.5, -6.0)), 4.6), (*trench_world((-1.0, 1.0)), REST_Z - 4.0 + 0.5 * h), 15.0, t, 0.9)
     return pose
 
 
@@ -941,9 +1000,11 @@ def shot_pad_drone():
     stand(stack)
     stack.show(None, None)
     vapour = site.build_farm_vapour(APRON_Z)
+    sheath = hull_sheath()
 
     def pose(t):
         site.drift(vapour, t)
+        sheath.set(t)
         _noise_w(t, heat=0.0)
         k = (t - SHOTS_T0["pad_drone"]) / 6.0
         a = math.radians(238.0 + 9.0 * k)                   # circling slowly round the front of the pad
@@ -958,9 +1019,11 @@ def shot_pad_wide():
     stand(stack)
     stack.show(None, None)
     vapour = site.build_farm_vapour(APRON_Z)
+    sheath = hull_sheath()
 
     def pose(t):
         site.drift(vapour, t)
+        sheath.set(t)
         _noise_w(t, heat=0.0)
         k = (t - SHOTS_T0["pad_wide"]) / 4.0
         track((4.0 * k, -335.0 + 12.0 * k, APRON_Z + 2.5), (6.0, 0.0, 57.0), 25.5)
@@ -975,12 +1038,36 @@ def shot_deluge_top():
     stand(stack)
     stack.show(None, None)
     water = build_water()
+    sheath = hull_sheath(0.6)
 
     def pose(t):
         water.set(t - T_RING, t - T_DELUGE)
+        sheath.set(t)
         _noise_w(t, heat=0.0)
         k = (t - SHOTS_T0["deluge_top"]) / 3.1
         track((-26.0 + 3.0 * k, -58.0, 96.0 + 5.0 * k), (2.0, 1.0, 14.0), 24.0)
+    return pose
+
+
+def shot_liftoff_wide():
+    """The webcast's view from across the flats as the engines come up: steam bursts out of both ends of the trench and
+    climbs past the booster, orange at its foot, one bank taller than the other."""
+    pad = pad_set(qd=1.0)
+    stack = Stack(booster_len=60.0, rough=1.0)
+    stand(stack)
+    steam = pad_cloud(exhaust.Billows(trench_world, APRON_Z).at)
+    fire = build_trench_fire(1.6)
+    sheath = hull_sheath()
+
+    def pose(t):
+        h = liftoff_height(t)
+        stack.root.location = (0, 0, REST_Z + h)
+        stack.show(booster_key(t), None, 1.0)
+        let_go(pad, t)
+        steam.set(t)
+        sheath.set(t, h)
+        _noise_w(t, heat=_burn(fire, t, h))
+        track_shaken((-150.0, -330.0, APRON_Z + 3.0), (2.0, 0.0, 66.0), 26.0, t, 0.35)
     return pose
 
 
@@ -988,9 +1075,9 @@ def shot_release():
     """A pad camera on the mount's deck: the engines at full thrust below the ring, the clamps letting go and dropping
     under their shields, the booster's disconnect drawing back into its hood and the door swinging down."""
     pad = pad_set(qd=1.0)
-    stack = Stack(booster_len=40.0, light_scale=0.12)
+    stack = Stack(booster_len=40.0, light_scale=0.12, rough=1.0)
     stand(stack)
-    steam = build_trench_steam(pad_ring=False, trench_from=30.0)
+    steam = pad_cloud(exhaust.Billows(trench_world, APRON_Z, 32.0).at)
     fire = build_trench_fire(0.3)
     ice = site.IceFall(HULL_R, REST_Z + 3.0, REST_Z + 40.0)
 
@@ -1000,19 +1087,21 @@ def shot_release():
         stack.show("33", None, 1.0)
         let_go(pad, t)
         ice.set(t, liftoff_height, MOUNT_H)
-        _grow_steam(steam, t, T_IGNITION + 0.5)
+        steam.set(t)
         _noise_w(t, heat=_burn(fire, t, h))
-        track((-13.5, 6.0, MOUNT_H + 6.0), (-3.2, -5.4, MOUNT_H + 2.2), 21.0)
+        track_shaken((-13.5, 6.0, MOUNT_H + 6.0), (-3.2, -5.4, MOUNT_H + 2.2), 21.0, t, 1.0)
     return pose
 
 
 def shot_rise_below():
     pad = pad_set(qd=1.0)
-    stack = Stack(booster_len=110.0)
+    stack = Stack(booster_len=110.0, rough=1.0)
     stand(stack)
-    steam = build_trench_steam(pad_ring=False, trench_from=30.0)
-    fire = build_trench_fire()
+    blast = exhaust.GroundBlast(MOUNT_H + 0.5, liftoff_height, RING_HOLE + 2.0, view=math.atan2(-100.0, -62.0))
+    steam = pad_cloud(exhaust.Billows(trench_world, APRON_Z).at, blast.at, near=True)
+    fire = build_trench_fire(0.8)
     ice = site.IceFall(HULL_R, REST_Z + 6.0, REST_Z + 62.0)
+    sheath = hull_sheath(0.5)
 
     def pose(t):
         h = liftoff_height(t)
@@ -1020,21 +1109,24 @@ def shot_rise_below():
         stack.show("33", None, 1.0)
         let_go(pad, t)
         ice.set(t, liftoff_height, MOUNT_H)
-        _grow_steam(steam, t, T_IGNITION + 0.5)
+        steam.set(t)
+        sheath.set(t, h)
         _noise_w(t, heat=_burn(fire, t, h))
         # A long lens from the ground in front of the mount, following the lit engines up the tower, as in the
         # slow-motion liftoff close-ups.
-        track((-62.0, -100.0, APRON_Z + 3.0), (0.0, 0.0, REST_Z + h - 1.0), 40.0)
+        track_shaken((-62.0, -100.0, APRON_Z + 3.0), (0.0, 0.0, REST_Z + h - 5.0), 36.0, t, 1.2)
     return pose
 
 
 def shot_clear_tower():
     pad = pad_set(qd=1.0)
-    stack = Stack(booster_len=170.0)
+    stack = Stack(booster_len=170.0, rough=0.8)
     stand(stack)
-    steam = build_trench_steam()
-    fire = build_trench_fire()
+    blast = exhaust.GroundBlast(MOUNT_H + 0.5, liftoff_height, RING_HOLE + 2.0)
+    steam = pad_cloud(exhaust.Billows(trench_world, APRON_Z, n=190, t_end=11.5).at, blast.at)
+    fire = build_trench_fire(0.8)
     ice = site.IceFall(HULL_R, REST_Z + 6.0, REST_Z + 62.0)
+    sheath = hull_sheath()
     aim = Vector()
 
     def pose(t):
@@ -1043,10 +1135,101 @@ def shot_clear_tower():
         stack.show("33", None, 1.0)
         let_go(pad, t)
         ice.set(t, liftoff_height, MOUNT_H)
-        _grow_steam(steam, t, T_IGNITION + 0.5)
+        steam.set(t)
+        sheath.set(t, h)
         _noise_w(t, heat=_burn(fire, t, h))
-        aim[:] = (0.0, 0.0, REST_Z + h + 8.0)
-        track((-180.0, -150.0, APRON_Z + 3.0), tuple(aim), 22.0)
+        # Wide enough to keep the climbing banks of steam in the frame, then tilting up after the stack.
+        aim[:] = (0.0, 0.0, 88.0 + 0.72 * max(0.0, h - 30.0))
+        track_shaken((-215.0, -235.0, APRON_Z + 3.0), tuple(aim), 21.0, t, 0.6)
+    return pose
+
+
+# --- Propellant loading -------------------------------------------------------------------------------------------------
+def _frost_booster(stack):
+    """The booster's steel frosting over as its tanks fill; returns the material that fuel.set_frost moves."""
+    m = fuel.climbing_frost()
+    for o in stack.booster_root.children_recursive:
+        if o.type == "MESH":
+            for sl in o.material_slots:
+                if sl.material and sl.material.name.startswith("Stainless"):
+                    sl.material = m
+    stack.root.location = (0, 0, REST_Z)
+    stack.ship_root.rotation_euler.z = SHIP_CATCH_YAW
+    return m
+
+
+def shot_fuel_site():
+    """Loading starts at T-36 minutes, seen from the drone: vapour rises off the farm and rolls out over the site."""
+    pad_set(qd=1.0)
+    stack = Stack(booster_len=14.0)
+    cold = _frost_booster(stack)
+    stack.show(None, None)
+    bank = pad_cloud(site.LoadingBank(APRON_Z).at, fire=False)
+
+    def pose(t):
+        s = film_s("fuel_site", t)
+        k = s / 5.0
+        bank.set(s, 0.10 + 0.95 * k)
+        fuel.set_frost(cold, REST_Z, t)
+        _noise_w(s, heat=0.0)
+        a = math.radians(226.0 + 8.0 * k)
+        track((20.0 + 270.0 * math.cos(a), 20.0 + 270.0 * math.sin(a), 178.0 - 10.0 * k), (4.0, 28.0, 60.0), 22.5)
+    return pose
+
+
+FUEL_AZ = -128.0                           # degrees: the side of the stack that turns to glass faces this camera
+# (film s, height looked at above the booster's base, metres of the stack in the frame)
+FUEL_MOVES = [(0.0, 62.0, 146.0), (2.2, 62.0, 146.0), (4.8, 20.0, 50.0), (7.2, 27.0, 50.0), (9.6, 57.0, 50.0),
+              (12.2, 95.0, 62.0), (14.0, 98.0, 62.0), (16.0, 62.0, 146.0)]
+
+
+def shot_fuel_cutaway():
+    """The near half of booster and ship turns to glass, from the engines up, and the camera follows the propellant
+    rising: the booster's oxygen, its methane above, then the ship's two tanks, and back out to the whole stack."""
+    pad_set(qd=1.0)
+    stack = Stack(booster_len=14.0)
+    cold = _frost_booster(stack)
+    stack.show(None, None)
+    n = (math.cos(math.radians(FUEL_AZ)), math.sin(math.radians(FUEL_AZ)))
+    tanks = fuel.Tanks(stack.root, {"booster": 0.0, "ship": BOOSTER_H}, n)
+    fuel.see_through(list(stack.root.children_recursive), n)
+    bank = pad_cloud(site.LoadingBank(APRON_Z, keep=lambda x, y, r: x * n[0] + y * n[1] < -r - 14.0).at, fire=False)    # only behind the stack
+
+    def pose(t):
+        s = film_s("fuel_cutaway", t)
+        fuel.set_frost(cold, REST_Z, t)
+        tanks.set(t)
+        fuel.set_window(REST_Z - 1.0, REST_Z + 128.0 * min(1.0, max(0.0, (s - 0.5) / 1.5)) - 1.0)
+        tanks.show(s > 0.5)
+        bank.set(s, 1.0)
+        _noise_w(s, heat=0.0)
+        z = REST_Z + glide([(a, b) for a, b, _ in FUEL_MOVES], s)
+        high = glide([(a, c) for a, _, c in FUEL_MOVES], s)
+        lens = 40.0
+        d = high * lens / 14.0                                 # the camera's frame is 24.89 x 14 mm
+        across = Vector((-n[1], n[0], 0.0)) * (0.10 * high * 16.0 / 9.0)        # leaves room for the panel on the left
+        a = Vector((n[0] * d, n[1] * d, 0.05 * d))
+        p = Vector((0.0, 0.0, z)) - across + a
+        p.z = max(p.z, APRON_Z + 4.0)
+        track(tuple(p), tuple(Vector((0.0, 0.0, z)) - across), lens)
+    return pose
+
+
+def shot_fuel_topping():
+    """T-4:28 on the webcast: the frosted stack from across the flats, standing in the bank of vapour, tanks nearly full."""
+    pad_set(qd=1.0)
+    stack = Stack(booster_len=14.0)
+    stand(stack)
+    stack.show(None, None)
+    bank = pad_cloud(site.LoadingBank(APRON_Z).at, fire=False)
+    sheath = hull_sheath()
+
+    def pose(t):
+        s = film_s("fuel_topping", t)
+        bank.set(s, 1.0)
+        sheath.set(s)
+        _noise_w(s, heat=0.0)
+        track((8.0 - 1.0 * s, -335.0 + 2.5 * s, APRON_Z + 2.5), (-4.0, 0.0, 60.0), 25.5)
     return pose
 
 
@@ -1086,7 +1269,7 @@ def chase(target, az_deg, el_deg, dist, lens):
 def shot_ascent():
     """Climbing out over the Gulf on all 33 engines, the plume already opening out, the coast falling away behind."""
     high_world(17500, coast_x=-9000.0)
-    stack = Stack(sea_level=False, booster_len=190.0, thin_air=True, bell_spread=0.62)
+    stack = Stack(sea_level=False, booster_len=190.0, thin_air=True, bell_spread=0.8)
     frost(stack)
     t0 = SHOTS_T0["ascent"]
 
@@ -1102,7 +1285,8 @@ def shot_ascent():
 
 def shot_hot_staging():
     """Hot staging about 56 km up: the booster drops to three engines, the ship lights inside the vented ring and
-    pulls away. With almost no air outside, both plumes open into huge faint bells. The Earth slides by underneath
+    pulls away. Fire bursts out sideways through the ring, and with almost no air outside both plumes open into huge
+    torn clouds. The Earth slides by underneath
     at the vehicle's real speed while the camera circles."""
     high_world(56000, coast_x=-45000.0)
     stack = Stack(sea_level=False, booster_len=240.0, ship_len=170.0, ship_sea_level=False, thin_air=True)
@@ -1111,6 +1295,7 @@ def shot_hot_staging():
     glow.data.shadow_soft_size = 4.0
     bpy.context.collection.objects.link(glow)
     glow.parent = stack.root
+    burst = exhaust.StagingBurst(stack.root, BOOSTER_H - 1.5)
     t0 = SHOTS_T0["hot_staging"]
 
     def pose(t):
@@ -1122,7 +1307,8 @@ def shot_hot_staging():
         on = T_STAGE_SEP <= t < T_STAGE_SEP + 3.0
         glow.hide_render = not on
         glow.location = (0, 0, BOOSTER_H + 0.5 + sep)
-        glow.data.energy = 4.0e5 if on else 0
+        glow.data.energy = 9.0e5 * (0.8 + 0.2 * exhaust.rattle(t, 3.0)[0]) * max(0.35, 1.0 - (t - T_STAGE_SEP) / 2.0) if on else 0
+        burst.set(t - T_STAGE_SEP)
         _noise_w(t)
         sky.fly_over(flown(t0, t))
         k = (t - t0) / 5.0
@@ -1238,8 +1424,10 @@ def shot_catch():
 
 
 def shot_ship_orbit():
-    """Ship in a 275 km orbit. Payload door opens on the Pez slot. Door size is ASSUMED."""
-    pez.light_orbit(down=(-0.08, 0.40, -0.91), sun_from=(-0.62, -0.70, 0.44), seed=1.3)
+    """The payload door opens on the Pez slot, in the same black sky as the deploy that follows (Ram, Dec 25, 2026: no
+    Earth before the deploy either). Door size is ASSUMED."""
+    pez.light_black_sky(sun_from=(-0.48, -0.58, 0.66))
+    pez.area("ShipKey", (-70.0, -190.0, 95.0), (-2.0, 0.0, 30.0), (70.0, 70.0), 6.0e5, (1.0, 0.97, 0.93))
     stack = Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
     hide_booster(stack)
     stack.ship_root.location = (0, 0, 0)
@@ -1253,7 +1441,7 @@ def shot_ship_orbit():
         pez.set_door_open(hardware, door)
         pez.stack_in_bay(hardware["sats"], first_out=0.7 * door)
         _noise_w(t)
-        # Close on the leeward door, as the door stills: ship upright, Earth limb behind.
+        # Close on the leeward door, as the door stills: ship upright against the black.
         k = min(1.0, max(0.0, (t - (T_DOOR - 2.0)) / 6.0))
         track((-22.0 + 4.0 * k, -8.0 - 2.0 * k, 32.4), (-2.4, 0.2, 31.0), 27.0)
     pose.pez_hardware = hardware
@@ -1482,7 +1670,9 @@ def shot_ship_catch():
     return pose
 
 
-SHOT_BUILDERS = {"pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "clear_tower": shot_clear_tower,
+SHOT_BUILDERS = {"fuel_site": shot_fuel_site, "fuel_cutaway": shot_fuel_cutaway, "fuel_topping": shot_fuel_topping,
+                 "liftoff_wide": shot_liftoff_wide,
+                 "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "clear_tower": shot_clear_tower,
                  "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback,
                  "landing_burn": shot_landing_burn, "catch": shot_catch, "ship_orbit": shot_ship_orbit,
                  "pez_deploy": shot_pez_deploy, "deorbit_burn": shot_deorbit_burn, "reentry": shot_reentry,
@@ -1493,7 +1683,8 @@ SHOTS_T0 = {name: t0 for name, t0, _ in SHOTS}
 
 def stills(out: Path, res, samples, names, gpu=False, oidn=False):
     """One frame of each named shot at its most telling moment, e.g. for 4K stills. name@T asks for mission time T."""
-    moments = {"pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
+    moments = {"fuel_site": -2085.0, "fuel_cutaway": -1200.0, "fuel_topping": -200.0, "liftoff_wide": -0.3,
+               "pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
                "boostback": 173.5, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 1702.0, "pez_deploy": 1776.0,
                "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,
                "ship_landing": 81076.5, "ship_catch": 81083.5}
@@ -1508,6 +1699,8 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
         ss.setup_render(res, samples)
         bpy.context.scene.view_settings.exposure = EXPOSURE.get(name, -0.4)
         ss.setp(bpy.context.scene.cycles, "volume_step_rate", 6.0)
+        if name in CLOUDY:
+            march_clouds(bpy.context.scene.cycles)
         if oidn:
             bpy.context.scene.cycles.use_denoising = True
         if gpu:
@@ -1515,7 +1708,7 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
         pose(t)
         bpy.context.scene.render.filepath = str((out / f"{item}.png").resolve())
         bpy.ops.render.render(write_still=True)
-        (out / f"{item}.json").write_text(json.dumps(telemetry(t)))
+        (out / f"{item}.json").write_text(json.dumps(telemetry(t, name)))
         print(f"= {out / item}.png", flush=True)
 
 

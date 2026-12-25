@@ -15,6 +15,7 @@ The widths of the bells and every brightness are film assumptions judged against
 from __future__ import annotations
 
 import math
+import random
 
 try:                                  # importable without Blender so the tests can check the numbers
     import bmesh
@@ -80,8 +81,11 @@ def _exp(g, v, scale):
     return g.math("EXPONENT", g.math("DIVIDE", v, -scale))
 
 
-def mat_column(length, r_scale=1.0, strength=0.14):
+def mat_column(length, r_scale=1.0, strength=0.14, rough=0.0):
+    """rough 0 is the clean column of a distant view; 1 is the liftoff close-up (NSF, Flight 13): torn from the bells
+    down, with bright lumps racing through it."""
     m, g = _new("ExhaustColumn")
+    m["flow_k"] = 1.0 + 0.45 * rough
     xyz, d, r = _axes(g)
     z = _flow(g, m, d)
     x, y = xyz.outputs["X"], xyz.outputs["Y"]
@@ -90,10 +94,10 @@ def mat_column(length, r_scale=1.0, strength=0.14):
     streak = g.noise(sv, 0.62, 3.0, 0.5)
     tv = g.node("ShaderNodeCombineXYZ", X=x, Y=y, Z=g.math("MULTIPLY", z, 0.45)).outputs[0]
     turb = g.noise(tv, 0.24, 6.0, 0.6, 0.4)
-    far = g.smooth(d, 12.0, 90.0)
+    far = g.smooth(d, 12.0 - 10.0 * rough, 90.0 - 48.0 * rough)
     radius = g.math("MULTIPLY", g.math("ADD", 4.3, g.math("MULTIPLY", d, 0.012)), r_scale)
     rho = g.math("DIVIDE", r, radius)
-    rho = g.math("ADD", rho, g.math("MULTIPLY", g.math("SUBTRACT", turb, 0.5), g.mixf(far, 0.25, 1.7)))
+    rho = g.math("ADD", rho, g.math("MULTIPLY", g.math("SUBTRACT", turb, 0.5), g.mixf(far, 0.25 + 0.55 * rough, 1.7 + 0.5 * rough)))
     edge = g.smooth(rho, 1.0, 0.72)
     col = g.mix(g.smooth(rho, 0.35, 0.98), (1.0, 0.20, 0.26), (0.22, 0.10, 1.0))
     col = g.mix(far, col, g.mix(g.smooth(turb, 0.4, 0.62), (0.45, 0.07, 0.90), (1.0, 0.20, 0.52)))
@@ -107,6 +111,14 @@ def mat_column(length, r_scale=1.0, strength=0.14):
     col = g.mix(g.math("MULTIPLY", core, 0.8), col, (1.0, 0.55, 0.22))
     s = g.math("ADD", g.math("MULTIPLY", body, g.math("ADD", 1.0, g.math("MULTIPLY", gold, 5.0))), g.math("MULTIPLY", core, 7.0))
     s = g.math("MULTIPLY", s, g.smooth(rho, 0.95, 0.4, 0.55, 1.7))                # warmer and brighter inside
+    if rough:
+        lv = g.node("ShaderNodeCombineXYZ", X=x, Y=y, Z=g.math("MULTIPLY", z, 0.30)).outputs[0]
+        lump = g.smooth(g.noise(lv, 0.34, 5.0, 0.62, 0.8), 0.36, 0.66, 1.0 - 0.72 * rough, 1.0 + 1.5 * rough)
+        s = g.math("MULTIPLY", s, lump)
+        # Fire still burning in the outer skin just under the bells.
+        lick = g.math("MULTIPLY", g.smooth(turb, 0.50, 0.68), _exp(g, d, 26.0))
+        col = g.mix(g.math("MULTIPLY", lick, 0.85 * rough), col, (1.0, 0.30, 0.03))
+        s = g.math("ADD", s, g.math("MULTIPLY", lick, 2.6 * rough))
     tail = g.smooth(d, length, length * 0.8)
     s = g.math("MULTIPLY", g.math("MULTIPLY", s, edge), g.math("MULTIPLY", tail, strength))
     _volume(g, col, s)                                            # no smoke in it: scattered light would turn it milky
@@ -114,25 +126,38 @@ def mat_column(length, r_scale=1.0, strength=0.14):
 
 
 def mat_bell(r0, spread, length, strength):
-    """Exhaust in thin air. Emission falls as 1/radius^2: the same gas, spread over a wider and wider bell."""
+    """Exhaust in thin air. Emission falls as 1/radius^2: the same gas, spread over a wider and wider bell. It is not a
+    smooth cone: the edge is torn into rolling clouds and loose filaments, a little different on every side (NSF's
+    tracking view of Flight 13 at 500 s of their reel, and the onboard staging views)."""
     m, g = _new("ExhaustBell")
     xyz, d, r = _axes(g)
     z = _flow(g, m, d)
     radius = g.math("ADD", r0, g.math("MULTIPLY", g.math("POWER", d, 0.72), spread))
     rho = g.math("DIVIDE", r, radius)
-    # Wisps that fan out with the gas: noise on the position divided by the local width.
     x = g.math("DIVIDE", xyz.outputs["X"], radius)
     y = g.math("DIVIDE", xyz.outputs["Y"], radius)
-    v = g.node("ShaderNodeCombineXYZ", X=x, Y=y, Z=g.math("MULTIPLY", z, 0.006)).outputs[0]
-    wisp = g.noise(v, 2.6, 6.0, 0.58, 0.3)
-    rho = g.math("ADD", rho, g.math("MULTIPLY", g.math("SUBTRACT", wisp, 0.5), 0.35))
-    shell = g.math("MULTIPLY", g.smooth(rho, 1.0, 0.86), g.smooth(rho, 0.35, 0.9, 0.45, 1.3))
-    core = _exp(g, g.math("POWER", g.math("DIVIDE", rho, 0.22), 2.0), 1.0)
-    thin = g.math("POWER", g.math("DIVIDE", r0, radius), 2.0)
-    s = g.math("ADD", g.math("MULTIPLY", shell, g.smooth(wisp, 0.3, 0.7, 0.4, 1.4)), g.math("MULTIPLY", core, 1.6))
-    s = g.math("MULTIPLY", g.math("MULTIPLY", s, thin), g.math("MULTIPLY", g.smooth(d, length, length * 0.35), strength))
+    # Big rolls first: they push the edge in and out and bend the finer clouds, so nothing runs straight.
+    big = g.noise(g.node("ShaderNodeCombineXYZ", X=x, Y=y, Z=g.math("MULTIPLY", z, 0.0085)).outputs[0], 1.25, 3.0, 0.55, 0.9)
+    bend = g.math("MULTIPLY", g.math("SUBTRACT", big, 0.5), 1.1)
+    v = g.node("ShaderNodeCombineXYZ", X=g.math("ADD", x, bend), Y=g.math("SUBTRACT", y, bend),
+               Z=g.math("ADD", g.math("MULTIPLY", z, 0.021), bend)).outputs[0]
+    cloud = g.noise(v, 2.3, 9.0, 0.66, 1.1)
+    fil = g.math("SUBTRACT", 1.0, g.math("MULTIPLY", g.math("ABSOLUTE", g.math("SUBTRACT", g.noise(v, 3.6, 7.0, 0.62, 1.6),
+                                                                               0.5)), 9.0))
+    fil = g.math("MAXIMUM", fil, 0.0)                                        # thin bright threads
+    grow = g.smooth(d, 0.0, 22.0)                                            # smooth only right at the bells
+    rho = g.math("ADD", rho, g.math("MULTIPLY", grow, g.math("ADD", g.math("MULTIPLY", g.math("SUBTRACT", big, 0.5), 1.5),
+                                                             g.math("MULTIPLY", g.math("SUBTRACT", cloud, 0.5), 0.9))))
+    shell = g.math("MULTIPLY", g.smooth(rho, 1.0, 0.74), g.smooth(rho, 0.25, 0.85, 0.35, 1.35))
+    torn = g.math("ADD", g.smooth(cloud, 0.42, 0.64, 0.05, 2.0), g.math("MULTIPLY", fil, 0.9))
+    torn = g.mixf(grow, 1.0, torn)
+    core = _exp(g, g.math("POWER", g.math("DIVIDE", g.math("MAXIMUM", rho, 0.0), 0.20), 2.0), 1.0)
+    thin = g.math("POWER", g.math("DIVIDE", r0, radius), 1.7)
+    s = g.math("ADD", g.math("MULTIPLY", shell, torn), g.math("MULTIPLY", core, g.mixf(grow, 1.6, 0.7)))
+    s = g.math("MULTIPLY", g.math("MULTIPLY", s, thin), g.math("MULTIPLY", g.smooth(d, length, length * 0.25), strength))
     near = _exp(g, d, 14.0)
-    col = g.mix(near, g.mix(g.math("MULTIPLY", core, 0.7), (0.42, 0.55, 1.0), (0.95, 0.72, 0.95)), (1.0, 0.70, 0.42))
+    hue = g.mix(g.smooth(big, 0.40, 0.60), (0.36, 0.52, 1.0), (0.72, 0.46, 0.95))     # blue-grey with violet patches
+    col = g.mix(near, g.mix(g.math("MULTIPLY", core, 0.6), hue, (0.95, 0.72, 0.95)), (1.0, 0.70, 0.42))
     _volume(g, col, s)
     return m
 
@@ -159,9 +184,10 @@ def mat_fire(strength):
     return m
 
 
-def mat_steam(fire_at, density=0.22):
+def mat_steam(fire_at, density=0.22, reach=19.0, name="PadSteamCloud", churn=0.22):
     """Cumulus steam in a unit sphere: noise in world metres eats into the edge, so the puffs read as one cloud."""
-    m, g = _new("PadSteamCloud")
+    m, g = _new(name)
+    m["churn_rate"] = churn
     tc = g.node("ShaderNodeTexCoord")
     pos = g.node("ShaderNodeNewGeometry").outputs["Position"]
     n = g.node("ShaderNodeTexNoise")
@@ -179,7 +205,7 @@ def mat_steam(fire_at, density=0.22):
     heat.outputs[0].default_value = 1.0
     m["heat_node"] = "Heat"
     # Lit from inside near the fire, and a little skylight everywhere (many more bounces than the render traces).
-    glow = _exp(g, g.vmath("DISTANCE", pos, fire_at), 19.0)
+    glow = _exp(g, g.vmath("DISTANCE", pos, fire_at), reach)
     glow = g.math("MULTIPLY", glow, g.math("MULTIPLY", heat.outputs[0], 3.2))
     col = g.add_rgb(g.scale_rgb((1.0, 0.36, 0.0), glow), (0.13, 0.14, 0.16, 1.0))
     zz = g.node("ShaderNodeSeparateXYZ", Vector=pos).outputs["Z"]
@@ -214,21 +240,21 @@ def _lamp(energy, color, size, z):
     return lamp
 
 
-def build_column(engines, length, throttle=1.0):
+def build_column(engines, length, throttle=1.0, rough=0.0):
     """Sea-level booster plume for the lit engines: glowing bells, the column and its light."""
     cluster = max(math.hypot(e[0], e[1]) for e in engines) + 0.65
     k = min(1.0, cluster / 4.3)                                   # fewer engines, a slimmer column
-    prof = [(column_radius(d) * k * (1.12 + 0.75 * min(1.0, d / 90.0)), -d) for d in
-            (0.0, length * 0.1, length * 0.3, length * 0.6, length)]
+    prof = [(column_radius(d) * k * (1.12 + 0.25 * rough * min(1.0, d / 6.0) + 0.75 * min(1.0, d / 90.0)), -d) for d in
+            (0.0, length * 0.05, length * 0.1, length * 0.3, length * 0.6, length)]
     return [_glowing_bells(engines, ss.VEHICLE["sl_exit_r"], 3.0),
-            _lathe_volume("ExhaustColumn", prof, mat_column(length, k, 0.13 * throttle / max(k, 0.35))),
+            _lathe_volume("ExhaustColumn", prof, mat_column(length, k, 0.13 * throttle / max(k, 0.35), rough)),
             _lamp(2.0e5 * throttle * k, (1.0, 0.40, 0.08), cluster, -8.0)]
 
 
 def build_bell(engines, length, spread, strength, light=1.0):
     """Thin-air plume for the lit engines: one wide faint bell, with a bright root under each engine."""
     r0 = max(math.hypot(e[0], e[1]) for e in engines) + 0.8
-    prof = [(bell_radius(d, r0, spread) * 1.18, -d) for d in
+    prof = [(bell_radius(d, r0, spread) * 1.45, -d) for d in
             [length * (i / 14.0) ** 2 for i in range(15)]]
     roots = bmesh.new()
     for e in engines:
@@ -253,8 +279,143 @@ def animate(t, heat=None):
             continue
         n = m.node_tree.nodes
         if "flow_node" in m:
-            n["Flow"].outputs[0].default_value = (t % 1000.0) * PLUME_SPEED
+            n["Flow"].outputs[0].default_value = (t % 1000.0) * PLUME_SPEED * m.get("flow_k", 1.0)
         if "churn_node" in m:
-            n["Churn"].inputs["W"].default_value = (t % 1000.0) * (1.6 if m.name.startswith("TrenchFire") else 0.22)
+            n["Churn"].inputs["W"].default_value = (t % 1000.0) * m.get("churn_rate", 1.6 if m.name.startswith("TrenchFire") else 0.22)
         if heat is not None and "heat_node" in m:
             n["Heat"].outputs[0].default_value = heat
+
+
+# --- Violence at the pad and at staging -------------------------------------------------------------------------------------
+def shake(t, t_ignition=-3.0):
+    """How hard the ground and cameras shake, 0 to 1: up with the engines, hardest just after liftoff, then easing."""
+    up = min(1.0, max(0.0, (t - t_ignition) / 2.4))
+    return up * up * (1.0 if t < 5.0 else math.exp(-(t - 5.0) / 5.0))
+
+
+def rattle(t, seed=0.0):
+    """A jolt for time t, each of (across, up, roll) in about -1 to 1. Several uneven rates, so it never settles into a
+    wobble."""
+    out = []
+    for k, (a, b, c, d) in enumerate(((7.3, 11.9, 17.1, 2.1), (8.9, 13.7, 19.3, 2.7), (5.3, 9.1, 14.9, 1.7))):
+        p = seed + 2.4 * k
+        out.append(0.42 * math.sin(6.283 * a * t + p) + 0.30 * math.sin(6.283 * b * t + 1.7 * p + 1.0)
+                   + 0.18 * math.sin(6.283 * c * t + 2.9 * p) + 0.30 * math.sin(6.283 * d * t + p * 0.6))
+    return out
+
+
+class Billows:
+    """Steam blown out of both ends of the flame trench, as puffs for flight16_cloud. They leave the mouths one after
+    another, race outward, slow down, swell, and climb, so the banks keep growing taller: past the ship's nose a few
+    seconds after liftoff, one side higher than the other (the Flight 16 webcast from T-3 to T+12)."""
+
+    def __init__(self, place, grade, trench_from=20.0, n=150, seed=17, t_start=-2.8, t_end=9.0, big=1.0):
+        rnd = random.Random(seed)
+        self.place, self.grade, self.start = place, grade, trench_from
+        self.puffs = []
+        for i in range(n):
+            f = (i // 2) / max(1, n // 2 - 1)
+            side = 1 if i % 2 == 0 else -1
+            tall = 1.0 if side > 0 else 0.70
+            low = (i // 2) % 3 == 2                                            # a third stay low and rush outward
+            self.puffs.append((side, t_start + (t_end - t_start) * f ** 1.7 + rnd.uniform(-0.1, 0.1),
+                               rnd.uniform(14, 70) + (40 if low else 0),
+                               (rnd.uniform(3, 14) if low else rnd.uniform(14, 125)) * tall, rnd.uniform(-1, 1),
+                               rnd.uniform(11, 21) * big, rnd.uniform(0.8, 1.05), i))
+        self.wash = [(s * rnd.uniform(20, 46), rnd.uniform(-22, 22), rnd.uniform(-2.2, 2.5), rnd.uniform(8, 14) * big, n + i)
+                     for i, s in enumerate((-1, 1) * 9)]
+        self.wash += [(rnd.uniform(-30, 30), s * rnd.uniform(28, 40), rnd.uniform(-1.4, 3.5), rnd.uniform(4, 7) * big, n + 18 + i)
+                      for i, s in enumerate((-1, 1) * 10)]
+
+    def at(self, t):
+        out = []
+        for x, y, born, size, i in self.wash:                                  # round the foot of the mount: it closes in
+            age = t - born
+            if age > 0.03:
+                go = 1.0 - math.exp(-age / 1.5)
+                r = size * (0.3 + 0.7 * go) + 0.8 * age
+                wx, wy = self.place((x * (0.7 + 0.6 * go), y * (0.7 + 0.6 * go)))
+                out.append((wx, wy, self.grade + 0.45 * r + 0.9 * age, r * 1.2, r * 1.2, r * 0.9, i))
+        for side, born, reach, rise, across, size, squash, i in self.puffs:
+            age = t - born
+            if age <= 0.03:
+                continue
+            go, up = 1.0 - math.exp(-age / 0.8), 1.0 - math.exp(-max(0.0, age - 0.2) / 2.0)
+            r = 4.0 + size * (1.0 - math.exp(-age / 1.2)) + 0.7 * age
+            x = side * (self.start + reach * go + 2.5 * age)
+            wx, wy = self.place((x, across * (3.0 + 17.0 * go)))
+            out.append((wx, wy, self.grade + 0.5 * r + rise * up, r * 1.15, r * 1.05, r * squash, i))
+        return out
+
+
+class GroundBlast:
+    """The plume striking the deck as the stack climbs: fire and steam thrown out flat all round the ring, in uneven
+    pulses that tumble up at their ends. Puffs for flight16_cloud."""
+
+    def __init__(self, deck_z, height, inner=9.0, n=44, seed=5, view=None):
+        rnd = random.Random(seed)
+        self.z, self.height, self.inner, self.view = deck_z, height, inner, view
+        self.bits = [(2 * math.pi * (i + rnd.uniform(-0.4, 0.4)) / n * 5.0, rnd.uniform(0.7, 1.3), rnd.uniform(0, 1),
+                      rnd.uniform(0.7, 1.35), 500 + i) for i in range(n)]
+
+    def at(self, t):
+        h, out = self.height(t), []
+        k = min(1.0, max(0.0, (h - 1.0) / 6.0)) * math.exp(-max(0.0, h - 60.0) / 60.0)
+        if k < 0.05:
+            return out
+        for a, life, ph, size, i in self.bits:
+            f = (t / life + ph) % 1.0                                          # each pulse runs out and dies
+            a += 2.0 * math.sin(12.9898 * (math.floor(t / life + ph) + 7.0 * ph))
+            r = self.inner + 34.0 * (1.0 - math.exp(-2.2 * f)) * size
+            s = size * (2.2 + 7.0 * f) * k * min(1.0, 5.0 * (1.0 - f))
+            if self.view is not None and math.cos(a - self.view) > 0.35:         # keep the engines in view of the camera
+                s *= 0.35
+            if s > 0.8:
+                out.append((r * math.cos(a), r * math.sin(a), self.z + 0.4 * s + 9.0 * f * f - 5.0 * max(0.0, r - 24.0) / 20.0,
+                            s * 1.3, s * 1.3, s * 0.85, i))
+        return out
+
+
+class StagingBurst:
+    """Hot staging's first second: the ship's exhaust strikes the booster's dome and bursts out sideways through the
+    vented ring as billowing orange fire, every tongue its own size and speed, then thins to violet wisps
+    ("Critical Path", 1830-1836 s)."""
+
+    def __init__(self, parent, z, n=44, seed=31):
+        rnd = random.Random(seed)
+        self.fire, self.wisp = mat_fire(0.14), self._wisp()
+        self.z, self.bits = z, []
+        for i in range(n):
+            hot = i < n * 0.6
+            ob = _puff(f"Burst{i}", self.fire if hot else self.wisp)
+            ob.parent = parent
+            self.bits.append((ob, rnd.uniform(0, 2 * math.pi), rnd.uniform(-0.55, 0.35), rnd.uniform(0.0, 1.1 if hot else 2.4),
+                              rnd.uniform(28, 75), rnd.uniform(0.6, 1.25) if hot else rnd.uniform(1.6, 3.0),
+                              rnd.uniform(5, 13) if hot else rnd.uniform(14, 30)))
+
+    @staticmethod
+    def _wisp():
+        m, g = _new("StagingWisp")
+        n = g.node("ShaderNodeTexNoise")
+        n.noise_dimensions, n.name = "4D", "Churn"
+        m["churn_node"], m["churn_rate"] = "Churn", 0.6
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Distortion"].default_value = 1.5, 8.0, 1.4
+        p = g.node("ShaderNodeTexCoord").outputs["Object"]
+        g.put(n.inputs["Vector"], p)
+        v = g.math("ADD", g.math("SUBTRACT", 1.0, g.vmath("LENGTH", p)), g.math("MULTIPLY", g.math("SUBTRACT", n.outputs["Fac"], 0.5), 2.2))
+        _volume(g, (0.62, 0.42, 1.0, 1.0), g.math("MULTIPLY", g.smooth(v, 0.42, 0.85), 0.012))
+        return m
+
+    def set(self, s):
+        """s: seconds since the ship's engines lit."""
+        for ob, a, lift, born, speed, life, size in self.bits:
+            f = (s - born) / life
+            ob.hide_render = not 0.0 < f < 1.0
+            if ob.hide_render:
+                continue
+            run = speed * life * (1.0 - math.exp(-1.6 * f)) / 1.6
+            r = 4.0 + run
+            k = size * (0.25 + 1.0 * f ** 0.6) * min(1.0, 5.0 * (1.0 - f))
+            ob.location = (r * math.cos(a), r * math.sin(a), self.z + lift * run)
+            ob.scale = (k * 2.1, k, k * 0.75)
+            ob.rotation_euler = (0.0, -math.atan(lift), a)
