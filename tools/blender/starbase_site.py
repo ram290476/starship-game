@@ -1364,8 +1364,8 @@ class Transporter:
         ss.lathe(drum, [(4.75, z0), (r, z0), (r, z1), (6.32, z1), (6.32, z1 + 0.10), (4.75, z1 + 0.10), (4.75, z0)], segs=80)
         step = 2 * math.pi / 20
         for i in range(20):
-            a = i * step                                                     # panel 11 faces ahead; numbers run round to its left
-            num = (10 - i) % 20 + 1
+            a = i * step                                                     # panel 11 faces ahead; numbers rise to the right as seen from the front
+            num = (10 + i) % 20 + 1
             c, s, rot = math.cos(a), math.sin(a), Matrix.Rotation(a, 3, "Z")
             at = lambda rr, z, u=0.0: (c * rr - s * u, s * rr + c * u, z)     # noqa: E731,B023
             j = a + step / 2
