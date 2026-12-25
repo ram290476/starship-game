@@ -508,7 +508,7 @@ SHOTS = [
     ("ship_mate", 7.0, "Stacking: ship onto the hot-staging ring", ()),
     ("stacked", 8.0, "Starship stacked on Pad 2", ()),
 ]
-EXPOSURE = {"ship_door": 0.55, "ship_wheels": 0.15, "door": 0.3, "wheels": -0.3, "booster_lift": 0.5, "booster_mount": 0.0}
+EXPOSURE = {"ship_door": 0.55, "ship_wheels": 0.15, "door": 0.3, "wheels": -1.0, "booster_lift": 0.5, "booster_mount": 0.0}
 NIGHT = {"door", "yard", "wheels", "factory_night", "village_night", "highway_night", "booster_lift", "booster_mount"}
 
 
