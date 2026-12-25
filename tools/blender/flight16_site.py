@@ -836,7 +836,7 @@ def mat_sheet():
     n = g.math("ADD", g.math("MULTIPLY", streak, 0.55), g.math("MULTIPLY", lump, 0.45))
     a = g.smooth(g.math("ADD", n, g.math("MULTIPLY", g.math("SUBTRACT", solid, 0.5), 1.1)), 0.42, 0.62)
     b = g.node("ShaderNodeBsdfPrincipled", Roughness=0.55)
-    g.put(b.inputs["Base Color"], g.mix(g.smooth(n, 0.36, 0.60), (0.42, 0.50, 0.54), (0.93, 0.95, 0.96)))
+    g.put(b.inputs["Base Color"], g.mix(g.smooth(n, 0.36, 0.60), (0.64, 0.70, 0.73), (0.94, 0.96, 0.97)))
     bump = g.node("ShaderNodeBump", Strength=0.7, Distance=0.35, Height=n)
     g.nt.links.new(bump.outputs[0], b.inputs["Normal"])
     for k in ("Subsurface Weight",):
@@ -938,7 +938,7 @@ class Deluge:
                         w = (self.half(min(x, self.end)) - 0.15 + 0.45 * out) * (2 * u - 1)
                         z = (self.floor(s * x) if x < self.end else self.grade) + 0.3 + (0.25 + 0.8 * lay) * (1 - 0.6 * v) \
                             * (0.75 + 0.25 * math.sin(7 * u + 11 * v + 5 * t_trench + lay))
-                        return turn(s * x, w, z), (w * 1.1 + 40 * lay, x), (0.80 - 0.45 * v ** 3 - 0.17 * lay) * fade
+                        return turn(s * x, w, z), (w * 1.1 + 40 * lay, x), (0.96 - 0.55 * v ** 3 - 0.20 * lay) * fade
                     self.objs.append(_grid("TrenchSheet", 40, 46, fn))
         for ob, s, i, k in self.mist:                        # spray hanging over the outflow
             g = min(1.0, max(0.0, (t_trench - 0.35 * i) / 1.6)) * fade
