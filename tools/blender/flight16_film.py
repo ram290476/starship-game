@@ -114,7 +114,7 @@ T_ARM_AWAY = -1.0        # the ship's quick disconnect arm starts to swing aside
 T_IGNITION = -3.0        # engine start sequence (33 engines light over ~2 s)
 T_STAGE_SEP = 140.0      # hot staging: the broadcast shows the booster down to a few engines and the ship lighting at T+2:20
 T_BOOSTBACK = (168.0, 215.0)
-T_LANDING_13 = 372.0     # landing burn starts on 13 engines
+T_LANDING_13 = 366.0     # landing burn starts on 13 engines (T+6:06 on the broadcast)
 T_LANDING_5 = 380.0      # then 5 engines for the last seconds (Ram: "13 engines, then 5")
 T_CATCH = 386.0          # booster in the chopsticks (the broadcast shows it held at T+6:31)
 T_SECO = 510.0           # ship engines cut off (overlay milestone; game assumption)
@@ -155,8 +155,10 @@ SHIP_ALT = STACK_ALT + [(200, 95), (300, 130), (400, 150), (510, 165), (600, 182
                         (79200, 120), (79620, 91.4), (79836, 81.6), (79998, 76.3), (80160, 70.3), (80430, 61.7),
                         (80592, 53.5), (80700, 45.7), (80862, 32.5), (80916, 22.6), (80970, 13.3), (81024, 5.5),
                         (81046, 3.0), (81066, 1.0), (81070, 0.6), (81076, 0.25), (81082, 0.1)]
-BOOSTER_SPEED = STACK_SPEED + [(168, 5100), (215, 1200), (260, 900), (330, 3300), (372, 1500), (380, 420), (386, 0)]
-BOOSTER_ALT = STACK_ALT + [(190, 88), (230, 98), (260, 92), (330, 35), (372, 2.4), (380, 0.35), (386, 0.1)]
+BOOSTER_SPEED = STACK_SPEED + [(168, 5100), (215, 1200), (260, 900), (298, 3198), (312, 3615), (326, 4003), (333, 4142), (340, 4045),
+                               (343, 3784), (345, 3571), (366, 1750), (380, 420), (386, 0)]
+BOOSTER_ALT = STACK_ALT + [(190, 88), (230, 98), (260, 92), (298, 61.1), (312, 49.8), (326, 37.4), (333, 29.4), (340, 22.0),
+                           (345, 16.4), (366, 2.6), (380, 0.35), (386, 0.1)]
 
 # Film: (name, T+ start, T+ end, title for the cut list). Times overlap nothing; the cuts skip the long coasts.
 SHOTS = [
@@ -175,6 +177,8 @@ SHOTS = [
     ("hot_staging", 138.0, 143.0),  # ship engines light while the booster is still firing, then they part
     ("ship_ascent", 144.0, 148.0),  # ship continues on six Raptors after staging
     ("boostback", 172.0, 175.5),    # the booster turns back on 13 engines
+    ("booster_fall", 334.0, 340.0),  # engines off, sliding tail first into the atmosphere, the coast coming up below
+    ("booster_glide", 357.0, 368.5),  # tracked from the ground: leaning on the air, vapour tearing off, then 13 engines light
     ("landing_burn", 377.0, 381.5), # above the tower: 13 engines, then 5
     ("catch", 382.0, 386.0),        # booster into the chopsticks as they close
     ("ship_orbit", 1696.0, 1704.0), # ship in orbit: payload door opens
@@ -820,7 +824,7 @@ def let_go(pad, t):
     site.release(top, (t + 0.15) / 0.9)
 
 
-EXPOSURE = {"fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2,
+EXPOSURE = {"fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
             "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
@@ -864,7 +868,7 @@ def use_gpu(sc):
 
 
 CLOUDY = ("fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge", "liftoff_wide", "release",
-          "rise_below", "clear_tower")            # shots with a voxel cloud in them
+          "rise_below", "clear_tower", "booster_glide")            # shots with a voxel cloud in them
 
 
 def march_clouds(sc):
@@ -1360,6 +1364,65 @@ def shot_boostback():
     return pose
 
 
+def _lone_booster(**kw):
+    """The booster by itself, turning about its middle. Returns (stack, pivot, hide), and hide() goes after every show()."""
+    stack = Stack(**kw)
+    stack.root.location = (0, 0, -BOOSTER_H / 2)
+    pivot = bpy.data.objects.new("Pivot", None)
+    bpy.context.collection.objects.link(pivot)
+    stack.root.parent = pivot
+
+    def hide():
+        for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
+            o.hide_render = True
+    return stack, pivot, hide
+
+
+def shot_booster_fall():
+    """Engines off, 30 km up: the booster slides back into the atmosphere tail first, leaning on the thickening air, with
+    the coast coming up below and the grid fins holding it straight."""
+    high_world(26000, coast_x=-7000.0)
+    stack, pivot, hide = _lone_booster(sea_level=False, booster_len=20.0)
+    t0 = SHOTS_T0["booster_fall"]
+
+    def pose(t):
+        s = t - t0
+        pivot.rotation_euler = (math.radians(24.0 + 1.6 * math.sin(0.9 * s)), math.radians(16.0 + 1.2 * math.sin(1.3 * s + 1.0)),
+                                math.radians(5.0 * s))
+        stack.show(None, None)
+        hide()
+        _noise_w(t)
+        sky.fly_over(-420.0 * s)
+        chase((0.0, 0.0, -4.0), 278.0 + 1.2 * s, 13.0, 205.0 - 5.0 * s, 32.0)
+    return pose
+
+
+def shot_booster_glide():
+    """T+5:57 on the webcast, a tracking camera on the ground: the dark engine end fills the view as the booster slides
+    down through the deep blue, vapour starts tearing off its side, it swings upright and 13 engines light."""
+    high_world(7000, coast_x=-6000.0)
+    stack, pivot, hide = _lone_booster(booster_len=95.0, rough=0.8)
+    vapour = cloud.Cloud("Slipstream", (-18.0, -18.0, 0.0), (26.0, 18.0, 92.0), 0.5, cloud.mat_cloud("SlipCloud", 0.16, fine=0.7),
+                         (site.Slipstream(HULL_R, 78.0).at,), 1.0, stack.booster_root)
+    t0 = SHOTS_T0["booster_glide"]
+
+    def pose(t):
+        s = t - t0
+        lean_deg = lerp_keys([(357, 38), (362, 33), (366, 20), (369, 9)], t)
+        pivot.rotation_euler = (math.radians(0.8 * math.sin(1.7 * s)), math.radians(lean_deg + 0.7 * math.sin(2.3 * s)), 0.0)
+        lit = booster_key(t)
+        stack.show(lit, None, min(1.0, max(0.05, (t - T_LANDING_13) / 0.5)))
+        hide()
+        vapour.set(s, min(1.0, max(0.0, (t - 360.0) / 4.0)))
+        _noise_w(t)
+        jolt = exhaust.rattle(0.12 * t, 4.0)                    # an operator following it by hand
+        k = s / 11.5
+        foot = Vector((-math.sin(math.radians(lean_deg)), 0.0, -math.cos(math.radians(lean_deg)))) * (BOOSTER_H / 2)
+        aim = foot * (0.45 + 0.75 * min(1.0, k * 1.15)) + Vector(jolt) * 1.6      # by ignition, on the engines and their fire
+        chase(aim, -118.0 + 22.0 * k, -38.0 + 12.0 * k, 330.0 - 90.0 * k, 72.0)
+    return pose
+
+
 def shot_landing_burn():
     pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN, released=True)      # the launch's sky: the booster returns six minutes later
     stack = Stack(booster_len=70.0)
@@ -1667,7 +1730,7 @@ def shot_ship_catch():
 SHOT_BUILDERS = {"fuel_site": shot_fuel_site, "fuel_frost": shot_fuel_frost, "fuel_topping": shot_fuel_topping,
                  "liftoff_wide": shot_liftoff_wide,
                  "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "clear_tower": shot_clear_tower,
-                 "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback,
+                 "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback, "booster_fall": shot_booster_fall, "booster_glide": shot_booster_glide,
                  "landing_burn": shot_landing_burn, "catch": shot_catch, "ship_orbit": shot_ship_orbit,
                  "pez_deploy": shot_pez_deploy, "deorbit_burn": shot_deorbit_burn, "reentry": shot_reentry,
                  "reentry_flapcam": shot_reentry_flapcam, "ship_flip": shot_ship_flip,
@@ -1679,7 +1742,7 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
     """One frame of each named shot at its most telling moment, e.g. for 4K stills. name@T asks for mission time T."""
     moments = {"fuel_site": -2085.0, "fuel_frost": -1200.0, "fuel_topping": -200.0, "liftoff_wide": -0.3,
                "pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
-               "boostback": 173.5, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 1702.0, "pez_deploy": 1776.0,
+               "boostback": 173.5, "booster_fall": 337.0, "booster_glide": 364.0, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 1702.0, "pez_deploy": 1776.0,
                "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,
                "ship_landing": 81076.5, "ship_catch": 81083.5}
     out.mkdir(parents=True, exist_ok=True)

@@ -859,6 +859,28 @@ class Sheath:
         return out
 
 
+class Slipstream:
+    """Vapour torn off the falling booster: it leaves the engine end, clings to the sheltered side and streams away past
+    the top, in rags (Flight 16 webcast, T+6:05). Puffs for flight16_cloud, in the booster's own frame."""
+
+    def __init__(self, hull_r, length, lee=(1.0, 0.0), n=60, seed=23):
+        rnd = random.Random(seed)
+        self.r, self.len, self.lee = hull_r, length, Vector((lee[0], lee[1], 0.0)).normalized()
+        self.bits = [(rnd.uniform(0, 1), rnd.uniform(-1, 1), rnd.uniform(0.6, 1.4), rnd.uniform(0.85, 1.3), i) for i in range(n)]
+
+    def at(self, s, k=1.0):
+        """s: film seconds. k: how much of it there is, 0 to 1."""
+        side, out = Vector((-self.lee.y, self.lee.x, 0.0)), []
+        for ph, off, size, speed, i in self.bits:
+            f = (ph + s * 1.1 * speed) % 1.0
+            r = (0.7 + 2.6 * f) * size * k * min(1.0, 8.0 * f, 5.0 * (1.0 - f))
+            if r < 0.25:
+                continue
+            p = self.lee * (self.r + 0.4 * r + 5.0 * f * f) + side * off * (3.6 + 3.0 * f)
+            out.append((p.x, p.y, 3.0 + self.len * f, r, r, r * 2.4, i))
+        return out
+
+
 def drift(vapour, t):
     for ob, p, s, ph in vapour:
         ob.location = p + Vector((-1.6 * t % 6.0 - 3.0, -0.4 * math.sin(t * 0.3 + 6.28 * ph), 0.0))

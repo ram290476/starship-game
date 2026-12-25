@@ -128,10 +128,11 @@ def mat_cloud(name, density, fires=(), reach=13.0, fine=0.22, sky_light=(0.165, 
 class Cloud:
     """One bank. `sources` are functions of time that return puffs; the box and voxel size are in metres."""
 
-    def __init__(self, name, lo, hi, voxel, mat, sources, rough=0.75):
+    def __init__(self, name, lo, hi, voxel, mat, sources, rough=0.75, parent=None):
         self.name, self.lo, self.voxel, self.sources, self.rough = name, np.array(lo, float), voxel, sources, rough
         self.shape = tuple(int(math.ceil((b - a) / voxel)) for a, b in zip(lo, hi))
         self.dir = tempfile.mkdtemp(prefix="f16cloud_")
+        self.parent = parent
         self.mat, self.ob, self.n, self.path = mat, None, 0, None
 
     def set(self, *when):
@@ -158,3 +159,4 @@ class Cloud:
         data.materials.append(self.mat)
         self.ob = bpy.data.objects.new(self.name, data)
         bpy.context.collection.objects.link(self.ob)
+        self.ob.parent = self.parent
