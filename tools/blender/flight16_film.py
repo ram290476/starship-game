@@ -160,8 +160,8 @@ BOOSTER_ALT = STACK_ALT + [(190, 88), (230, 98), (260, 92), (330, 35), (372, 2.4
 SHOTS = [
     ("pad_wide", -8.0, -4.2),       # the whole stack on Pad 2's pyramid mount as the water comes on
     ("deluge", -4.0, -0.5),         # under the pad: the water, then the engines lighting
-    ("rise_below", 1.0, 4.0),       # from the trench mouth, tilting up at the 33 engines as the stack climbs
-    ("clear_tower", 5.0, 8.5),      # low three-quarter view, the stack clearing the tower
+    ("rise_below", -0.5, 5.0),      # from the trench mouth, tilting up at the 33 engines as the stack climbs
+    ("clear_tower", 5.0, 10.0),     # low three-quarter view, the stack clearing the tower
     ("ascent", 78.0, 82.0),         # climbing out over the Gulf: the coast and clouds sliding back underneath
     ("hot_staging", 138.0, 143.0),  # ship engines light while the booster is still firing, then they part
     ("ship_ascent", 144.0, 148.0),  # ship continues on six Raptors after staging
