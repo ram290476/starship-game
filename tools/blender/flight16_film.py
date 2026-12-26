@@ -627,7 +627,7 @@ def pad_cloud(*sources, voxel=1.3, fire=True, density=0.30, near=False):
     mat = cloud.mat_cloud("PadCloud", 0.7 if near else density, fine=0.34 if near else 0.22, fires=[(*trench_world((x, 0.0)), APRON_Z + 7.0) for x in (-36.0, 36.0)] + [(0.0, 0.0, MOUNT_H + 2.0)] if fire else ())
     if near:                                               # the close shot sees less of it, so it gets finer voxels
         return cloud.Cloud("PadCloud", (-75.0, -75.0, APRON_Z - 1.0), (105.0, 105.0, 110.0), 0.75, mat, sources)
-    return cloud.Cloud("PadCloud", (-210.0, -150.0, APRON_Z - 1.0), (230.0, 150.0, 190.0 if fire else 62.0), voxel, mat, sources)
+    return cloud.Cloud("PadCloud", (-210.0, -150.0, APRON_Z - 1.0), (230.0, 150.0, 290.0 if fire else 62.0), voxel, mat, sources)
 
 
 def hull_sheath(k=1.0):

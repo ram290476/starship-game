@@ -344,7 +344,7 @@ class Billows:
             r = 4.0 + size * (1.0 - math.exp(-age / 1.2)) + 0.7 * age
             x = side * (self.start + reach * go + 2.5 * age)
             wx, wy = self.place((x, across * (3.0 + 17.0 * go)))
-            out.append((wx, wy, self.grade + 0.5 * r + rise * up, r * 1.15, r * 1.05, r * squash, i))
+            out.append((wx, wy, self.grade + 0.5 * r + rise * up + (3.0 + 0.035 * rise) * max(0.0, age - 2.5), r * 1.15, r * 1.05, r * squash, i))
         return out
 
 
