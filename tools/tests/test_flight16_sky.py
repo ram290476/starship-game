@@ -49,8 +49,8 @@ class TestFlight16Sky(unittest.TestCase):
 
     def test_booster_landing_uses_the_launch_sky(self):
         film = (REPO / "tools/blender/flight16_film.py").read_text(encoding="utf-8")
-        self.assertIn("qd=1.0, sun=sky.PAD_SUN, clouds=False)", film)
-        self.assertIn("pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN)", film)          # landing burn
+        self.assertIn("qd=1.0, sun=sky.PAD_SUN, clouds=False", film)
+        self.assertIn("pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN, released=True)", film)          # landing burn
         self.assertIn("sky.pad_world(*sky.PAD_SUN)", film)                          # booster catch
         self.assertIn("sky.altitude_world(", film)                                  # high_world
         self.assertIn("sky.mat_coast()", film)                                      # ground out to the horizon
