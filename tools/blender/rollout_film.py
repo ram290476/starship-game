@@ -105,7 +105,7 @@ def shot_yard():
 def shot_wheels():
     """Beside the transporter: the wheels turning under the booster's stand ("Critical Path", 1066 s)."""
     sb.build_site(True, village=False, garden=False)
-    tr, cv = on_road("booster", True, crew=((13, -8.6), (10.5, -9.4), (-4, -8.8), (17, 8)))
+    tr, cv = on_road("booster", True)
     s0 = sb.BOOSTER_PATH.near(-150, -25)
     for a, e, p in ((14, -15, 4500.0), (-12, -15, 3500.0)):
         o = sb.lamp("AREA", (a, e, 6.5), p, (0.95, 0.97, 1.0), (0, 0, 2.5), 2.0)
@@ -292,7 +292,7 @@ def shot_ship_door():
     """From inside Megabay 2 behind the ship as it rolls out, Starfactory's roof beyond ("Critical Path", 1207 s)."""
     sb.build_site(False, garden=False, east=True)
     far_towers()
-    tr, cv = on_road("ship", False, crew=())
+    tr, cv = on_road("ship", False)
 
     def pose(t, k):
         s = 24.0 + 2.4 * t
@@ -320,9 +320,9 @@ def shot_ship_yard():
 
 
 def shot_ship_wheels():
-    """The ship's stand going by at eye height, crew walking with it ("Critical Path", 1251 s)."""
+    """The ship's stand going by at eye height ("Critical Path", 1251 s)."""
     sb.build_site(False)
-    tr, cv = on_road("ship", False, crew=((14, 8.6), (11.8, 9.4), (9.6, 8.7), (3, 9.4), (-6, 8.8), (16.5, 9.6)))
+    tr, cv = on_road("ship", False)
     s0 = sb.SHIP_PATH.near(200, 60)
 
     def pose(t, k):
@@ -354,14 +354,10 @@ def empties(night=False):
     sb.build_site(night)
     b, s = sb.Transporter("booster"), sb.Transporter("ship")
     s0 = sb.SHIP_PATH.near(215, 76) + 60.0
-    crew = [(sb.person(), a, e) for a, e in ((13, -8.4), (-3, 8.9), (-27, -8.6), (-42, 8.9))]
 
     def move(t):
         b.drive(sb.SHIP_PATH, s0 + 1.8 * t)
         s.drive(sb.SHIP_PATH, s0 + 1.8 * t - 46.0)
-        for i, (who, a, e) in enumerate(crew):
-            p, h = sb.SHIP_PATH.at(s0 + 1.8 * t + a, e)
-            sb.walk(who, p + Vector((0, 0, 0.05)), h, 1.8 * t + 0.4 * i)
     return b, s, move
 
 

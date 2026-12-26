@@ -852,7 +852,7 @@ def _mural():
     return m
 
 
-# --- Plants, cars, people --------------------------------------------------------------------------------------------------------------
+# --- Plants, cars --------------------------------------------------------------------------------------------------------------
 def mesh_of(ob):
     me = ob.data
     bpy.data.objects.remove(ob, do_unlink=True)
@@ -1534,49 +1534,12 @@ def load(transporter, vehicle, z, yaw=0.0):
 
 
 # --- The convoy --------------------------------------------------------------------------------------------------------------------------------
-def person(hat=(0.02, 0.02, 0.02), vest=(0.06, 0.06, 0.07)):
-    """A crew member about 1.8 m tall: the body, and two legs that swing. Returns (root, legs)."""
-    root = site.empty("Crew", (0, 0, 0))
-    b, s, h, y = (bmesh.new() for _ in range(4))
-    ss.lathe(b, [(0.05, 0.86), (0.17, 0.9), (0.18, 1.1), (0.21, 1.36), (0.19, 1.47), (0.07, 1.53)], segs=14)
-    bmesh.ops.transform(b, matrix=Matrix.Diagonal((0.72, 1.15, 1, 1)), verts=b.verts[:])
-    for e in (-1, 1):
-        site.tube(b, (0, e * 0.24, 1.43), (0.03, e * 0.29, 1.14), 0.055, 8)
-        site.tube(b, (0.03, e * 0.29, 1.14), (0.14, e * 0.25, 0.92), 0.045, 8)
-    bmesh.ops.create_uvsphere(s, u_segments=14, v_segments=10, radius=0.108, matrix=Matrix.Translation((0.01, 0, 1.64)))
-    ss.lathe(h, [(0.17, 1.675), (0.135, 1.69), (0.125, 1.75), (0.08, 1.80), (0.01, 1.815)], segs=16)
-    for z in (1.02, 1.28):
-        ss.lathe(y, [(0.212, z), (0.215, z + 0.05)], segs=14)
-    bmesh.ops.transform(y, matrix=Matrix.Diagonal((0.72, 1.15, 1, 1)), verts=y.verts[:])
-    for bm, m in ((b, plain(f"Shirt{vest[0]:.2f}", vest, 0.9)), (s, plain("Skin", (0.35, 0.21, 0.14), 0.7)),
-                  (h, plain(f"Hat{hat[0]:.2f}", hat, 0.4)), (y, plain("HiVis", (0.55, 0.85, 0.05), 0.6, 0.0, 0.25))):
-        ss.new_obj("CrewPart", bm, m).parent = root
-    legs = []
-    for e in (-1, 1):
-        l = bmesh.new()
-        site.tube(l, (0, 0, 0), (0.02, 0, -0.45), 0.08, 8)
-        site.tube(l, (0.02, 0, -0.45), (0, 0, -0.84), 0.062, 8)
-        ss.box(l, (0.05, 0, -0.86), (0.27, 0.1, 0.09))
-        o = ss.new_obj("CrewLeg", l, plain("Trousers", (0.03, 0.032, 0.038), 0.9))
-        o.location, o.parent = (0, e * 0.10, 0.92), root
-        legs.append(o)
-    return root, legs
-
-
-def walk(who, p, heading, dist):
-    root, legs = who
-    root.location, root.rotation_euler = p, (0, 0, heading)
-    a = 0.42 * math.sin(dist * 2 * math.pi / 1.45)
-    legs[0].rotation_euler, legs[1].rotation_euler = (0, a, 0), (0, -a, 0)
-
-
 class Convoy:
-    """The escort round a transporter: police cars and pickups ahead and behind with their lights going, light trucks,
-    and crew walking alongside. Each member keeps its place along the road (ahead, side)."""
+    """The escort round a transporter: police cars and pickups ahead and behind with their lights going, and light
+    trucks. There are no people in the film. Each member keeps its place along the road (ahead, side)."""
 
     def __init__(self, night, flood=3.0, ahead=((28, -2.4, "truck"), (30, 2.6, "truck"), (62, -2, "police"), (64, 3, "police")),
-                 behind=((-34, -2.6, "truck"), (-34, 2.8, "truck"), (-52, 0.2, "truck"), (-74, -2, "police")),
-                 crew=((15, -7.5), (14, 7.6), (3, 9.0), (-6, -9.0), (-13, 8.6), (20, 1.5)), floods=True):
+                 behind=((-34, -2.6, "truck"), (-34, 2.8, "truck"), (-52, 0.2, "truck"), (-74, -2, "police")), floods=True):
         self.night, self.cars, self.flash = night, [], []
         kinds = {"truck": car_mesh("Pickup", (0.42, 0.42, 0.43), True), "dark": car_mesh("PickupDark", (0.05, 0.05, 0.055), True),
                  "police": car_mesh("Patrol", (0.05, 0.05, 0.06))}
@@ -1595,7 +1558,6 @@ class Convoy:
                 self.flash.append((m, li, i))
             elif night:
                 lamp("SPOT", (2.95, 0, 0.95), 700.0, (1.0, 0.95, 0.86), (14, 0, 0.1), 0.1, 70).parent = o
-        self.crew = [(person((0.02,) * 3 if i % 3 else (0.6, 0.6, 0.58), (0.06, 0.06, 0.07) if i % 2 else (0.12, 0.13, 0.15)), a, s) for i, (a, s) in enumerate(crew)]
         self.lights = []
         if night and floods:                                                    # light trucks washing the vehicle
             for a, s, p in ((30, -8, 5.0e4), (30, 9, 7.0e4), (-32, 8, 5.0e4)):
@@ -1612,9 +1574,6 @@ class Convoy:
                     if nd.type == "BSDF_PRINCIPLED":
                         nd.inputs["Emission Strength"].default_value = (90.0 if self.night else 25.0) if q == on else 0.5
             li.data.color = ((1.0, 0.05, 0.22), (0.16, 0.14, 1.0))[on]
-        for k, (who, a, e) in enumerate(self.crew):
-            p, h = path.at(s + a, side + e)
-            walk(who, p + Vector((0, 0, 0.05)), h, s + k * 0.3)
         for o, a, e in self.lights:
             p, _ = path.at(s + a, side + e)
             c, _ = path.at(s, side)
