@@ -1778,10 +1778,27 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(b(ns["T_CATCH"] + 1.0), [])
         self.assertEqual(s(100.0), [])
         self.assertEqual(len(s(ns["T_STAGE_SEP"] + 2.0)), 6)
+        self.assertEqual(s(ns["T_SECO"] + 1.0), [])
+        self.assertEqual(s(ns["T_ORBIT_BURN"][0] + 1.0), [0])         # one sea-level Raptor pushes it into orbit
         self.assertEqual(s(ns["T_DOOR"]), [])                         # coasting in orbit, engines off
         self.assertEqual(len(s(ns["T_SHIP_LANDING_3"] + 1.0)), 3)
         self.assertEqual(len(s(ns["T_SHIP_LANDING_2"] + 1.0)), 2)
         self.assertEqual(s(ns["T_SHIP_CATCH"] + 1.0), [])
+
+    def test_raptor_nozzles_are_bells_not_cones(self):
+        import ast
+        tree = ast.parse((REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8"))
+        keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name == "bell_radius_at")
+                or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "").startswith("BELL_"))]
+        ns: dict = {}
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "bells", "exec"), ns)
+        for vac in (False, True):
+            rad = [ns["bell_radius_at"](k / 20, vac) for k in range(21)]
+            self.assertEqual(rad[-1], 1.0)
+            self.assertEqual(rad, sorted(rad))
+            for k in range(3, 20):                                    # outside the straight line of a cone all the way down
+                self.assertGreater(rad[k], rad[0] + (1.0 - rad[0]) * k / 20 + 0.01, (vac, k))
+            self.assertLess(rad[20] - rad[17], 0.4 * (rad[5] - rad[2]))   # nearly straight walls at the exit
 
     def test_catch_lands_the_grid_fins_on_the_sleds(self):
         ns = self._ns()
@@ -1814,7 +1831,8 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         # Ram (Dec 25): the booster slides down through the atmosphere before its landing burn.
         self.assertEqual(names[names.index("boostback") + 1:names.index("catch")], ["booster_fall", "booster_glide", "landing_burn"])
-        self.assertEqual(names[names.index("catch") + 1], "ship_orbit")  # orbit after the booster catch
+        # Ram (Dec 26): after the booster catch the ship burns into orbit, then opens its door and deploys.
+        self.assertEqual(names[names.index("catch") + 1:names.index("deorbit_burn")], ["orbit_burn", "ship_orbit", "pez_deploy"])
         # After the deploy the ship comes home: deorbit burn, re-entry, the flip, landing burn, catch.
         ret = ["deorbit_burn", "reentry", "reentry_flapcam", "ship_flip", "ship_landing", "ship_catch"]
         self.assertEqual(names[-len(ret):], ret)

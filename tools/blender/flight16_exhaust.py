@@ -224,12 +224,38 @@ def _lathe_volume(name, profile, mat):
     return ss.new_obj(name, bm, mat, False)
 
 
-def _glowing_bells(engines, exit_r, strength):
-    """The inside of each lit bell, cream-coloured."""
+def is_vacuum(engine):
+    """True for a vacuum Raptor of ss.ship_layout(). (A booster engine's third value is how many share its ring.)"""
+    return len(engine) > 2 and engine[2] is True
+
+
+def _glowing_bells(engines, strength, color=(1.0, 0.80, 0.52)):
+    """The inside of each lit bell, following the nozzle's curve: hottest up at the throat, dimmer down at the rim, so the
+    bell's round shape shows from below."""
+    m = bpy.data.materials.get("LitBell") or bpy.data.materials.new("LitBell")
+    g = ss._nodes(m)
+    nt, out = g
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*color, 1)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeMapRange")
+    ramp.interpolation_type = "SMOOTHSTEP"
+    for key, v in (("From Min", 0.0), ("From Max", 1.5), ("To Min", 0.30 * strength), ("To Max", 2.4 * strength)):
+        ramp.inputs[key].default_value = v
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Value"])
+    nt.links.new(ramp.outputs["Result"], em.inputs["Strength"])
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
     bm = bmesh.new()
     for e in engines:
-        ss.lathe(bm, [(exit_r * 0.93, 0.10), (exit_r * 0.60, 0.55), (0.05, 0.9)], (e[0], e[1], 0.0), 20)
-    return ss.new_obj("LitBells", bm, ss.mat_emit("LitBell", (1.0, 0.80, 0.52), strength), False)
+        vac = is_vacuum(e)
+        exit_r = ss.VEHICLE["rvac_exit_r" if vac else "sl_exit_r"]
+        length = ss.VEHICLE["rvac_len" if vac else "raptor_len"] * ss.BELL_SHARE[vac]
+        prof = [(max(0.03, exit_r * ss.bell_radius_at(1 - u, vac) - 0.03), 0.03 + u * length * 0.97)
+                for u in [k / 16 for k in range(17)]]
+        ss.lathe(bm, prof, (e[0], e[1], 0.0), 28, cap_top=True)
+    return ss.new_obj("LitBells", bm, m)
 
 
 def _lamp(energy, color, size, z):
@@ -246,7 +272,7 @@ def build_column(engines, length, throttle=1.0, rough=0.0):
     k = min(1.0, cluster / 4.3)                                   # fewer engines, a slimmer column
     prof = [(column_radius(d) * k * (1.12 + 0.25 * rough * min(1.0, d / 6.0) + 0.75 * min(1.0, d / 90.0)), -d) for d in
             (0.0, length * 0.05, length * 0.1, length * 0.3, length * 0.6, length)]
-    return [_glowing_bells(engines, ss.VEHICLE["sl_exit_r"], 3.0),
+    return [_glowing_bells(engines, 3.0),
             _lathe_volume("ExhaustColumn", prof, mat_column(length, k, 0.13 * throttle / max(k, 0.35), rough)),
             _lamp(2.0e5 * throttle * k, (1.0, 0.40, 0.08), cluster, -8.0)]
 
@@ -258,12 +284,41 @@ def build_bell(engines, length, spread, strength, light=1.0):
             [length * (i / 14.0) ** 2 for i in range(15)]]
     roots = bmesh.new()
     for e in engines:
-        r = ss.VEHICLE["rvac_exit_r"] if len(e) > 2 and e[2] else ss.VEHICLE["sl_exit_r"]
+        r = ss.VEHICLE["rvac_exit_r"] if is_vacuum(e) else ss.VEHICLE["sl_exit_r"]
         ss.lathe(roots, [(r * 0.9, 0.0), (r * 1.0, -1.5), (r * 0.5, -5.0), (0.03, -9.0)], (e[0], e[1], 0.0), 18)
-    return [_glowing_bells(engines, ss.VEHICLE["sl_exit_r"], 6.0),
+    return [_glowing_bells(engines, 6.0),
             ss.new_obj("JetRoots", roots, ss.mat_emit("JetRoot", (1.0, 0.78, 0.62), 2.5, soft=0.5)),
             _lathe_volume("ExhaustBell", prof, mat_bell(r0, spread, length, strength)),
             _lamp(1.2e6 * light, (1.0, 0.74, 0.55), r0, -6.0)]
+
+
+def mat_vacuum_jet(length, r0, spread, strength):
+    """One Raptor in empty space at night: a smooth violet-white fan right at the nozzle that thins out into a wide, faint
+    blue haze (SpaceX's flap camera during the ship's night burn, "Critical Path", 1866 s)."""
+    m, g = _new("VacuumJet")
+    xyz, d, r = _axes(g)
+    radius = g.math("ADD", r0, g.math("MULTIPLY", d, spread))
+    rho = g.math("DIVIDE", r, radius)
+    thin = g.math("POWER", g.math("DIVIDE", r0, radius), 1.55)
+    body = _exp(g, g.math("POWER", g.math("DIVIDE", rho, 0.55), 2.0), 1.0)
+    core = _exp(g, g.math("POWER", g.math("DIVIDE", rho, 0.16), 2.0), 1.0)
+    s = g.math("MULTIPLY", g.math("ADD", body, g.math("MULTIPLY", core, 1.6)), thin)
+    s = g.math("MULTIPLY", s, g.math("MULTIPLY", g.smooth(d, length, length * 0.15), strength))
+    s = g.math("MULTIPLY", s, g.smooth(rho, 1.45, 0.9))
+    col = g.mix(_exp(g, d, 5.0), (0.16, 0.42, 1.0), (0.66, 0.58, 1.0))
+    _volume(g, col, s)
+    return m
+
+
+def build_vacuum_jet(engine, length=70.0, spread=0.85, strength=2.2, watts=5.0e4):
+    """The plume, the lit bell and the blue light of one engine burning in orbit."""
+    r0 = ss.VEHICLE["sl_exit_r"] * 0.95
+    prof = [((r0 + d * spread) * 1.45, -d) for d in [length * (i / 14.0) ** 2 for i in range(15)]]
+    jet = _lathe_volume("VacuumJet", prof, mat_vacuum_jet(length, r0, spread, strength))
+    lamp = _lamp(watts, (0.45, 0.62, 1.0), 0.8, -3.0)
+    for o in (jet, lamp):
+        o.location.x, o.location.y = engine[0], engine[1]
+    return [_glowing_bells([engine], 9.0, (0.80, 0.80, 1.0)), jet, lamp]
 
 
 def _puff(name, mat):

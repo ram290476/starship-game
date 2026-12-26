@@ -29,7 +29,7 @@ import finish_stills  # noqa: E402
 import flight16_fuel as fuel  # noqa: E402
 
 MILESTONES = [(0, "LIFTOFF"), (62, "MAX Q"), (140, "STAGE SEP"), (168, "BOOSTBACK"), (386, "SUPER HEAVY LANDING"),
-              (510, "SECO"), (1760, "PAYLOAD DEPLOY"), (77727, "DEORBIT BURN"), (79200, "ENTRY"),
+              (488, "SECO"), (1556, "ORBITAL BURN"), (2087, "PAYLOAD DEPLOY"), (77727, "DEORBIT BURN"), (79200, "ENTRY"),
               (81065, "LANDING FLIP"), (81082, "SHIP LANDING")]
 FLIGHT = "STARSHIP FLIGHT 16"
 # The AgX view pales strong colours. These shots get theirs back, so the fire, the plume and the afternoon sky at the

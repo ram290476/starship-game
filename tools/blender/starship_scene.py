@@ -134,18 +134,18 @@ def mat_tiles(name="Heatshield"):
 
 
 def mat_bell(name="RaptorBell"):
-    """Raptor nozzle: dark steel with a bronze-blue heat tint toward the exit."""
+    """Raptor nozzle: matt dark steel, a little warmer and lighter toward the exit (SpaceX's engine bay view)."""
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     nt, out = _nodes(m)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Metallic"].default_value = 0.95
-    bsdf.inputs["Roughness"].default_value = 0.32
+    bsdf.inputs["Metallic"].default_value = 0.8
+    bsdf.inputs["Roughness"].default_value = 0.42
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.62, 0.40, 0.24, 1)   # exit: heat-tinted bronze
-    ramp.color_ramp.elements[1].color = (0.66, 0.66, 0.70, 1)   # throat: bare steel
+    ramp.color_ramp.elements[0].color = (0.30, 0.27, 0.25, 1)   # exit
+    ramp.color_ramp.elements[1].color = (0.15, 0.145, 0.145, 1)   # throat
     nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
@@ -386,20 +386,63 @@ def beam(bm, a, b, w):
 
 
 # --- Raptor engines -----------------------------------------------------------------------------------------------------
-def raptor(bm_bell, bm_hw, x, y, z0, exit_r, length, vac=False, segs=28):
+# Outside of a Raptor nozzle, throat (0) to exit (1): (share of the length, share of the exit radius). Measured on SpaceX's
+# engine bay view of the ship in flight ("Critical Path", 1862 s): it swells fast just below the throat, then curves over
+# until its wall runs almost straight down at the exit. The kink at 0.2 on the sea-level bell is the end of its jacket.
+BELL_SL = ((0.0, 0.29), (0.06, 0.36), (0.12, 0.46), (0.18, 0.55), (0.227, 0.58), (0.33, 0.65), (0.453, 0.73), (0.58, 0.81),
+           (0.70, 0.88), (0.83, 0.94), (0.92, 0.975), (1.0, 1.0))
+BELL_VAC = ((0.0, 0.20), (0.05, 0.27), (0.10, 0.36), (0.20, 0.51), (0.30, 0.63), (0.40, 0.715), (0.50, 0.79), (0.65, 0.885),
+            (0.80, 0.95), (0.90, 0.98), (1.0, 1.0))
+BELL_SHARE = {False: 0.55, True: 0.70}      # the bell's share of the engine's whole length
+VAC_SKIRT = 0.30                            # the vacuum bell is ribbed metal from here down, smooth and dark above
+
+
+def bell_radius_at(s, vac=False):
+    """Radius of the bell as a share of its exit radius, s from the throat (0) to the exit (1)."""
+    keys = BELL_VAC if vac else BELL_SL
+    s = min(1.0, max(0.0, s))
+    for (s0, r0), (s1, r1) in zip(keys, keys[1:]):
+        if s <= s1:
+            return r0 + (r1 - r0) * (s - s0) / (s1 - s0)
+    return keys[-1][1]
+
+
+def ribbed_skirt(bm, prof, center, ribs=72, depth=0.018):
+    """Revolve a profile with fine ribs running down it, like the vacuum Raptor's skirt."""
+    n = ribs * 4
+    rings = []
+    for r, z in prof:
+        rings.append([bm.verts.new((center[0] + (r + (depth if i % 4 < 2 else 0.0)) * math.cos(2 * math.pi * i / n),
+                                    center[1] + (r + (depth if i % 4 < 2 else 0.0)) * math.sin(2 * math.pi * i / n),
+                                    center[2] + z)) for i in range(n)])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            k = (i + 1) % n
+            bm.faces.new((a[i], a[k], b[k], b[i]))
+
+
+def raptor(bm_bell, bm_hw, x, y, z0, exit_r, length, vac=False, segs=48, bm_skirt=None):
     """One Raptor at (x, y): bell exit at z0, throat, chamber, then the powerhead with two turbopumps and
-    manifolds, as on Raptor 3 (no heat-shield shroud). Bells into bm_bell, hardware into bm_hw."""
-    bell_len = length * (0.62 if not vac else 0.74)
-    throat_r = exit_r * (0.33 if not vac else 0.2)
-    prof = []
-    for k in range(12):  # bell contour: radius falls from the exit to the throat along a parabola
-        u = k / 11
-        r = throat_r + (exit_r - throat_r) * (1 - u) ** 1.8
-        prof.append((r, u * bell_len))
-    prof.insert(0, (exit_r + 0.035, -0.02))                               # rolled exit lip
-    lathe(bm_bell, prof, (x, y, z0), segs)
-    ch_r = throat_r * 1.55
+    manifolds, as on Raptor 3 (no heat-shield shroud). Bells into bm_bell, hardware into bm_hw, and the ribbed skirt of a
+    vacuum bell into bm_skirt."""
+    bell_len = length * BELL_SHARE[vac]
+    throat_r = exit_r * bell_radius_at(0.0, vac)
+    wall = 0.018
+    steps = [k / 32 for k in range(33)]                                   # exit (0) up to the throat (1)
+    outer = [(exit_r * bell_radius_at(1 - u, vac), u * bell_len) for u in steps]
+    inner = [(r - wall, z) for r, z in outer]
+    lathe(bm_bell, list(reversed(inner)) + outer, (x, y, z0), segs)       # the inside, the lip and the outside
+    if vac and bm_skirt is not None:
+        low = [(r + 0.012, z) for r, z in outer if z <= bell_len * (1 - VAC_SKIRT)]
+        ribbed_skirt(bm_skirt, low, (x, y, z0))
+        for s, w in ((VAC_SKIRT, 0.035), (0.62, 0.012), (0.90, 0.045)):   # stiffening rings round the skirt
+            r, z = exit_r * bell_radius_at(s, True), bell_len * (1 - s)
+            lathe(bm_skirt, [(r, z - 0.04), (r + 0.02 + w, z - 0.02), (r + 0.02 + w, z + 0.02), (r, z + 0.04)], (x, y, z0), segs)
+    else:                                                                 # the lip where the jacket ends
+        r, z = exit_r * bell_radius_at(0.2), bell_len * 0.8
+        lathe(bm_bell, [(r, z - 0.035), (r + 0.028, z - 0.015), (r + 0.028, z + 0.02), (r - 0.02, z + 0.05)], (x, y, z0), segs)
     top = z0 + bell_len
+    ch_r = throat_r * 1.55
     lathe(bm_hw, [(throat_r, 0.0), (ch_r, 0.18), (ch_r, 0.55), (ch_r * 1.25, 0.62)], (x, y, top), segs // 2,
           cap_top=True)
     ph = top + 0.62
@@ -880,13 +923,15 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
     a_pz = math.radians(180.0)
     box(hw, (math.cos(a_pz) * (r + 0.03), math.sin(a_pz) * (r + 0.03), z_og - 4.5), (0.1, 4.2, 1.2),
         Matrix.Rotation(a_pz, 3, "Z"))
+    skirts = bmesh.new()
     for (x, y, vac) in ship_layout():
         raptor(bells, hw, x, y, 0.0, VEHICLE["rvac_exit_r"] if vac else VEHICLE["sl_exit_r"],
-               VEHICLE["rvac_len"] if vac else VEHICLE["raptor_len"], vac=vac)
+               VEHICLE["rvac_len"] if vac else VEHICLE["raptor_len"], vac=vac, bm_skirt=skirts)
     obs = [new_obj(name + "_Steel", steel, mat_metal("Stainless", (0.78, 0.78, 0.80), 0.22, streak=True)),
            new_obj(name + "_Tiles", tiles, mat_tiles()),
            new_obj(name + "_HeatTiles", heat, mat_tile_array(), smooth=False),
            new_obj(name + "_Bells", bells, mat_bell()),
+           new_obj(name + "_Skirts", skirts, mat_metal("NozzleSkirt", (0.46, 0.45, 0.42), 0.36, 0.95), False),
            new_obj(name + "_Engines", hw, mat_metal("EngineHardware", (0.36, 0.35, 0.33), 0.35, 0.9))]
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)

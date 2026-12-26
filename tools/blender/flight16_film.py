@@ -117,9 +117,10 @@ T_BOOSTBACK = (168.0, 215.0)
 T_LANDING_13 = 366.0     # landing burn starts on 13 engines (T+6:06 on the broadcast)
 T_LANDING_5 = 380.0      # then 5 engines for the last seconds (Ram: "13 engines, then 5")
 T_CATCH = 386.0          # booster in the chopsticks (the broadcast shows it held at T+6:31)
-T_SECO = 510.0           # ship engines cut off (overlay milestone; game assumption)
-T_DOOR = 1700.0          # payload door opens in orbit (deploy began about 29 minutes after liftoff on Flight 16)
-T_DEPLOY = 1760.0        # Pez dispenser starts sliding Starlink V3s out (game assumption)
+T_SECO = 488.0           # ship engines cut off (T+8:08 in SpaceX's Flight 16 timeline)
+T_ORBIT_BURN = (1556.0, 1576.0)  # orbital insertion burn on one sea-level Raptor (T+25:56 to 26:16, same timeline)
+T_DOOR = 2027.0          # payload door opens in orbit, a minute before the deploy (game assumption)
+T_DEPLOY = 2087.0        # Pez dispenser starts sliding Starlink V3s out (T+34:47 in SpaceX's timeline)
 GATEWAY_LINKS = False    # signal beams from the satellites (film dressing). Off: Ram asked for just the deploy, no signals (Dec 23)
 # The ship's return, read off the Flight 16 broadcast's clock and engine display (T+ 21:35:27 to 22:31:22).
 T_DEORBIT = (77727.0, 77737.0)  # deorbit burn: one Raptor for about 10 seconds
@@ -146,12 +147,12 @@ RETURN_TILT = [(81058, 80), (81065, 80), (81067, 62), (81069, 22), (81071, -8), 
 # T+2:47 ship 6,159 km/h); the rest are game assumptions of the same shape.
 STACK_SPEED = [(0, 0), (18, 252), (60, 1550), (100, 3300), (128, 5387), (140, 5815)]
 STACK_ALT = [(0, 0), (18, 0.5), (60, 9), (100, 28), (128, 46.1), (140, 56)]
-SHIP_SPEED = STACK_SPEED + [(167, 6159), (250, 9500), (400, 17000), (510, 26515), (600, 26434),
-                            (1700, 26500), (77727, 26500), (77737, 26300), (79200, 26900), (79620, 26903),
+SHIP_SPEED = STACK_SPEED + [(167, 6159), (250, 9500), (400, 17800), (488, 26180), (600, 26150),
+                            (1556, 26140), (1576, 26500), (1700, 26500), (77727, 26500), (77737, 26300), (79200, 26900), (79620, 26903),
                             (79836, 26613), (79998, 25905), (80160, 24603), (80430, 20408), (80592, 15406),
                             (80700, 11382), (80862, 3960), (80916, 1653), (80970, 602), (81024, 440), (81046, 400),
                             (81066, 330), (81070, 270), (81076, 130), (81082, 0)]
-SHIP_ALT = STACK_ALT + [(200, 95), (300, 130), (400, 150), (510, 165), (600, 182), (1700, 275), (77727, 275),
+SHIP_ALT = STACK_ALT + [(200, 95), (300, 130), (400, 150), (488, 163), (600, 182), (1700, 275), (77727, 275),
                         (79200, 120), (79620, 91.4), (79836, 81.6), (79998, 76.3), (80160, 70.3), (80430, 61.7),
                         (80592, 53.5), (80700, 45.7), (80862, 32.5), (80916, 22.6), (80970, 13.3), (81024, 5.5),
                         (81046, 3.0), (81066, 1.0), (81070, 0.6), (81076, 0.25), (81082, 0.1)]
@@ -181,8 +182,9 @@ SHOTS = [
     ("booster_glide", 357.0, 368.5),  # tracked from the ground: leaning on the air, vapour tearing off, then 13 engines light
     ("landing_burn", 377.0, 381.5), # above the tower: 13 engines, then 5
     ("catch", 382.0, 386.0),        # booster into the chopsticks as they close
-    ("ship_orbit", 1696.0, 1704.0), # ship in orbit: payload door opens
-    ("pez_deploy", 1759.0, 1783.0), # all 24 Starlink V3s leave the Pez slot one by one and drift off in a line
+    ("orbit_burn", 1554.6, 1562.6), # night: one Raptor lights and pushes the ship into orbit
+    ("ship_orbit", 2023.0, 2031.0), # ship in orbit: payload door opens
+    ("pez_deploy", 2086.0, 2110.0), # all 24 Starlink V3s leave the Pez slot one by one and drift off in a line
     ("deorbit_burn", 77729.0, 77734.0),  # tail first, one Raptor fires the deorbit burn
     ("reentry", 79780.0, 79788.0),  # belly first inside the plasma sheath over the Pacific, about 83 km up
     ("reentry_flapcam", 79996.0, 80002.0),  # onboard view past the aft flap, the glow along the belly, 76 km up
@@ -257,7 +259,7 @@ def ship_engines_lit(t):
         return [0, 1, 2]
     if t < T_SECO:
         return [0, 1, 2, 3, 4, 5]
-    if T_DEORBIT[0] <= t < T_DEORBIT[1]:
+    if T_ORBIT_BURN[0] <= t < T_ORBIT_BURN[1] or T_DEORBIT[0] <= t < T_DEORBIT[1]:
         return [0]                               # one sea-level Raptor, as reported for Flight 16
     if T_SHIP_LANDING_3 <= t < T_SHIP_LANDING_2:
         return [0, 1, 2]
@@ -825,7 +827,7 @@ def let_go(pad, t):
 
 
 EXPOSURE = {"fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
-            "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
+            "orbit_burn": -0.1, "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
 
@@ -1480,6 +1482,41 @@ def shot_catch():
     return pose
 
 
+def shot_orbit_burn():
+    """Night in orbit: one sea-level Raptor lights and carries the ship into its final orbit, just before the door opens
+    (Ram, Dec 26, 2026). It starts close on the six bells, then draws back until the whole ship rides its blue plume."""
+    pez.light_black_sky(sun_from=(-0.48, -0.58, 0.66), sun=0.9)
+    stack = Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
+    hide_booster(stack)
+    stack.ship_root.location = (0, 0, 0)
+    orient(stack.ship_root, (0.93, 0.0, 0.36), (0.36, 0.25, -0.90))
+    engine = ss.ship_layout()[0]
+    jet = exhaust.build_vacuum_jet(engine, watts=1.3e4)
+    for o in jet:
+        o.parent = stack.ship_root
+    pez.area("BayGlow", (-7.0, -5.0, 1.5), (0.0, 0.0, 0.0), (5.0, 5.0), 900.0, (0.85, 0.92, 1.0))
+    pez.area("ShipKey", (-20.0, -120.0, 70.0), (22.0, 0.0, 9.0), (60.0, 60.0), 1.6e5, (0.80, 0.88, 1.0))
+    watts = jet[-1].data.energy
+    t0 = SHOTS_T0["orbit_burn"]
+
+    def pose(t):
+        hide_booster(stack)
+        stack.show(None, None, 1.0)
+        lit = T_ORBIT_BURN[0] <= t < T_ORBIT_BURN[1]
+        up = min(1.0, max(0.0, (t - T_ORBIT_BURN[0]) / 0.5))
+        for o in jet:
+            o.hide_render = not lit
+        jet[1].scale = (0.45 + 0.55 * up, 0.45 + 0.55 * up, max(0.05, up))
+        jet[2].data.energy = watts * up * (1.0 + 0.05 * math.sin(t * 41.0) * math.sin(t * 17.3))
+        _noise_w(t)
+        k = min(1.0, max(0.0, (t - t0 - 1.6) / 6.0))
+        k = k * k * (3 - 2 * k)
+        eye = Vector((-10.5, -9.0, 1.0)).lerp(Vector((-30.0, -62.0, 10.0)), k)
+        at = Vector((1.0, 0.0, 0.3)).lerp(Vector((11.0, 0.0, 5.0)), k)
+        track(tuple(eye), tuple(at), 30.0)
+    return pose
+
+
 def shot_ship_orbit():
     """The payload door opens on the Pez slot, in the same black sky as the deploy that follows (Ram, Dec 25, 2026: no
     Earth before the deploy either). Door size is ASSUMED."""
@@ -1576,10 +1613,15 @@ def shot_deorbit_burn():
     stack.ship_root.location = (0.0, 0.0, 0.0)
     orient(stack.ship_root, (0.0, -1.0, 0.0), (0.0, 0.0, -1.0))
     pez.area("Fill", (-34.0, -20.0, 22.0), (0.0, -26.0, 0.0), (20, 20), 3000, (0.85, 0.91, 1.0))
+    jet = exhaust.build_vacuum_jet(ss.ship_layout()[0], watts=1.3e4)     # the same engine as in the orbital burn
+    for o in jet:
+        o.parent = stack.ship_root
 
     def pose(t):
         hide_booster(stack)
-        stack.show(None, ship_key(t), 1.0)
+        stack.show(None, None, 1.0)
+        for o in jet:
+            o.hide_render = not ship_engines_lit(t)
         _noise_w(t)
         k = (t - SHOTS_T0["deorbit_burn"]) / 6.0
         # From behind and to the side: the one lit engine among the six bells, the hull stretching away toward the nose.
@@ -1732,7 +1774,7 @@ SHOT_BUILDERS = {"fuel_site": shot_fuel_site, "fuel_frost": shot_fuel_frost, "fu
                  "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "clear_tower": shot_clear_tower,
                  "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback, "booster_fall": shot_booster_fall, "booster_glide": shot_booster_glide,
                  "landing_burn": shot_landing_burn, "catch": shot_catch, "ship_orbit": shot_ship_orbit,
-                 "pez_deploy": shot_pez_deploy, "deorbit_burn": shot_deorbit_burn, "reentry": shot_reentry,
+                 "orbit_burn": shot_orbit_burn, "pez_deploy": shot_pez_deploy, "deorbit_burn": shot_deorbit_burn, "reentry": shot_reentry,
                  "reentry_flapcam": shot_reentry_flapcam, "ship_flip": shot_ship_flip,
                  "ship_landing": shot_ship_landing, "ship_catch": shot_ship_catch}
 SHOTS_T0 = {name: t0 for name, t0, _ in SHOTS}
@@ -1742,7 +1784,7 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
     """One frame of each named shot at its most telling moment, e.g. for 4K stills. name@T asks for mission time T."""
     moments = {"fuel_site": -2085.0, "fuel_frost": -1200.0, "fuel_topping": -200.0, "liftoff_wide": -0.3,
                "pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
-               "boostback": 173.5, "booster_fall": 337.0, "booster_glide": 364.0, "landing_burn": 381.0, "catch": 386.0, "ship_orbit": 1702.0, "pez_deploy": 1776.0,
+               "boostback": 173.5, "booster_fall": 337.0, "booster_glide": 364.0, "landing_burn": 381.0, "catch": 386.0, "orbit_burn": 1559.0, "ship_orbit": 2029.0, "pez_deploy": 2103.0,
                "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,
                "ship_landing": 81076.5, "ship_catch": 81083.5}
     out.mkdir(parents=True, exist_ok=True)
