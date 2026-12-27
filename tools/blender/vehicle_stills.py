@@ -18,6 +18,15 @@ views = {
   "aft_flap": ("ship", (16.0, -24.0, 9.0), (0.0, -6.0, 7.5), 30.0),
   "ship_leeward": ("ship", (-62.0, -80.0, 24.0), (0.0, 0.0, 25.0), 30.0),
   "booster_top": ("booster", (-22.0, -30.0, 78.0), (0.0, 0.0, 64.0), 30.0),
+  "ship_engine_bay": ("ship", (3.0, -9.0, -11.0), (0.0, 0.0, 1.6), 38.0),
+  "booster_aft": ("booster", (5.0, -10.0, -9.0), (0.0, 0.0, 2.0), 36.0),
+  "hot_stage": ("booster", (-6.0, -22.0, 73.5), (0.0, 0.0, 68.0), 40.0),
+  "booster_side": ("booster", (-60.0, -85.0, 30.0), (0.0, 0.0, 36.0), 34.0),
+  "ship_front": ("ship", (110.0, -1.0, 22.0), (0.0, 0.0, 26.0), 62.0),
+  "ship_side": ("ship", (-55.0, -95.0, 20.0), (0.0, 0.0, 26.0), 62.0),
+  "hot_stage_level": ("booster", (6.0, -24.0, 67.5), (0.5, 0.0, 66.5), 42.0),
+  "aft_flap_leeward": ("ship", (-16.0, -20.0, 4.0), (0.0, -5.0, 7.0), 26.0),
+  "raptor3": ("ship", (0.4, -3.9, 0.9), (0.3, 0.0, 2.3), 20.0),
   "tiles_body": ("ship", (7.6, -2.2, 15.8), (4.5, 0.4, 15.0), 35.0),
   "tiles_seam": ("ship", (5.8, -8.8, 22.5), (1.0, -4.4, 21.6), 40.0),
   "nose_tip": ("ship", (6.6, -3.2, 50.6), (0.6, 0.0, 49.0), 45.0),
@@ -31,9 +40,15 @@ for n in names:
     ss.clear()
     ss.build_world(28, 140, 1.0)
     if kind == "booster":
-        ss.build_booster(base=(0, 0, 0), fin_angles_deg=(90.0, 210.0, 330.0))
+        ss.build_booster(base=(0, 0, 0), fin_angles_deg=ss.BOOSTER_FIN_ANGLES)
     else:
         ss.build_ship(base=(0, 0, 0))
+    if n in ("ship_engine_bay", "booster_aft", "raptor3"):      # work lights under the vehicle, as on the stand
+        for loc, size, watts in (((7.0, -7.0, -8.0), 3.0, 9000.0), ((-6.0, -3.0, -9.0), 2.0, 4000.0)):
+            lamp = bpy.data.objects.new("Work", bpy.data.lights.new("Work", "AREA"))
+            lamp.data.size, lamp.data.energy, lamp.location = size, watts, loc
+            lamp.rotation_euler = (Vector((0.0, 0.0, 2.0)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+            bpy.context.collection.objects.link(lamp)
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     bpy.context.collection.objects.link(cam)
     cam.location = pos

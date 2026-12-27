@@ -59,8 +59,8 @@ def booster_layout():
 
 
 def ship_layout():
-    sl = [(1.15 * math.cos(2 * math.pi * i / 3), 1.15 * math.sin(2 * math.pi * i / 3), 0.55) for i in range(3)]
-    vac = [(2.75 * math.cos(2 * math.pi * i / 3 + math.pi / 3), 2.75 * math.sin(2 * math.pi * i / 3 + math.pi / 3), 1.0)
+    sl = [(1.0 * math.cos(2 * math.pi * i / 3), 1.0 * math.sin(2 * math.pi * i / 3), 0.55) for i in range(3)]
+    vac = [(3.1 * math.cos(2 * math.pi * i / 3 + math.pi / 3), 3.1 * math.sin(2 * math.pi * i / 3 + math.pi / 3), 1.0)
            for i in range(3)]
     return sl + vac
 

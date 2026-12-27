@@ -1712,6 +1712,38 @@ class TestRaptorEngines(unittest.TestCase):
         # Bells fit inside the 9 m hull: outer booster ring 3.85 m + 0.65 m exit radius.
         self.assertLessEqual(max(math.hypot(x, y) for (x, y, _) in booster) + 0.65, 4.55)
 
+    def test_vehicle_details_match_the_photos(self):
+        """Sizes read off the 2026 photos of Boosters 23 and 24 and Ships 39 and 43 (round 6)."""
+        import ast
+        ns: dict = {"math": math}
+        names = ("GRID_FIN", "BOOSTER_CHINES", "BOOSTER_FIN_ANGLES", "TRUSS_H", "BLACK_STRIP", "FWD_FLAP_Z", "SHIP_PIN_Z", "VEHICLE")
+        keep = [n for n in ast.parse(self.BLENDER).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in names]
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "starship_scene", "exec"), ns)
+        fin = ns["GRID_FIN"]
+        self.assertLessEqual(fin["w"], fin["span"])                      # as wide as it is long, not wider
+        self.assertLess(fin["rim"], fin["depth"])                        # a solid rim, scallops only below it
+        # The four chines keep clear of the fins above them and of the cable tray opposite the middle fin.
+        for deg, top in ns["BOOSTER_CHINES"]:
+            self.assertLess(top, ns["VEHICLE"]["booster_h"] / 2)
+            self.assertTrue(all(abs((deg - o + 180) % 360 - 180) > 25 for o in (*ns["BOOSTER_FIN_ANGLES"], 270.0)))
+        self.assertGreater(ns["FWD_FLAP_Z"][0], ns["SHIP_PIN_Z"] + 2.0)
+        self.assertLess(ns["BLACK_STRIP"][0], 90.0)                      # the strip tucks under the tiles' edge
+        vac = [e for e in self._blender_funcs()["ship_layout"]() if e[2]]
+        self.assertLess(max(math.hypot(x, y) for x, y, _ in vac) + ns["VEHICLE"]["rvac_exit_r"], 4.5)
+
+    def test_ship_disconnect_draws_back_before_it_swings(self):
+        import ast
+        src = (REPO / "tools/blender/flight16_site.py").read_text(encoding="utf-8")
+        keep = [n for n in ast.parse(src).body if (isinstance(n, ast.FunctionDef) and n.name == "qd_motion")
+                or (isinstance(n, ast.Assign) and "QD_DRAW" in ast.unparse(n.targets[0]))]
+        ns: dict = {}
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "site", "exec"), ns)
+        move = [ns["qd_motion"](1.0 - k / 200) for k in range(201)]
+        self.assertEqual(move[0], (0.0, 0.0))
+        self.assertEqual(move[-1], (1.0, 1.0))
+        self.assertEqual(move, sorted(move))
+        self.assertTrue(all(back > 0.6 for back, swung in move if swung > 0.0))    # clear of the hull before it swings
+
     def test_blender_shots_and_export(self):
         for shot in ("engines", "booster_aft", "ship_engines", "ignition", "rise", "clear_tower", "booster_catch", "ship_catch"):
             self.assertIn(f'"{shot}": shot_{shot}', self.BLENDER)
@@ -1997,8 +2029,8 @@ class TestFlight16Film(unittest.TestCase):
         src = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
         self.assertIn("def build_ship_plume", src)
         self.assertIn("def ship_plume_metrics", src)
-        # Six RVac/SL jets: outer vacuum bells at 2.75 m plus a 1.12 m vacuum bloom stay inside the 9 m hull.
-        cluster_d = 2.0 * (2.75 + 1.12)
+        # Six RVac/SL jets: outer vacuum bells at 3.1 m plus a 1.12 m vacuum bloom stay inside the 9 m hull.
+        cluster_d = 2.0 * (3.1 + 1.12)
         self.assertLess(cluster_d, 9.0)                                # inside the ship's own diameter
         booster_end_d = 2.0 * (3.85 + 0.7) * 3.1                        # current booster envelope at the far end
         self.assertLess(cluster_d, booster_end_d * 0.5)                # clearly smaller than the booster column

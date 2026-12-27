@@ -60,13 +60,13 @@ SHIP_CATCH_YAW = -math.pi / 2              # a pin over each arm, tiles facing a
 SHIP_FWD_FOLD = 48.0                       # degrees the forward flaps fold back for the landing (read off the catch views)
 
 # --- The catch (Pad 2, V3 booster). Game assumptions shaped by SpaceX's Booster 23 photos and the Flight 16 replay. ---
-FIN_ANGLES_DEG = (0.0, 90.0, 180.0)        # as starship_scene.BOOSTER_FIN_ANGLES: two fins opposite, on the arms, one between
+FIN_ANGLES_DEG = (0.0, -90.0, 180.0)       # two fins opposite, on the arms; the middle one away from the tower (S43/B23 on Pad 2)
 FIN_SPAN = 4.5                             # grid fins as starship_scene.GRID_FIN (Booster 23 photos): radial span,
 FIN_GAP = 0.5                              # gap to the hull,
 FIN_DEPTH = 0.7                            # depth along the booster,
 FIN_DOWN = 8.6                             # and their centres' distance below the booster's top
 FIN_R = HULL_R + FIN_GAP + FIN_SPAN / 2    # radius of the grid fins' centres
-FIN_W = 5.6                                # grid fin width at the root, tangential
+FIN_W = 4.5                                # grid fin width, tangential
 FIN_LOW = BOOSTER_H - FIN_DOWN - FIN_DEPTH / 2   # underside of the grid fins above the booster's base
 CROWN_H = 8.5                              # the crown house at the tower's top, reaching out over the pad-side corner
 ARM_Z = TOWER["h"] - 22.0                  # chopsticks' lower chord, just under the crown as in SpaceX's photos
@@ -299,7 +299,7 @@ TRENCH_W = (8.0, 8.5)              # half-width at the mount and at the ends (sa
 MOUNT_HALF = 11.0                  # the launch mount's deck is about 22 m square (same view, against the 9 m booster)
 MOUNT_FOOT = 20.0                  # its two walls flare out to about 40 m long at grade, giving the pyramid outline
 RING_HOLE = 6.5                    # the deck's round opening
-HOODS = (-90.0, -18.0)              # the two booster quick disconnect hoods, degrees round the ring from the trench
+HOODS = (-79.0, -18.0)              # the two booster quick disconnect hoods, degrees round the ring from the trench
 BUCKET = (8.0, 12.0)               # flame bucket: ridge height and how far its curved foot reaches
 
 
