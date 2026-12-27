@@ -33,6 +33,7 @@ CARRIAGE_H = 17.0                     # from the arms' top chord down to the foo
 HINGE = (2.6, 1.7)                    # each arm's hinge: out from the centreline, and in front of the corner column
 ARMS_OPEN_DEG = 42.0
 SKIRT_UP = 2.0                        # the booster's skirt, where the clamps grip, above its engines' lips
+QD_DRAW, QD_DRAW_SHARE = 1.3, 0.22     # the ship plate draws back this far before the arm swings, in this share of the move
 QD_SWING_DEG = 66.0                   # the ship arm swings this far aside, parallel with the tower's face
 FARM_AT, FARM_YAW = (21.0, 36.0), math.radians(-15.0)   # near end of the deluge farm's blast wall, and its heading
 
@@ -196,13 +197,18 @@ def build_tower(tower, grade, crown_h, lights=True):
     for s in (-1, 1):                                                          # lift guides on the back face
         ss.beam(red, (s * 1.3 + 0.0, inner - 2.0, z0), (s * 1.3, inner - 2.0, top), 0.22)
 
-    # Crown house: ribbed pale walls, a blunt point reaching out over the corner toward the mount, railed roof.
-    o, e = hw + 0.5, hw + 4.6
-    plan = [(o, o), (-e + 0.8, o), (-e, -e + 4.2), (-e + 4.2, -e), (o, -e + 0.8)]
+    # Crown: a railed roof over the open frame, and on the pad side ribbed walls running out from the two side columns
+    # to a blunt point over the corner toward the mount (S43/B23 on Pad 2, Dec 2026).
+    o, e = hw + 0.5, hw + 5.2
+    plan = [(o, o), (-o, o), (-e, -e + 4.2), (-e + 4.2, -e), (o, -o)]
     c0, c1 = top - crown_h, top + 1.0
     crown, trim = bmesh.new(), bmesh.new()
     for (xa, ya), (xb, yb) in zip(plan, plan[1:] + plan[:1]):
         L = math.hypot(xb - xa, yb - ya)
+        if (xa, ya) == (o, o) or (xb, yb) == (o, o):       # the two back faces stay open
+            ss.beam(trim, (xa, ya, c1), (xb, yb, c1), 0.7)
+            rails(trim, [(xa, ya, c1 + 0.2), (xb, yb, c1 + 0.2)], 1.2, 1.8, 0.08)
+            continue
         q = [crown.verts.new(p) for p in ((xa, ya, c0), (xb, yb, c0), (xb, yb, c1), (xa, ya, c1))]
         crown.faces.new(q)
         ox, oy = (yb - ya) / L, -(xb - xa) / L
@@ -215,10 +221,12 @@ def build_tower(tower, grade, crown_h, lights=True):
         for z in (c0, c1):
             ss.beam(trim, (xa, ya, z), (xb, yb, z), 0.45)
         rails(trim, [(xa, ya, c1 + 0.2), (xb, yb, c1 + 0.2)], 1.2, 1.8, 0.08)
-    for z in (c0 + 0.02, c1):
-        crown.faces.new([crown.verts.new((x, y, z)) for x, y in plan])
-    for f in (0.25, 0.5, 0.75):                            # beams under the overhang
-        ss.beam(trim, (-e + 0.8, o - 2 * o * f, c0 - 0.3), (o, o - 2 * o * f, c0 - 0.3), 0.4)
+    crown.faces.new([crown.verts.new((x, y, c1)) for x, y in plan])
+    for poly in (((-o, o), (-e, -e + 4.2), (-o, -o)), ((-e, -e + 4.2), (-e + 4.2, -e), (-o, -o)), ((-e + 4.2, -e), (o, -o), (-o, -o))):
+        crown.faces.new([crown.verts.new((x, y, c0 + 0.02)) for x, y in poly])          # the overhang's floor
+    for f in (0.2, 0.4, 0.6, 0.8, 0.97):                   # beams under it
+        ss.beam(trim, (-o, o - 2 * o * f, c0 - 0.2), (-o - (e - o) * f, o - (o + e - 4.2) * f, c0 - 0.2), 0.3)
+        ss.beam(trim, (o - 2 * o * f, -o, c0 - 0.2), (o - (o + e - 4.2) * f, -o - (e - o) * f, c0 - 0.2), 0.3)
     ss.beam(trim, (-inner, -inner, c0 - 0.4), (-e + 2.4, -e + 2.4, c0 - 0.3), 0.7)
     ss.beam(dark, (o - 2, o - 2, c1), (o - 2, o - 2, c1 + 9.0), 0.25)               # lightning mast
 
@@ -381,107 +389,152 @@ def set_arms(arms, closure):
 
 # --- Ship quick disconnect arm --------------------------------------------------------------------------------------------
 def build_ship_qd(tower, z, hull_r):
-    """The fixed truss along the tower's side face and the swinging arm hinged on its end, level at z. Returns the
-    hinge; swing_qd turns it: 1 mated to the ship, 0 swung aside."""
+    """The ship quick disconnect, with its walkway at z, after SpaceX's photos of Pad 2 (2026). A deep fixed truss of dark
+    tubes stands along the tower's side face with white propellant pipes looping up it. The arm hinged on its end is as
+    deep at the root and tapers underneath to a slim outer end, walkway on top, pipe runs and cabinets along its sides.
+    On the outer end a carriage carries the plate, its hoses arching over to it. Returns the hinge; swing_qd works it."""
     m, hw = tower_frame(tower), tower["w"] / 2
-    steel, pale = bmesh.new(), bmesh.new()
+    steel, pale, white = bmesh.new(), bmesh.new(), bmesh.new()
     x0, x1 = hw + 3.5, -hw - 1.0
-    y0, y1 = hw + 0.9, hw + 3.6
-    n = 5
+    y0, y1 = hw + 0.9, hw + 3.9
+    n, deep = 4, 9.0
+    lows = [z - deep * (0.62 + 0.38 * min(1.0, i / 2)) for i in range(n + 1)]
     for y in (y0, y1):
-        pts = []
-        for i in range(n + 1):
-            x, f = x0 + (x1 - x0) * i / n, i / n
-            pts.append((Vector((x, y, z)), Vector((x, y, z - 6.2 + 3.8 * f))))
-        tube(steel, pts[0][0], pts[-1][0], 0.26)
-        tube(steel, pts[0][1], pts[-1][1], 0.30)
+        pts = [(Vector((x0 + (x1 - x0) * i / n, y, z)), Vector((x0 + (x1 - x0) * i / n, y, lows[i]))) for i in range(n + 1)]
         for i, (a, b) in enumerate(pts):
-            tube(steel, a, b, 0.2)
+            tube(steel, a, b, 0.32 if i in (0, n) else 0.24)
             if i:
-                tube(steel, pts[i - 1][0], b, 0.17)
+                tube(steel, pts[i - 1][0], a, 0.30)
+                tube(steel, pts[i - 1][1], b, 0.30)
+                tube(steel, *((pts[i - 1][0], b) if i % 2 else (pts[i - 1][1], a)), 0.24)
+        tube(steel, pts[0][0].lerp(pts[0][1], 0.5), pts[n][0].lerp(pts[n][1], 0.62), 0.22)
     for i in range(n + 1):
-        x, f = x0 + (x1 - x0) * i / n, i / n
-        tube(steel, (x, y0, z), (x, y1, z), 0.14)
-        tube(steel, (x, y0, z - 6.2 + 3.8 * f), (x, y1, z - 6.2 + 3.8 * f), 0.14)
+        x = x0 + (x1 - x0) * i / n
+        tube(steel, (x, y0, z), (x, y1, z), 0.16)
+        tube(steel, (x, y0, lows[i]), (x, y1, lows[i]), 0.16)
+        if i:
+            tube(steel, (x - (x1 - x0) / n, y0, lows[i - 1]), (x, y1, lows[i]), 0.14)
     for x in (hw - 1.0, -hw + 1.0):                         # brackets back to the tower's columns
-        tube(steel, (x, y1, z), (x, hw - 0.5, z), 0.3)
-        tube(steel, (x, y0, z - 5.0), (x, hw - 0.5, z - 5.0), 0.3)
+        tube(steel, (x, y1, z), (x, hw - 0.5, z), 0.34)
+        tube(steel, (x, y0, z - 7.0), (x, hw - 0.5, z - 7.0), 0.34)
     ss.box(pale, ((x0 + x1) / 2, (y0 + y1) / 2, z + 0.35), (x0 - x1, y1 - y0 + 0.5, 0.18))
     rails(pale, [(x0, y1 + 0.2, z + 0.4), (x1, y1 + 0.2, z + 0.4)], w=0.07)
     rails(pale, [(x0, y0 - 0.2, z + 0.4), (x1, y0 - 0.2, z + 0.4)], w=0.07)
     for i in range(3):                                      # valve skids hung inside the truss
         x = x0 - 2.2 - 3.0 * i
-        ss.box(pale, (x, (y0 + y1) / 2, z - 1.9), (1.9, 1.4, 2.1))
+        ss.box(pale, (x, (y0 + y1) / 2, z - 2.1), (1.9, 1.6, 2.3))
         for j in range(4):
-            tube(steel, (x - 0.7 + 0.45 * j, y1 + 0.1, z - 3.2), (x - 0.7 + 0.45 * j, y1 + 0.1, z - 0.4), 0.09)
-    dk = paint("QDSteel", (0.12, 0.115, 0.11), 0.45, 0.6)
+            tube(steel, (x - 0.7 + 0.45 * j, y1 + 0.1, z - 4.2), (x - 0.7 + 0.45 * j, y1 + 0.1, z - 0.4), 0.09)
+    out = y1 + 0.75                                         # insulated propellant pipes up the outside, over and in
+    for dx, r in ((1.1, 0.27), (3.0, 0.24)):
+        x = x0 - dx
+        ss.pipe(white, [(x + 1.3, hw - 1.0, z - deep - 1.5), (x + 1.3, out, z - deep - 1.5), (x, out, z - deep + 1.0), (x, out, z + 1.6),
+                        (x - 2.4, out - 0.4, z + 1.6), (x - 2.4, y1 - 0.6, z + 0.3)], r, 14)
+        for zz in (z - 6.3, z - 3.0, z - 0.6):
+            tube(steel, (x, out, zz - 0.09), (x, out, zz + 0.09), r + 0.09, 16)
+            tube(steel, (x, out, zz), (x, y1, zz), 0.07)
+    dk = paint("QDSteel", (0.050, 0.052, 0.058), 0.45, 0.6)
     lt = weathered("QDPale", (0.60, 0.61, 0.59), (0.32, 0.29, 0.25), 0.4)
-    objs = [put("ShipQDBase", steel, dk, m, True), put("ShipQDWalk", pale, lt, m)]
+    insul = weathered("QDInsulation", (0.70, 0.69, 0.64), (0.42, 0.33, 0.24), 0.4)
+    objs = [put("ShipQDBase", steel, dk, m, True), put("ShipQDWalk", pale, lt, m), put("ShipQDPipes", white, insul, m, True)]
 
     hinge = m @ Vector((x1 - 0.5, (y0 + y1) / 2, 0.0))
     mated = Vector((0.0, 0.0, 0.0)) - hinge
-    L = mated.length - hull_r - 0.35                        # hinge to the plate's face
-    st, pl, hose, plate = (bmesh.new() for _ in range(4))    # along +x from the hinge
-    end = L - 3.4
-    wid = lambda x: 1.0 + 1.5 * min(1.0, x / (0.45 * L))  # noqa: E731
-    k = 7
-    for s in (-1, 1):
-        prev = None
-        for i in range(k + 1):
-            x = end * i / k
-            a, b = Vector((x, s * wid(x), z)), Vector((x, s * wid(x) * 0.85, z - 2.5))
-            tube(st, a, b, 0.14)
-            if prev:
-                tube(st, prev[0], a, 0.2)
-                tube(st, prev[1], b, 0.2)
-                tube(st, prev[0], b, 0.13)
-            prev = (a, b)
+    L = mated.length - hull_r - 0.10                        # hinge to the plate's face when mated
+    st, pl, wh = (bmesh.new() for _ in range(3))            # the arm, along +x from the hinge
+    end = L - 2.6
+    wid = lambda x: 1.5 if x < 0.55 * end else 1.5 + 0.5 * min(1.0, (x - 0.55 * end) / 2.0)  # noqa: E731
+    low = lambda x: z - 2.6 - (deep - 2.6) * max(0.0, 1.0 - x / (0.62 * end))  # noqa: E731
+    k = 8
+    prev = None
     for i in range(k + 1):
         x = end * i / k
-        tube(st, (x, -wid(x), z - 2.5), (x, wid(x) , z - 2.5), 0.12)
-    tube(st, (0, 0, z + 0.6), (0, 0, z - 4.2), 0.5)
-    hull(pl, [(x, s * w, zz) for zz in (z + 0.2, z + 0.5) for s in (-1, 1)
-              for x, w in ((0.4, 1.1), (0.42 * L, 2.6), (end - 1.0, 2.6), (end, 1.8))])
+        now = [(Vector((x, s * wid(x), z)), Vector((x, s * wid(x) * 0.92, low(x)))) for s in (-1, 1)]
+        for q in range(2):
+            a, b = now[q]
+            tube(st, a, b, 0.20 if i else 0.34)
+            if prev:
+                tube(st, prev[q][0], a, 0.24)
+                tube(st, prev[q][1], b, 0.24)
+                tube(st, prev[q][0], b, 0.17)
+        tube(st, now[0][1], now[1][1], 0.13)
+        tube(st, now[0][0], now[1][0], 0.13)
+        if prev:
+            tube(st, prev[0][1], now[1][1], 0.11)
+        prev = now
+    ss.box(st, ((0.62 * end + end + 0.7) / 2, 0, z - 2.85), (0.38 * end + 0.7, 3.4, 0.14))    # the catwalk slung under the end
     for s in (-1, 1):
-        rails(pl, [(0.6, s * 1.2, z + 0.5), (0.42 * L, s * 2.5, z + 0.5), (end - 1.0, s * 2.5, z + 0.5)], w=0.07)
-    rails(pl, [(end - 1.0, -2.5, z + 0.5), (end, -1.7, z + 0.5), (end, 1.7, z + 0.5), (end - 1.0, 2.5, z + 0.5)], w=0.07)
-    # The plate on its frame, reaching past the platform's end to the ship, with hoses looping up to it.
-    zp = z + 3.4
+        for q in range(9):                                  # its zigzag side
+            xa, xb = 0.62 * end + 0.045 * end * q, 0.62 * end + 0.045 * end * (q + 1)
+            ss.beam(st, (xa, s * 1.75, z - (2.8 if q % 2 else 2.1)), (xb, s * 1.75, z - (2.1 if q % 2 else 2.8)), 0.10)
+        tube(st, (0.62 * end, s * 1.75, z - 2.1), (end + 0.6, s * 1.75, z - 2.1), 0.08)
+    tube(st, (0, 0, z + 0.8), (0, 0, z - deep - 0.4), 0.55)
+    hull(pl, [(x, s * w, zz) for zz in (z + 0.26, z + 0.44) for s in (-1, 1)
+              for x, w in ((0.4, 1.6), (0.55 * end, 1.6), (0.55 * end + 1.6, 2.4), (end - 0.9, 2.4), (end, 1.9))])
     for s in (-1, 1):
-        tube(st, (end - 4.2, s * 0.95, z + 0.5), (end - 3.4, s * 0.95, zp + 0.6), 0.17)
-        tube(st, (end - 1.6, s * 0.95, z + 0.5), (end - 3.4, s * 0.95, zp - 0.4), 0.13)
-        tube(st, (end - 3.6, s * 0.95, zp + 0.6), (L - 0.4, s * 0.95, zp + 0.6), 0.17)
-        tube(st, (end - 3.4, s * 0.95, zp - 0.4), (L - 0.4, s * 0.95, zp - 0.5), 0.12)
-    hull(plate, [(x, y, zz) for x in (L - 0.4, L - 0.1) for y, zz in
-                 ((-1.3, zp - 0.6), (-0.9, zp - 1.0), (0.9, zp - 1.0), (1.3, zp - 0.6), (1.3, zp + 0.7), (0.9, zp + 1.1),
-                  (-0.9, zp + 1.1), (-1.3, zp + 0.7))])
-    for y, dz, r in ((-0.75, -0.35, 0.30), (0.75, -0.35, 0.30), (-0.35, 0.4, 0.17), (0.2, 0.45, 0.17), (0.75, 0.45, 0.14),
-                     (0.0, -0.5, 0.14)):
-        tube(hose, (L - 0.5, y, zp + dz), (L + 0.05, y, zp + dz), r, 14)
-    for j in range(7):
-        y = -0.9 + 0.3 * j
-        a, b = Vector((end - 7.0, y, z + 0.9)), Vector((L - 0.5, y * 0.8, zp - 0.2 + 0.08 * j))
-        prev = a
-        for q in range(1, 13):
-            f = q / 12
-            p = a.lerp(b, f) + Vector((0, 0, -1.1 * math.sin(math.pi * min(1.0, f * 1.35)) + 1.2 * f * (1 - f)))
-            p.z = max(p.z, z + 0.65)
-            tube(hose, prev, p, 0.11, 8)
-            prev = p
-    ss.box(pl, (end - 7.2, 0, z + 1.0), (1.2, 2.6, 1.0))
+        rails(pl, [(0.6, s * 1.55, z + 0.44), (0.55 * end, s * 1.55, z + 0.44), (0.55 * end + 1.6, s * 2.35, z + 0.44),
+                   (end - 0.9, s * 2.35, z + 0.44), (end, s * 1.85, z + 0.44)], w=0.06)
+        for j in range(5):                                  # pipe runs along the side, with their cabinets
+            zz = z - 0.55 - 0.24 * j
+            tube(wh if j < 2 else pl, (0.4, s * (1.72 + 0.03 * j), zz), (0.94 * end, s * (2.18 + 0.02 * j), zz), 0.10 if j < 2 else 0.05, 8)
+        for f in (0.14, 0.30, 0.46, 0.66):
+            ss.box(pl, (f * end, s * (wid(f * end) - 0.55), z - 1.5), (1.3, 0.7, 1.7))
+    ss.box(pl, (0.60 * end, 0.9, z + 1.0), (1.4, 0.9, 1.1))
+    # The carriage: a sled on the deck's end, two frames reaching out to the plate, and the hoses arching over to it.
+    fr, hose, plate = bmesh.new(), bmesh.new(), bmesh.new()
+    zp = z + 1.0
+    for s in (-1, 1):
+        ss.box(fr, (end - 2.4, s * 1.05, z + 0.55), (3.6, 0.22, 0.24))
+        tube(fr, (end - 3.6, s * 1.05, z + 0.6), (end - 1.7, s * 1.05, zp + 1.25), 0.13)
+        tube(fr, (end - 0.9, s * 1.05, z + 0.6), (end - 1.7, s * 1.05, zp + 1.25), 0.13)
+        tube(fr, (end - 1.7, s * 1.05, zp + 1.25), (L - 0.45, s * 1.0, zp + 0.75), 0.13)
+        tube(fr, (end - 0.9, s * 1.05, z + 0.62), (L - 0.45, s * 1.0, zp - 0.55), 0.13)
+        tube(fr, (end + 0.4, s * 1.03, zp + 0.95), (end + 0.4, s * 1.03, zp - 0.45), 0.09)
+        tube(fr, (end - 1.7, s * 0.55, zp + 0.3), (L - 0.5, s * 0.55, zp + 0.1), 0.17)         # the push rods
+        tube(fr, (end - 3.2, s * 0.55, zp + 0.42), (end - 1.0, s * 0.55, zp + 0.24), 0.25)
+    tube(fr, (end - 1.7, -1.05, zp + 1.25), (end - 1.7, 1.05, zp + 1.25), 0.13)
+    hull(plate, [(x, y, zz) for x in (L - 0.5, L - 0.08) for y, zz in
+                 ((-1.25, zp - 0.5), (-0.9, zp - 0.85), (0.9, zp - 0.85), (1.25, zp - 0.5), (1.25, zp + 0.6), (0.9, zp + 0.95),
+                  (-0.9, zp + 0.95), (-1.25, zp + 0.6))])
+    for s in (-1, 1):                                       # guide pins and latches at the plate's sides
+        tube(fr, (L - 0.5, s * 1.1, zp + 0.75), (L + 0.06, s * 1.1, zp + 0.75), 0.07)
+        ss.box(fr, (L - 0.25, s * 1.32, zp), (0.5, 0.16, 0.6))
+    for y, dz, r in ((-0.72, -0.3, 0.29), (0.72, -0.3, 0.29), (-0.3, 0.4, 0.16), (0.2, 0.45, 0.16), (0.7, 0.45, 0.13), (0.0, -0.45, 0.13)):
+        tube(hose, (L - 0.7, y, zp + dz), (L + 0.0, y, zp + dz), r, 16)
+    for j in range(8):                                      # hoses: up from the deck box, over in an arch, down to the plate
+        y, big = -1.0 + 0.285 * j, 0.15 if j in (1, 6) else 0.085
+        ss.pipe(hose, [(end - 4.6, y, z + 0.9), (end - 4.0, y, zp + 1.5), (end - 1.6, y * 0.95, zp + 2.1 + 0.10 * (j % 3)),
+                               (L - 1.1, y * 0.85, zp + 1.5), (L - 0.95, y * 0.8, zp + 0.5), (L - 0.5, y * 0.75, zp + 0.3)], big, 10)
+    ss.box(pl, (end - 4.9, 0, z + 0.85), (1.0, 2.6, 0.8))
     root = empty("ShipQDHinge", (hinge.x, hinge.y, 0.0))
     root["mated"] = math.atan2(mated.y, mated.x)
-    parts = [put("ShipQD", st, dk, None, True), put("ShipQDDeck", pl, lt),
-             put("ShipQDHoses", hose, paint("QDHose", (0.16, 0.15, 0.15), 0.5, 0.3), None, True),
-             put("ShipQDPlate", plate, paint("QDPlate", (0.66, 0.66, 0.63), 0.45, 0.2))]
-    for p in parts:
+    parts = [put("ShipQD", st, dk, None, True), put("ShipQDDeck", pl, lt), put("ShipQDRuns", wh, insul, None, True)]
+    slider = empty("ShipQDCarriage", (0, 0, 0))
+    moving = [put("ShipQDFrame", fr, dk, None, True),
+              put("ShipQDHoses", hose, paint("QDHose", (0.16, 0.15, 0.15), 0.5, 0.3), None, True),
+              put("ShipQDPlate", plate, paint("QDPlate", (0.66, 0.66, 0.63), 0.45, 0.2))]
+    for p in moving:
+        p.parent = slider
+    for p in parts + [slider]:
         p.parent = root
+    root["slider"] = slider.name
     swing_qd(root, 1.0)
-    return root, objs + parts
+    return root, objs + parts + moving
+
+
+def qd_motion(mated):
+    """(how far the plate has drawn back, 0..1; how far the arm has swung aside, 0..1). The plate lets go of the ship and
+    draws straight back first; only when it is clear of the hull does the arm start to swing."""
+    away = min(1.0, max(0.0, 1.0 - mated))
+    smooth = lambda q: q * q * (3 - 2 * q)  # noqa: E731
+    return smooth(min(1.0, away / QD_DRAW_SHARE)), smooth(max(0.0, (away - 0.6 * QD_DRAW_SHARE) / (1 - 0.6 * QD_DRAW_SHARE)))
 
 
 def swing_qd(root, mated):
-    root.rotation_euler.z = root["mated"] - math.radians(QD_SWING_DEG) * (1.0 - mated)
+    """1: the plate is on the ship. Toward 0: it draws back along the arm, then the arm swings aside."""
+    back, swung = qd_motion(mated)
+    bpy.data.objects[root["slider"]].location.x = -QD_DRAW * back
+    root.rotation_euler.z = root["mated"] - math.radians(QD_SWING_DEG) * swung
 
 
 # --- Launch mount: booster quick disconnects and hold-down clamps ------------------------------------------------------------
@@ -535,10 +588,10 @@ def _hood(parent, z0, front):
     for ob in (put("QDBoxSides", red, paint("QDRed", (0.16, 0.055, 0.05), 0.55, 0.3)), put("QDBoxFace", face, pale),
                put("QDPorts", q, paint("QDSteel", (0.12, 0.115, 0.11), 0.45, 0.6))):
         ob.parent = box
-    return {"door": door, "box": box, "z": z0 + 2.2, "front": front}
+    return {"door": door, "box": box, "z": z0 + 2.6, "front": front}
 
 
-def build_mount_top(trench_ang, deck_z, hole, hull_r, base_z, hoods=(-90.0, -18.0)):
+def build_mount_top(trench_ang, deck_z, hole, hull_r, base_z, hoods=(-79.0, -18.0)):
     """What stands on the mount's deck: 20 clamps round the opening with their shields, and the two hoods."""
     state = {"clamps": [], "hoods": []}
     shield = weathered("ClampShield", (0.50, 0.46, 0.38), (0.30, 0.22, 0.14), 0.4, 0.9)
@@ -591,7 +644,7 @@ def release(state, k):
         x_out = state["hull_r"] + 0.3
         h["box"].location = (x_out + (h["front"] + 0.35 - x_out) * q * q * (3 - 2 * q), 0, h["z"])
         h["box"].hide_render = False
-        h["door"].rotation_euler.y = math.radians(80.0) * (1 - d * d)
+        h["door"].rotation_euler.y = math.radians(98.0) * (1 - d * d)
 
 
 # --- Farms ----------------------------------------------------------------------------------------------------------------
@@ -804,6 +857,83 @@ def build_farm_vapour(grade, seed=3):
     return out
 
 
+class LoadingBank:
+    """The site while propellant is loading: cold vapour pours off the farm in one huge white bank that rolls over the
+    apron and past the pad, hiding the mount and the lower third of the booster (Flight 16 webcast, T-15:48 to T-3:23).
+    Puffs for flight16_cloud."""
+
+    def __init__(self, grade, seed=12, n=110, keep=None):
+        rnd = random.Random(seed)
+        self.grade, self.puffs = grade, []
+        src = farm_point(118.0, 14.0)
+        for i in range(n):
+            f = i / (n - 1)                                        # 0 at the farm's pumps, 1 far downwind of the pad
+            x = src.x + (-185.0 - src.x) * f + rnd.uniform(-12, 12)
+            y = src.y * (1 - f) + rnd.uniform(-32.0, 44.0) * f + rnd.uniform(-16, 16)
+            r = 11.0 + 7.0 * math.sin(math.pi * min(1.0, f * 1.25)) + rnd.uniform(-3, 5)
+            up = rnd.uniform(0.0, 1.0) ** 1.5 * 27.0 * (1.15 - 0.6 * f)
+            if not keep or keep(x, y, r):
+                self.puffs.append((x, y, grade + up, r, f, rnd.uniform(0, 6.28), i))
+
+    def at(self, s, k=1.0):
+        """s: film seconds, for the roll. k: how far the bank has spread, 0 to 1."""
+        out = []
+        for x, y, z, r, f, ph, i in self.puffs:
+            g = min(1.0, max(0.0, (k * 1.35 - f) / 0.35))
+            g = g * g * (3 - 2 * g)
+            if g < 0.03:
+                continue
+            q = r * (0.25 + 0.75 * g)
+            out.append((x - 2.4 * s + 9.0 * (1 - g), y + 1.5 * math.sin(0.5 * s + ph), z + 0.3 * r * g + 1.2 * math.sin(0.8 * s + ph),
+                        q * 1.35, q * 1.15, q * 0.85, i))
+        return out
+
+
+class Sheath:
+    """Cold air and vapour sliding down one side of the loaded booster and off its foot (the webcast's last half
+    minute). The wind carries it to the camera's left. Puffs for flight16_cloud, in the booster's own frame."""
+
+    def __init__(self, hull_r, z_lo, z_hi, wind=(-0.92, -0.40), n=56, seed=6, k=1.0):
+        rnd = random.Random(seed)
+        self.lo, self.hi, self.r, self.k = z_lo, z_hi, hull_r, k
+        self.w = Vector((wind[0], wind[1], 0.0)).normalized()
+        self.bits = [(i / n + rnd.uniform(-0.01, 0.01), rnd.uniform(-1.0, 1.0), rnd.uniform(0.65, 1.35), i) for i in range(n)]
+
+    def at(self, s, base=0.0):
+        side, out = Vector((-self.w.y, self.w.x, 0.0)), []
+        for ph, off, size, i in self.bits:
+            f = (ph + s * 0.075) % 1.0                              # 0 at the top, 1 at the booster's foot
+            r = (1.3 + 4.2 * f ** 1.2) * size * self.k * min(1.0, 9.0 * f, 7.0 * (1.0 - f) + 0.25)
+            if r < 0.2:
+                continue
+            away = self.r + 0.1 + 0.35 * r + 9.0 * f ** 2.0 * (0.4 + 0.6 * abs(off))
+            p = self.w * away + side * (off * (2.8 + 2.5 * f))
+            out.append((p.x, p.y, base + self.hi + (self.lo - self.hi) * f, r, r, r * 1.7, i))
+        return out
+
+
+class Slipstream:
+    """Vapour torn off the falling booster: it leaves the engine end, clings to the sheltered side and streams away past
+    the top, in rags (Flight 16 webcast, T+6:05). Puffs for flight16_cloud, in the booster's own frame."""
+
+    def __init__(self, hull_r, length, lee=(1.0, 0.0), n=60, seed=23):
+        rnd = random.Random(seed)
+        self.r, self.len, self.lee = hull_r, length, Vector((lee[0], lee[1], 0.0)).normalized()
+        self.bits = [(rnd.uniform(0, 1), rnd.uniform(-1, 1), rnd.uniform(0.6, 1.4), rnd.uniform(0.85, 1.3), i) for i in range(n)]
+
+    def at(self, s, k=1.0):
+        """s: film seconds. k: how much of it there is, 0 to 1."""
+        side, out = Vector((-self.lee.y, self.lee.x, 0.0)), []
+        for ph, off, size, speed, i in self.bits:
+            f = (ph + s * 1.1 * speed) % 1.0
+            r = (0.7 + 2.6 * f) * size * k * min(1.0, 8.0 * f, 5.0 * (1.0 - f))
+            if r < 0.25:
+                continue
+            p = self.lee * (self.r + 0.4 * r + 5.0 * f * f) + side * off * (3.6 + 3.0 * f)
+            out.append((p.x, p.y, 3.0 + self.len * f, r, r, r * 2.4, i))
+        return out
+
+
 def drift(vapour, t):
     for ob, p, s, ph in vapour:
         ob.location = p + Vector((-1.6 * t % 6.0 - 3.0, -0.4 * math.sin(t * 0.3 + 6.28 * ph), 0.0))
@@ -874,7 +1004,7 @@ class Deluge:
     SPEED = 21.0                                             # m/s off the ring
     REACH = (17.0, 30.0)                                     # shortest and longest petal, m past the ring
 
-    def __init__(self, trench_ang, deck_z, hole, grade, floor, half_width, trench_end=45.0, hoods=(-90.0, -18.0)):
+    def __init__(self, trench_ang, deck_z, hole, grade, floor, half_width, trench_end=45.0, hoods=(-79.0, -18.0)):
         self.a0, self.deck, self.hole, self.grade = trench_ang, deck_z, hole, grade
         self.floor, self.half, self.end, self.hoods = floor, half_width, trench_end, hoods
         self.objs = []
@@ -976,7 +1106,7 @@ class IceFall:
         for ob, a, r, z, t0, out, size, spin in self.bits:
             dt = t - t0
             fall = 0.0 if dt <= 0 else (4.9 * dt * dt if dt < 2.85 else 39.8 + 28.0 * (dt - 2.85))
-            v0 = 4.5 * max(0.0, t0)                          # it starts with the stack's own speed
+            v0 = 3.6 * max(0.0, t0)                          # it starts with the stack's own speed
             zz = z + height(t0) + (v0 * dt if dt > 0 else 0.0) - fall
             ob.hide_render = dt <= 0 or zz < floor
             rr = r + out * max(0.0, dt)

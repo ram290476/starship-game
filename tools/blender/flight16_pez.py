@@ -30,7 +30,7 @@ import starship_scene as ss
 R = ss.VEHICLE["diameter"] / 2
 H = ss.VEHICLE["ship_h"]
 Z_OG = H * 0.68
-Z_SKIRT = 0.9
+Z_SKIRT = 0.02
 DOOR = {"z": 30.6, "w": 7.0, "h": 0.95, "rc": 0.14, "in": 0.30, "up": 1.10}   # ASSUMED; w is the straight-line width
 SAT = {"w": 6.6, "d": 3.3, "body": 0.15, "fold": 0.07, "pitch": 0.25}         # ASSUMED stowed size (w across the slot)
 WING = {"n": 10, "len": 1.6, "w": 3.1}                                        # ASSUMED: two wings of ten panels
