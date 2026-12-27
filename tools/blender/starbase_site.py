@@ -47,7 +47,7 @@ HIGHWAY = [tuple(p) for i in (140641138, 1436120304, 1436120303, 1488562833, 697
 HIGHWAY = [p for i, p in enumerate(HIGHWAY) if i == 0 or p != HIGHWAY[i - 1]]
 JOIN = (-8.0, -157.5)                                    # where the yard road meets the highway
 
-BOOSTER_ON, SHIP_ON = 3.0, 3.19                          # the vehicles' bell exits above the road, on their stands
+BOOSTER_ON, SHIP_ON = 3.0, 4.10                          # the vehicles' bases above the road, on their stands
 WHEEL_R = 0.52
 
 
@@ -1357,11 +1357,13 @@ class Transporter:
         """The booster's stand: a black steel ring wall 12.2 m across and 3.5 m high on eight round legs, held off the
         decks by packing beams. Twenty numbered panels, each with a pale clamp plate and its black rod; tall slots with
         a ram inside between some of them; at the front the bare steel panel "11 -Z RINGWALL" with the ladder beside
-        it; a silver railing in separate frames round the walkway on top ("Critical Path", 1047 s)."""
-        r, z0, z1 = 6.1, 1.86, 5.38
+        it; a silver railing in separate frames round the walkway on top ("Critical Path", 1047 s). Seen from above (booster
+        video on X, 27 s) the walkway stops short of the hull and pale clamp blocks bridge the gap; the booster's chines come
+        down into that gap."""
+        r, z0, z1, ri = 6.1, 1.86, 5.38, 5.45                                # ri: the wall's inner face
         drum, rail, gear, pale, bare = (bmesh.new() for _ in range(5))
         white = plain("PaintWhite", (0.8, 0.8, 0.8), 0.5)
-        ss.lathe(drum, [(4.75, z0), (r, z0), (r, z1), (6.32, z1), (6.32, z1 + 0.10), (4.75, z1 + 0.10), (4.75, z0)], segs=80)
+        ss.lathe(drum, [(ri, z0), (r, z0), (r, z1), (6.32, z1), (6.32, z1 + 0.10), (ri, z1 + 0.10), (ri, z0)], segs=80)
         step = 2 * math.pi / 20
         for i in range(20):
             a = i * step                                                     # panel 11 faces ahead; numbers rise to the right as seen from the front
@@ -1383,21 +1385,25 @@ class Transporter:
                 site.tube(pale, at(r + 0.08, z0 + 0.75, 0.86), at(r + 0.08, z1 - 0.85, 0.86), 0.07, 10)
             if i:
                 sign(str(num), 0.26, at(r * 1.0 + 0.012, z0 + 0.62), a, white, self.root)
-            # Inside: shoes that carry the booster's skirt, on ribs down the wall.
-            ss.box(gear, at(4.50, 3.95), (0.5, 0.62, 0.56), rot)
+            # Inside: arms from the wall that carry the booster's skirt, a pale clamp block on each outside the hull. The
+            # blocks stay below 1.85 m above the bells, where the chines start.
+            ss.box(gear, at(4.86, 3.95), (1.22, 0.56, 0.56), rot)
+            ss.box(gear, at(5.05, 3.45), (0.80, 0.16, 0.50), rot)
             ss.box(pale, at(4.46, 4.26), (0.40, 0.50, 0.06), rot)
-            ss.box(drum, at(4.64, 2.9), (0.22, 0.22, 1.7), rot)
-            ss.box(gear, at(4.68, z1 - 0.3), (0.12, 0.34, 0.5), rot)
+            ss.box(pale, at(5.02, 4.52), (0.80, 0.52, 0.58), rot)
+            ss.box(gear, at(5.02, 4.52), (0.84, 0.12, 0.62), rot)
+            ss.box(drum, at(ri - 0.10, 2.9), (0.20, 0.22, 1.7), rot)
+            ss.box(gear, at(ri - 0.06, z1 - 0.3), (0.12, 0.34, 0.5), rot)
         ss.box(bare, (r + 0.03, 0, (z0 + z1) / 2 - 0.42), (0.06, 1.05, z1 - z0 - 0.86))
         ss.box(pale, (r + 0.09, 0.0, z0 + 1.15), (0.08, 0.46, 0.46))
         for t, h, z in (("11", 0.28, z0 + 0.72), ("-Z", 0.24, z0 + 0.42), ("RINGWALL", 0.15, z0 + 0.15)):
             sign(t, h, (r + 0.065, 0, z), 0.0, white, self.root)
-        ss.lathe(drum, [(4.75, 2.0), (0.05, 2.0)], segs=48)
+        ss.lathe(drum, [(ri, 2.0), (0.05, 2.0)], segs=64)
         for y in (-3.0, -1.5, 0.0, 1.5, 3.0):
-            w = math.sqrt(4.6 ** 2 - y * y)
+            w = math.sqrt((ri - 0.1) ** 2 - y * y)
             ss.beam(gear, (-w, y, 2.08), (w, y, 2.08), 0.18)
             ss.beam(gear, (y, -w, 2.10), (y, w, 2.10), 0.14)
-        ss.lathe(gear, [(4.75, z1 + 0.11), (6.3, z1 + 0.11)], segs=80)
+        ss.lathe(gear, [(ri, z1 + 0.11), (6.3, z1 + 0.11)], segs=80)
         pt = lambda v, h: Vector((6.24 * math.cos(v), 6.24 * math.sin(v), z1 + 0.11 + h))         # noqa: E731
         lad = 1.12 / 6.1                                                                           # the ladder's bearing
         cuts = [lad + 0.075] + [lad + 0.075 + (2 * math.pi - 0.15) * k / 16 for k in range(1, 17)]
