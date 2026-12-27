@@ -265,6 +265,10 @@ def open_up_ship(ship_root, cut=False):
     for v in bm.verts:
         if abs(v.co.z - Z_OG) < 0.01 and (v.co.xy - top).length < 0.36 and not any(f in nose for f in v.link_faces):
             v.co.z = 29.2
+    # The raceway's clamps above that go with it, or they would float across the opening.
+    clamps = [v for v in bm.verts if v.co.z > 29.3 and (v.co.xy - top).length < 0.50 and v.co.xy.length > R + 0.02
+              or v.co.z > 29.3 and v.co.z < Z_OG - 0.05 and (v.co.xy - top).length < 0.50 and v.co.xy.length < R - 0.02]
+    bmesh.ops.delete(bm, geom=clamps, context="VERTS")
     bmesh.ops.delete(bm, geom=list(set(kill + seams + nose)), context="FACES")
     for f in bm.faces:
         f.smooth = False                      # only flat plates are left here: flaps, fairings, raceway
@@ -280,7 +284,14 @@ def open_up_ship(ship_root, cut=False):
     bm = bmesh.new()                                                    # weld rings, and one upright weld per ring
     rnd = random.Random(4)
     z, k = Z_SKIRT + 1.8, 0
-    spans = lambda zz: [(90, CUT[0]), (CUT[1], 270)] if in_cut(180, zz, cut) else [(90, 270)]
+    door_a = math.degrees((U_DOOR + 0.17) / R)            # no weld may cross the opening
+
+    def spans(zz):
+        if in_cut(180, zz, cut):
+            return [(90, CUT[0]), (CUT[1], 270)]
+        if abs(zz - DOOR["z"]) < DOOR["h"] / 2 + 0.17:
+            return [(90, 180 - door_a), (180 + door_a, 270)]
+        return [(90, 270)]
     while z < Z_OG + 9:
         for a0, a1 in spans(z):
             rr = ogr(z)

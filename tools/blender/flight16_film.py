@@ -1440,6 +1440,7 @@ def shot_booster_glide():
 def shot_landing_burn():
     pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN, released=True)      # the launch's sky: the booster returns six minutes later
     stack = Stack(booster_len=70.0)
+    scorched(stack)
     for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
         o.hide_render = True
     arm_z = ARM_Z
@@ -1470,6 +1471,7 @@ def shot_catch():
     build_ship_qd(0.0)
     site.release(site.build_mount_top(TRENCH_ANG, MOUNT_H, RING_HOLE, HULL_R, REST_Z, HOODS), 1.0)
     stack = Stack(booster_len=40.0)
+    scorched(stack)
     for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
         o.hide_render = True
     arm_z = ARM_Z
