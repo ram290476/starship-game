@@ -1704,7 +1704,7 @@ def shot_reentry_flapcam():
     return pose
 
 
-FLAPCAM = ((-5.2, -6.4, 21.0), (4.0, -7.4, 16.5))   # the onboard camera and what it looks at, in the ship's frame
+FLAPCAM = ((-4.6, -6.8, 16.5), (2.0, -5.6, 10.0))   # the onboard camera and what it looks at, in the ship's frame
 
 
 def pose_return(stack, t):
