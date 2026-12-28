@@ -58,12 +58,13 @@ def _nodes(mat):
     return nt, out
 
 
-def mat_metal(name, color, rough=0.3, metallic=1.0, rough_var=0.12, streak=False):
+def mat_metal(name, color, rough=0.3, metallic=1.0, rough_var=0.12, streak=False, specular=0.5):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     nt, out = _nodes(m)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.inputs["Base Color"].default_value = (*color, 1.0)
     bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Specular IOR Level"].default_value = specular       # low for black parts, or the sun turns them grey
     # Roughness varies across the surface (stains, streaks), so nothing reads as one flat value.
     tc = nt.nodes.new("ShaderNodeTexCoord")
     mp = nt.nodes.new("ShaderNodeMapping")
@@ -1287,7 +1288,7 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
            new_obj(name + "_Engines", hw, mat_metal("EngineHardware", (0.36, 0.35, 0.33), 0.35, 0.9)),
            new_obj(name + "_Bay", bay, mat_metal("BayWall", (0.34, 0.29, 0.24), 0.42, 0.85)),
            new_obj(name + "_ThrustDome", dome, mat_metal("ThrustDome", (0.62, 0.61, 0.58), 0.34, 0.9)),
-           new_obj(name + "_Black", black, mat_metal("BlackSkin", (0.012, 0.012, 0.013), 0.55, 0.0)),
+           new_obj(name + "_Black", black, mat_metal("BlackSkin", (0.012, 0.012, 0.013), 0.80, 0.0, 0.05, specular=0.15)),
            new_obj(name + "_Lining", lining, mat_metal("NozzleLining", (0.60, 0.64, 0.58), 0.6, 0.1))]
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
