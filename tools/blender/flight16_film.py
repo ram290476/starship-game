@@ -794,6 +794,17 @@ def frost(stack):
                     sl.material = m
 
 
+def scorched(stack):
+    """After staging and the fall the booster's steel is dulled by soot and heat. Clean steel would mirror an even sky so
+    well that the hull vanished against it."""
+    m = ss.mat_metal("ScorchedSteel", (0.46, 0.45, 0.44), 0.42, 0.78, 0.12, streak=True)
+    for o in stack.booster_root.children_recursive:
+        if o.type == "MESH":
+            for sl in o.material_slots:
+                if sl.material and sl.material.name.startswith("Stainless"):
+                    sl.material = m
+
+
 def hide_booster(stack):
     for o in [stack.booster_root] + list(stack.booster_root.children_recursive):
         o.hide_render = True
@@ -1404,6 +1415,7 @@ def shot_booster_glide():
     down through the deep blue, vapour starts tearing off its side, it swings upright and 13 engines light."""
     high_world(7000, coast_x=-6000.0)
     stack, pivot, hide = _lone_booster(booster_len=95.0, rough=0.8)
+    scorched(stack)
     vapour = cloud.Cloud("Slipstream", (-18.0, -18.0, 0.0), (26.0, 18.0, 92.0), 0.5, cloud.mat_cloud("SlipCloud", 0.16, fine=0.7),
                          (site.Slipstream(HULL_R, 78.0).at,), 1.0, stack.booster_root)
     t0 = SHOTS_T0["booster_glide"]
@@ -1428,6 +1440,7 @@ def shot_booster_glide():
 def shot_landing_burn():
     pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN, released=True)      # the launch's sky: the booster returns six minutes later
     stack = Stack(booster_len=70.0)
+    scorched(stack)
     for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
         o.hide_render = True
     arm_z = ARM_Z
@@ -1458,6 +1471,7 @@ def shot_catch():
     build_ship_qd(0.0)
     site.release(site.build_mount_top(TRENCH_ANG, MOUNT_H, RING_HOLE, HULL_R, REST_Z, HOODS), 1.0)
     stack = Stack(booster_len=40.0)
+    scorched(stack)
     for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
         o.hide_render = True
     arm_z = ARM_Z
@@ -1690,7 +1704,7 @@ def shot_reentry_flapcam():
     return pose
 
 
-FLAPCAM = ((-5.2, -6.4, 21.0), (4.0, -7.4, 16.5))   # the onboard camera and what it looks at, in the ship's frame
+FLAPCAM = ((-4.6, -6.8, 16.5), (2.0, -5.6, 10.0))   # the onboard camera and what it looks at, in the ship's frame
 
 
 def pose_return(stack, t):
