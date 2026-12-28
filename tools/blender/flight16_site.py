@@ -344,15 +344,32 @@ def build_arms(tower, arm_z, arm_x, arm_half, chord_up, rail_top, sled_h, tip_y,
             tube(t_, (x, y1 + dy, zc), low[0].lerp(knee, 0.93), 0.24)
             tube(t_, (x, y1 + dy, zc), low[0].lerp(knee, 0.5), 0.22)
         tube(t_, up_i[0].lerp(up_i[1], 0.5), low[0] + Vector((0, 0, 1.5)), 0.3)
-        # The landing rail: a long steel box on sprung legs over the inner tube, a thin pad along its top.
-        ra, rb_ = cy - 9.3, tip + 2.6
-        ss.box(r_, (xi, (ra + rb_) / 2, arm_z + rail_top - sled_h - 0.6), (0.9, ra - rb_, 1.2))
-        ss.box(r_, (xi, (ra + rb_) / 2, arm_z + rail_top - sled_h / 2), (0.62, ra - rb_ - 0.3, sled_h))
-        for y in (ra - 1.4, (ra + rb_) / 2, rb_ + 1.4):
+        # The landing rail, after SpaceX's camera over the Flight 15 ship catch: a long flat-topped steel beam with a pad
+        # along it and a channel hanging on the vehicle's side. It rides on pairs of hydraulic cylinders beside the inner
+        # tube, so it sinks under the load and takes the shock (set_rails), and a tapered link holds its tower end.
+        ra, rb_, top = cy - 9.3, tip + 2.6, arm_z + rail_top
+        g_, p_, c_, k_ = (bmesh.new() for _ in range(4))       # the beam, its pad, the bright piston rods, the link
+        mid, run = (ra + rb_) / 2, ra - rb_
+        ss.box(g_, (xi, mid, top - 0.34), (0.90, run, 0.42))
+        ss.box(p_, (xi, mid, top - 0.065), (0.66, run - 0.3, 0.13))
+        ss.box(g_, (xi - s * 0.47, mid, top - 0.72), (0.05, run - 0.2, 0.80))               # the channel and its two lips
+        for z in (top - 0.36, top - 1.10):
+            ss.box(g_, (xi - s * 0.40, mid, z), (0.16, run - 0.2, 0.05))
+        for q in (0.10, 0.36, 0.64, 0.90):
+            y = rb_ + run * q
+            ss.box(t_, (xi + s * 0.30, y, zc - 0.55), (0.9, 1.5, 0.30))                     # brackets on the inner tube
+            ss.box(t_, (xi + s * 0.30, y, zc - 1.55), (0.9, 1.5, 0.22))
             for dy in (-0.42, 0.42):
-                tube(t_, (xi, y + dy, arm_z + rail_top - 1.4), (xi, y + dy, zc - 3.0), 0.17)
-            ss.box(t_, (xi, y, zc - 2.3), (0.55, 1.5, 0.3))
-            ss.box(t_, (xi, y, zc - 0.6), (0.6, 1.5, 0.3))
+                tube(t_, (xi + s * 0.62, y + dy, zc - 2.0), (xi + s * 0.62, y + dy, zc + 0.42), 0.19, 20)
+                tube(t_, (xi + s * 0.62, y + dy, zc + 0.36), (xi + s * 0.62, y + dy, zc + 0.46), 0.235, 20)
+                tube(c_, (xi + s * 0.62, y + dy, zc - 0.4), (xi + s * 0.62, y + dy, top - 0.50), 0.115, 20)
+            ss.box(g_, (xi + s * 0.52, y, top - 0.50), (0.46, 1.3, 0.14))
+        for y in (ra - 0.5, mid, rb_ + 0.5):                    # guides the rail slides in
+            ss.box(t_, (xi + s * 0.52, y, zc + 0.30), (0.10, 0.5, 1.5))
+        link = Vector((xi, ra + 3.6, zc + 0.75))                # the link's pin on the arm; the link itself is built round it
+        hull(k_, [(x * w, y, z) for y, w, zs in ((0.0, 0.16, (-0.22, 0.14)), (-1.6, 0.26, (-0.3, 0.32)), (-3.5, 0.36, (0.50, 0.92)))
+                  for x in (-1, 1) for z in zs])
+        ss.box(t_, (link.x, link.y, link.z - 0.35), (0.7, 0.5, 0.9))
         ss.box(r_, (xi + s * 0.1, tip + 1.1, zc + 0.05), (1.0, 2.4, 1.1))            # the box beyond the rail's end
         # Stabiliser under the tip.
         drop = Vector((xl, tip + 1.9, zl - 5.6))
@@ -360,9 +377,22 @@ def build_arms(tower, arm_z, arm_x, arm_half, chord_up, rail_top, sled_h, tip_y,
         tube(t_, drop + Vector((0, 0, 1.9)), drop, 0.17)
         tube(t_, (xl, tip + 9.0, zl), drop, 0.17)
         bmesh.ops.create_uvsphere(t_, u_segments=10, v_segments=6, radius=0.34, matrix=Matrix.Translation(drop))
-        # Walkway, handrail, ladder and camera masts along the outer tube.
-        ss.box(w_, (xo - s * 0.35, (y1 + tip + 2) / 2, zc + 0.48), (1.3, y1 - tip - 2, 0.08))
-        rails(w_, [(xo + s * 0.3, y1, zc + 0.5), (xo + s * 0.3, tip + 2, zc + 0.5)], w=0.07)
+        # A grated walkway beside the rail, the pale ribbed run along its outer edge, rungs, ladder and camera masts.
+        y_in, y_out = y1 - 0.5, tip + 2.0
+        ss.box(w_, (xi + s * 1.50, (y_in + y_out) / 2, zc + 0.50), (1.20, y_in - y_out, 0.06))
+        for x in (0.90, 2.10):
+            ss.box(w_, (xi + s * x, (y_in + y_out) / 2, zc + 0.52), (0.06, y_in - y_out, 0.16))
+        pale = bmesh.new()
+        n = int((y_in - y_out) / 0.36)
+        for q in range(n):
+            y = y_out + (y_in - y_out) * (q + 0.5) / n
+            ss.box(pale, (xi + s * 2.42, y, zc + 0.62), (0.52, 0.30, 0.26))
+        ss.box(pale, (xi + s * 2.42, (y_in + y_out) / 2, zc + 0.60), (0.46, y_in - y_out, 0.22))
+        n = int((y_in - y_out) / 0.9)
+        for q in range(n + 1):
+            y = y_out + (y_in - y_out) * q / n
+            ss.box(w_, (xo, y, zc + 0.42), (0.9, 0.07, 0.05))
+        rails(w_, [(xo + s * 0.45, y1, zc + 0.4), (xo + s * 0.45, tip + 2, zc + 0.4)], w=0.06)
         for y in (tip + 5.0, y1 - 1.5):
             ss.beam(w_, (xo, y, zc + 0.4), (xo, y, zc + 3.6), 0.12)
             for j in range(3):
@@ -372,14 +402,32 @@ def build_arms(tower, arm_z, arm_x, arm_half, chord_up, rail_top, sled_h, tip_y,
         root = empty("ArmHinge", h)
         inv = Matrix.Translation(-h)
         parts = [put("Chopsticks", t_, steel, inv, True), put("ArmWalks", w_, grey, inv),
-                 put("CatchRails", r_, paint("CatchRail", (0.085, 0.072, 0.062), 0.38, 0.6), inv)]
-        for p in parts:
+                 put("RailEnds", r_, paint("CatchRail", (0.085, 0.072, 0.062), 0.38, 0.6), inv),
+                 put("ArmPaleRun", pale, weathered("ArmPale", (0.60, 0.53, 0.38), (0.36, 0.27, 0.16), 0.35, 0.8), inv)]
+        slide = empty("RailSlide", (0, 0, 0))
+        beam_ = paint("RailBeam", (0.150, 0.158, 0.172), 0.34, 0.75)
+        moving = [put("CatchRails", g_, beam_, inv), put("RailPad", p_, paint("RailPad", (0.030, 0.030, 0.032), 0.6, 0.0), inv),
+                  put("RailPistons", c_, paint("PistonRod", (0.72, 0.73, 0.75), 0.12, 1.0), inv, True)]
+        lk = put("RailLink", k_, beam_)
+        lk.location = link - h
+        for p in moving:
+            p.parent = slide
+        for p in parts + [slide, lk]:
             p.parent = root
+        parts += moving + [lk]
+        root["slide"], root["link"] = slide.name, lk.name
         root["side"] = s
         arms.append(root)
         objs += parts
     set_arms(arms, 0.0)
     return arms, objs
+
+
+def set_rails(arms, sink):
+    """Push both landing rails `sink` metres down on their cylinders."""
+    for r in arms:
+        bpy.data.objects[r["slide"]].location.z = -sink
+        bpy.data.objects[r["link"]].rotation_euler.x = math.asin(sink / 3.5)          # its far end goes down with the rail
 
 
 def set_arms(arms, closure):
@@ -532,7 +580,11 @@ def qd_motion(mated):
 
 def swing_qd(root, mated):
     """1: the plate is on the ship. Toward 0: it draws back along the arm, then the arm swings aside."""
-    back, swung = qd_motion(mated)
+    pose_qd(root, *qd_motion(mated))
+
+
+def pose_qd(root, back, swung):
+    """back 0..1: how far the plate has drawn back along the arm; swung 0..1: how far the arm has swung aside."""
     bpy.data.objects[root["slider"]].location.x = -QD_DRAW * back
     root.rotation_euler.z = root["mated"] - math.radians(QD_SWING_DEG) * swung
 

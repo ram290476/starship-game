@@ -251,6 +251,8 @@ def _glowing_bells(engines, strength, color=(1.0, 0.80, 0.52)):
     for e in engines:
         vac = is_vacuum(e)
         exit_r = ss.VEHICLE["rvac_exit_r" if vac else "sl_exit_r"]
+        if not vac and len(e) > 2 and e[2] == 20:
+            exit_r = ss.OUTER_EXIT_R                          # or the glow would show through the outside of the bell
         length = ss.VEHICLE["rvac_len" if vac else "raptor_len"] * ss.BELL_SHARE[vac]
         prof = [(max(0.03, exit_r * ss.bell_radius_at(1 - u, vac) - 0.03), 0.03 + u * length * 0.97)
                 for u in [k / 16 for k in range(17)]]

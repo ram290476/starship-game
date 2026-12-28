@@ -21,7 +21,7 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Quaternion, Matrix, Vector
 
 # --- Dimensions (metres) ------------------------------------------------------------------------------------------
 VEHICLE = {
@@ -485,6 +485,7 @@ BELL_SL = ((0.0, 0.29), (0.06, 0.36), (0.12, 0.46), (0.18, 0.55), (0.227, 0.58),
            (0.70, 0.88), (0.83, 0.94), (0.92, 0.975), (1.0, 1.0))
 BELL_VAC = ((0.0, 0.20), (0.05, 0.27), (0.10, 0.36), (0.20, 0.51), (0.30, 0.63), (0.40, 0.715), (0.50, 0.79), (0.65, 0.885),
             (0.80, 0.95), (0.90, 0.98), (1.0, 1.0))
+OUTER_EXIT_R = 0.598                        # the booster's outer 20 bells, drawn so they just touch
 BELL_SHARE = {False: 0.55, True: 0.70}      # the bell's share of the engine's whole length
 VAC_SKIRT = 0.30                            # the vacuum bell is ribbed metal from here down, smooth and dark above
 
@@ -625,11 +626,13 @@ def _clip_line(p, d, poly):
     return (lo, hi) if hi > lo else None
 
 
-def grid_fin(frame, lattice, a, r, zc, g=None):
+def grid_fin(frame, lattice, a, r, zc, g=None, flange=None):
     """One V3 grid fin standing out from the hull at angle a (radians) with its centre at height zc, as on Boosters 23
     and 24 (2026 photos): a stretched octagon of fine diamond cells, flat on top, inside a solid rim whose lower edge
     is cut into scallops, narrowing at the root to an A-shaped bracket with the catch point. A round flange with a
-    toothed ring sits on the hull behind it; the shaft and actuator are inside the tank, as SpaceX says."""
+    toothed ring sits on the hull behind it (into `flange`, which stays put when the fin turns); the shaft and actuator
+    are inside the tank, as SpaceX says."""
+    flange = flange or frame
     g = g or GRID_FIN
     span, gap, wid, dep, cell, rim = (g[k] for k in ("span", "gap", "w", "depth", "cell", "rim"))
     d, t = Vector((math.cos(a), math.sin(a), 0.0)), Vector((-math.sin(a), math.cos(a), 0.0))
@@ -699,12 +702,12 @@ def grid_fin(frame, lattice, a, r, zc, g=None):
     box(frame, world(0.10, 0.0, 0.0), (0.4, 0.75, 0.55), rz)
     box(frame, world(0.28, 0.0, top + 0.03), (0.5, 0.8, 0.3), rz)
     hub = Vector((0, 0, zc))
-    rod(frame, hub + d * (r - 0.05), hub + d * (r + 0.05), 0.82, None, 48)
-    rod(frame, hub + d * (r + 0.05), hub + d * (r + 0.13), 0.62, None, 40)
+    rod(flange, hub + d * (r - 0.05), hub + d * (r + 0.05), 0.82, None, 48)
+    rod(flange, hub + d * (r + 0.05), hub + d * (r + 0.13), 0.62, None, 40)
     rod(frame, hub + d * (r + 0.1), world(0.1, 0.0), 0.34, None, 24)
     for k in range(40):
         q = 2 * math.pi * k / 40
-        box(frame, hub + d * (r + 0.03) + (t * math.cos(q) + Vector((0, 0, 1)) * math.sin(q)) * 0.84, (0.08, 0.06, 0.06), rz)
+        box(flange, hub + d * (r + 0.03) + (t * math.cos(q) + Vector((0, 0, 1)) * math.sin(q)) * 0.84, (0.08, 0.06, 0.06), rz)
 
 
 def chine(bm, deg, z0, z1, r, out=1.2, hw_in=0.95, hw_out=0.6):
@@ -847,8 +850,13 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
     weld_marks(welds, r, h - TRUSS_H, drop)
     # Grid fins, catch pins, chines.
     angles = [math.radians(d) for d in (fin_angles_deg or BOOSTER_FIN_ANGLES)]
+    fins = []                                  # each fin is its own object, so set_fins can turn it on its shaft
     for a in angles:
-        grid_fin(dark, dark, a, r, h - GRID_FIN["down"])
+        fin = bmesh.new()
+        grid_fin(fin, fin, a, r, h - GRID_FIN["down"], None, dark)
+        place = Matrix.Translation((0, 0, h - GRID_FIN["down"])) @ Matrix.Rotation(a, 4, "Z")
+        bmesh.ops.transform(fin, matrix=place.inverted(), verts=fin.verts[:])
+        fins.append(fin)
     turn = math.degrees(angles[1]) - 90.0      # everything else round the hull goes by the middle fin
     for deg, top in BOOSTER_CHINES:
         chine(steel, deg + turn, drop + 0.5, top, r)
@@ -909,7 +917,7 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
     for c_deg in (-13.0, 193.0):
         hull_text(dark, BOOSTER_NAME, r + 0.014, math.radians(c_deg + turn), 4.45, 0.85)
     for (x, y, ring) in booster_layout():
-        raptor(bells, hw, x, y, 0.0, 0.598 if ring == 20 else VEHICLE["sl_exit_r"], VEHICLE["raptor_len"])   # 20 just touch
+        raptor(bells, hw, x, y, 0.0, OUTER_EXIT_R if ring == 20 else VEHICLE["sl_exit_r"], VEHICLE["raptor_len"])   # 20 just touch
     obs = [new_obj(name + "_Steel", steel, mat_metal("Stainless", (0.78, 0.78, 0.80), 0.22, streak=True)),
            new_obj(name + "_Dark", dark, mat_metal("DarkSteel", (0.08, 0.08, 0.09), 0.5, 0.6)),
            new_obj(name + "_Bells", bells, mat_bell()),
@@ -918,6 +926,10 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
            new_obj(name + "_ThrustDome", dome, mat_metal("ThrustDome", (0.62, 0.61, 0.58), 0.34, 0.9)),
            new_obj(name + "_Welds", welds, mat_metal("WeldMark", (0.33, 0.32, 0.30), 0.55, 0.8), False),
            new_obj(name + "_ForwardDome", cream, mat_metal("DomeCream", (0.70, 0.68, 0.60), 0.55, 0.15))]
+    for i, (a, fin) in enumerate(zip(angles, fins)):
+        o = new_obj(f"{name}_GridFin{i}", fin, bpy.data.materials["DarkSteel"])
+        o.location, o.rotation_euler, o["grid_fin"] = (0, 0, h - GRID_FIN["down"]), (0, 0, a), i
+        obs.append(o)
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
     for o in obs:
@@ -1178,22 +1190,24 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
     # SpaceX's photos of Ships 39 and 43 (2026) against the 9 m hull. Each aft flap turns on the edge of a fixed tiled
     # fairing standing a metre off the hull; the smaller forward pair sit high on the nose and further round toward
     # the leeward side, 140 degrees apart.
-    def flap(phi, outline, thick, fold=None):
+    flaps = []
+
+    def flap(kind, side, phi, outline, thick, hinge):
+        """hinge: (radius, z) of the hinge line's two ends."""
         dvec = Vector((math.cos(phi), math.sin(phi), 0.0))
         tvec = Vector((-math.sin(phi), math.cos(phi), 0.0))
         wind = tvec if tvec.x > 0 else -tvec
-        put, wind_f = (lambda p: p), wind
-        if fold:                                  # ((radius, z) of the hinge's two ends, degrees toward leeward)
-            (ra, za), (rb, zb), deg = fold
-            h0, h1 = dvec * ra + Vector((0, 0, za)), dvec * rb + Vector((0, 0, zb))
-            axis = (h1 - h0).normalized()
-            rot = Matrix.Rotation(math.radians(deg), 3, axis)
-            if (rot @ dvec).x > dvec.x:           # leeward is -X
-                rot = Matrix.Rotation(-math.radians(deg), 3, axis)
-            put, wind_f = (lambda p: h0 + rot @ (p - h0)), rot @ wind
-        tile_flap(heat, shade, rnd, outline,
-                  lambda u, z: (put(dvec * u + Vector((0, 0, z)) + wind * (thick / 2)), wind_f))
-        for bm_, o0, o1 in ((tiles, 0.0, thick / 2), (black, -thick / 2, 0.0)):
+        (ra, za), (rb, zb) = hinge
+        h0, h1 = dvec * ra + Vector((0, 0, za)), dvec * rb + Vector((0, 0, zb))
+        axis = (h1 - h0).normalized()
+        if (Matrix.Rotation(0.5, 3, axis) @ dvec).x > dvec.x:                   # turning toward leeward, -X, is positive
+            axis = -axis
+        put = lambda p: p - h0  # noqa: E731
+        f_heat, f_tiles, f_black = (bmesh.new() for _ in range(3))
+        tile_flap(f_heat, f_heat.faces.layers.float.new("tile_shade"), rnd, outline,
+                  lambda u, z: (put(dvec * u + Vector((0, 0, z)) + wind * (thick / 2)), wind))
+        flaps.append((f"{kind} {side}", h0, axis, f_heat, f_tiles, f_black))
+        for bm_, o0, o1 in ((f_tiles, 0.0, thick / 2), (f_black, -thick / 2, 0.0)):
             top = [bm_.verts.new(put(dvec * u + Vector((0, 0, z)) + wind * o1)) for (u, z) in outline]
             bot = [bm_.verts.new(put(dvec * u + Vector((0, 0, z)) + wind * o0)) for (u, z) in outline]
             bm_.faces.new(top)
@@ -1209,10 +1223,10 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
     root = [(ogive_r(fz1 - (fz1 - fz0) * k / 8, r, h, z_og) + 0.08, fz1 - (fz1 - fz0) * k / 8) for k in range(9)]
     # The bottom edge falls a little outward to an upright outer edge; from its top one straight swept leading edge.
     fwd = [root[-1], (7.45, 42.0), (7.7, 42.25), (7.7, 44.2)] + root[:-1]
-    fold = (root[-1], root[0], fwd_fold_deg) if fwd_fold_deg else None
     for s in (-1, 1):
-        flap(s * math.pi / 2, aft, 0.4)
-        flap(s * math.radians(110.0), list(reversed(fwd)) if s < 0 else fwd, 0.35, fold)
+        flap("aft", (s + 1) // 2, s * math.pi / 2, aft, 0.4, ((hinge_r + 0.03, 0.3), (hinge_r + 0.03, 12.5)))
+        flap("fwd", (s + 1) // 2, s * math.radians(110.0), list(reversed(fwd)) if s < 0 else fwd, 0.35, (root[-1], root[0]))
+        h_aft = Vector((0.0, s * (hinge_r + 0.03), 0.3))
         # The aft flap's fixed fairing: hull, windward hinge edge, leeward hinge edge, hull; its top slants to the hull.
         a_w, a_l = math.radians(76.0), math.radians(99.0)
         sec = [(r * math.cos(a_w), r * math.sin(a_w), 14.3), (0.24, hinge_r, 12.7), (-0.24, hinge_r, 12.7),
@@ -1234,7 +1248,7 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
         for z in (0.75, 6.2, 11.4):                                       # hinge brackets on the leeward side
             box(black, (-0.30, s * (hinge_r - 0.25), z), (0.30, 0.9, 0.7))
             rod(steel, (-0.36, s * (hinge_r + 0.03), z - 0.4), (-0.36, s * (hinge_r + 0.03), z + 0.4), 0.16, None, 16)
-            prism(black, [[Vector((-0.44 if q else -0.2, s * y, z + dz)) for y, dz in
+            prism(flaps[-2][5], [[Vector((-0.44 if q else -0.2, s * y, z + dz)) - h_aft for y, dz in
                            ((hinge_r + 0.05, -0.25), (hinge_r + 1.1, -0.1), (hinge_r + 1.1, 0.1), (hinge_r + 0.05, 0.25))]
                           for q in (0, 1)])
         # Catch pins: small nubs just under the forward flaps, standing about a quarter of a metre off the hull
@@ -1273,15 +1287,43 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
            new_obj(name + "_Engines", hw, mat_metal("EngineHardware", (0.36, 0.35, 0.33), 0.35, 0.9)),
            new_obj(name + "_Bay", bay, mat_metal("BayWall", (0.34, 0.29, 0.24), 0.42, 0.85)),
            new_obj(name + "_ThrustDome", dome, mat_metal("ThrustDome", (0.62, 0.61, 0.58), 0.34, 0.9)),
-           new_obj(name + "_Black", black, mat_metal("BlackSkin", (0.012, 0.012, 0.013), 0.38, 0.0)),
+           new_obj(name + "_Black", black, mat_metal("BlackSkin", (0.012, 0.012, 0.013), 0.55, 0.0)),
            new_obj(name + "_Lining", lining, mat_metal("NozzleLining", (0.60, 0.64, 0.58), 0.6, 0.1))]
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
     for o in obs:
         o.parent = root
+    for key, h0, axis, f_heat, f_tiles, f_black in flaps:                  # each flap on its own hinge, for set_flaps
+        hinge = bpy.data.objects.new(f"{name}_FlapHinge", None)
+        bpy.context.collection.objects.link(hinge)
+        hinge.parent, hinge.location = root, h0
+        hinge["flap"], hinge["hinge"] = key, tuple(axis)
+        for o in (new_obj(name + "_FlapHeatTiles", f_heat, mat_tile_array(), smooth=False),
+                  new_obj(name + "_FlapTiles", f_tiles, mat_tiles()),
+                  new_obj(name + "_FlapBlack", f_black, bpy.data.materials["BlackSkin"])):
+            o.parent = hinge
+    set_flaps(root, (fwd_fold_deg, fwd_fold_deg))
     root.location = base
     root.rotation_euler = (0, 0, yaw)
     return root
+
+
+def set_fins(root, degs):
+    """Turn the booster's grid fins on their shafts, one angle in degrees for each fin in the order they were built."""
+    for o in root.children_recursive:
+        if "grid_fin" in o:
+            o.rotation_euler.x = math.radians(degs[o["grid_fin"]])
+
+
+def set_flaps(root, fwd=(0.0, 0.0), aft=(0.0, 0.0)):
+    """Fold the ship's flaps back toward the leeward side about their hinges, in degrees from spread flat: each pair is
+    (the one on -Y, the one on +Y) in the ship's own frame."""
+    for o in root.children_recursive:
+        if "flap" in o:
+            kind, side = o["flap"].split()
+            deg = (fwd if kind == "fwd" else aft)[int(side)]
+            o.rotation_mode = "QUATERNION"
+            o.rotation_quaternion = Quaternion(Vector(o["hinge"]), math.radians(deg))
 
 
 # --- Tower, mount, ground ------------------------------------------------------------------------------------------

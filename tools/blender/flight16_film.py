@@ -63,7 +63,7 @@ SHIP_FWD_FOLD = 48.0                       # degrees the forward flaps fold back
 FIN_ANGLES_DEG = (0.0, -90.0, 180.0)       # two fins opposite, on the arms; the middle one away from the tower (S43/B23 on Pad 2)
 FIN_SPAN = 4.5                             # grid fins as starship_scene.GRID_FIN (Booster 23 photos): radial span,
 FIN_GAP = 0.5                              # gap to the hull,
-FIN_DEPTH = 0.7                            # depth along the booster,
+FIN_DEPTH = 0.72                           # depth along the booster,
 FIN_DOWN = 8.6                             # and their centres' distance below the booster's top
 FIN_R = HULL_R + FIN_GAP + FIN_SPAN / 2    # radius of the grid fins' centres
 FIN_W = 4.5                                # grid fin width, tangential
@@ -78,6 +78,8 @@ RAIL_DZ = 4.7                              # catch rail centre above ARM_Z (0.7 
 SLED_H = 0.5                               # the catch sled riding on each rail, what the grid fin lands on
 RAIL_TOP = RAIL_DZ + 0.35 + SLED_H         # top of the sleds above ARM_Z
 ARM_TIP_Y = -9.0                           # the arms reach this far past the booster's centre
+RAIL_TRAVEL = 0.45                         # the rails settle this far down on their cylinders under a caught vehicle
+TOUCH_SPEED = 1.1                          # m/s, how fast it is still coming down when it touches them
 ARMS_CLOSE = (4.5, 1.5)                    # start closing this long before contact, taking this long
 
 
@@ -102,6 +104,22 @@ def ship_catch_base_z(above=0.0):
     return ARM_Z + RAIL_TOP - SHIP_PIN_Z + above
 
 
+def rail_sink(s):
+    """How far the landing rails have sunk under the load, metres, s seconds after touchdown. The cylinders under the rails
+    take up the last of the fall and settle, a heavily damped spring (the travel is a game assumption)."""
+    if s <= 0.0:
+        return 0.0
+    a, b, w = RAIL_TRAVEL, 2.4, 2.8
+    return a * (1.0 - math.exp(-b * s) * (math.cos(w * s) + (b - TOUCH_SPEED / a) / w * math.sin(w * s)))
+
+
+def settle(t, t_catch):
+    """Metres the caught vehicle hangs above (+) or below (-) the unloaded rails, on top of its landing profile: it comes
+    in the last metres at TOUCH_SPEED, and after touchdown it goes down with the rails."""
+    d = t_catch - t
+    return TOUCH_SPEED * d * max(0.0, 1.0 - d / 3.0) if d > 0.0 else -rail_sink(-d)
+
+
 def arm_closure(t, t_catch):
     """0 open .. 1 closed: the arms are closed before the grid fins reach them, then hold."""
     lead, take = ARMS_CLOSE
@@ -110,7 +128,8 @@ def arm_closure(t, t_catch):
 # --- Mission timeline (seconds from liftoff, T+). Game assumptions read off the Flight 16 broadcast. -------------------
 T_DELUGE = -6.0          # deluge water starts, out of the trench first
 T_RING = -4.9            # and off the deck's ring about a second later ("Critical Path", 386-394 s)
-T_ARM_AWAY = -1.0        # the ship's quick disconnect arm starts to swing aside
+T_ARM_AWAY = -1.0        # the ship's quick disconnect plate lets go and draws back, as in the Flight 13 liftoff close-ups;
+ARM_SWING = (3.0, 7.2)   # its arm only swings aside once the ship has climbed past it (same footage)
 T_IGNITION = -3.0        # engine start sequence (33 engines light over ~2 s)
 T_STAGE_SEP = 140.0      # hot staging: the broadcast shows the booster down to a few engines and the ship lighting at T+2:20
 T_BOOSTBACK = (168.0, 215.0)
@@ -171,31 +190,37 @@ SHOTS = [
     ("deluge_top", -6.3, -3.2),     # straight down on the mount: water out of the trench, then off the deck's ring
     ("deluge", -3.2, -1.4),         # under the pad: the water, then the engines lighting
     ("liftoff_wide", -1.4, 0.1),    # the whole pad: steam bursting out of both ends of the trench and climbing
-    ("release", 0.0, 1.5),          # on the deck: the clamps drop away and the disconnects draw into their hoods
+    ("ship_qd", -1.3, 0.2),         # up on the tower: the ship's quick disconnect lets go and draws back
+    ("release", -0.4, 1.5),         # on the deck: the clamps drop away and the disconnects draw into their hoods
     ("rise_below", 1.5, 5.5),       # from in front of the mount, tilting up at the 33 engines as the stack climbs
+    ("arm_away", 3.4, 7.4),         # the ship's disconnect arm swings aside as the booster climbs past it
     ("clear_tower", 5.5, 11.0),     # low three-quarter view, the stack clearing the tower
     ("ascent", 78.0, 82.0),         # climbing out over the Gulf: the coast and clouds sliding back underneath
     ("hot_staging", 138.0, 143.0),  # ship engines light while the booster is still firing, then they part
     ("ship_ascent", 144.0, 148.0),  # ship continues on six Raptors after staging
     ("boostback", 172.0, 175.5),    # the booster turns back on 13 engines
     ("booster_fall", 334.0, 340.0),  # engines off, sliding tail first into the atmosphere, the coast coming up below
+    ("fin_steer", 342.0, 348.0),    # close on the grid fins, twisting one against the other to steer the fall
     ("booster_glide", 357.0, 368.5),  # tracked from the ground: leaning on the air, vapour tearing off, then 13 engines light
     ("landing_burn", 377.0, 381.5), # above the tower: 13 engines, then 5
     ("catch", 382.0, 386.0),        # booster into the chopsticks as they close
+    ("booster_rails", 384.6, 389.1),  # close: the grid fins touch down and the landing rails sink on their cylinders
     ("orbit_burn", 1554.6, 1562.6), # night: one Raptor lights and pushes the ship into orbit
     ("ship_orbit", 2023.0, 2031.0), # ship in orbit: payload door opens
     ("pez_deploy", 2086.0, 2110.0), # all 24 Starlink V3s leave the Pez slot one by one and drift off in a line
     ("deorbit_burn", 77729.0, 77734.0),  # tail first, one Raptor fires the deorbit burn
     ("reentry", 79780.0, 79788.0),  # belly first inside the plasma sheath over the Pacific, about 83 km up
     ("reentry_flapcam", 79996.0, 80002.0),  # onboard view past the aft flap, the glow along the belly, 76 km up
+    ("flap_steer", 81010.0, 81017.0),  # after re-entry: falling belly down, the four flaps folding in and out to steer
     ("ship_flip", 81062.0, 81073.5),  # belly flop, three engines relight about 1 km up, the swing to vertical
     ("ship_landing", 81073.5, 81078.5),  # from the ground: straight down to the open arms, three engines, then two
     ("ship_catch", 81078.5, 81084.0),  # between the arms as they close, catch pins onto the rails
+    ("ship_rails", 81080.2, 81085.7),  # from the tower's top: the pins touch down and the rails take the ship's weight
 ]
 
 # Mission seconds per second of film, where a shot does not run in real time: the loading is a time-lapse, and the
 # liftoff's close-ups run a little slow, as SpaceX shows them.
-PACE = {"fuel_site": 23.0, "fuel_frost": 178.0, "fuel_topping": 23.0, "liftoff_wide": 0.5, "release": 0.7, "rise_below": 0.7}
+PACE = {"fuel_site": 23.0, "fuel_frost": 178.0, "fuel_topping": 23.0, "liftoff_wide": 0.5, "ship_qd": 0.35, "release": 0.4, "rise_below": 0.7}
 FUEL_SHOTS = ("fuel_site", "fuel_frost", "fuel_topping")   # these carry the propellant panel
 
 
@@ -829,15 +854,16 @@ def pad_set(arm_z=None, closure=0.0, qd=1.0, sun=sky.PAD_SUN, clouds=False, rele
 
 
 def let_go(pad, t):
-    """The pad lets the stack go: the ship arm swings aside first, then at T-0 the clamps drop back under their
-    shields and the booster's disconnects draw into their hoods (timings are game assumptions)."""
+    """The pad lets the stack go: the ship's disconnect plate draws back in the last second, at T-0 the clamps drop back
+    under their shields and the booster's disconnects draw into their hoods, and once the ship is past, its arm swings."""
     _, ship_qd, top = pad
-    k = min(1.0, max(0.0, (t - T_ARM_AWAY) / 5.0))
-    site.swing_qd(ship_qd, 1.0 - k * k * (3 - 2 * k))
+    smooth = lambda q: q * q * (3 - 2 * q)  # noqa: E731
+    a, b = ARM_SWING
+    site.pose_qd(ship_qd, smooth(min(1.0, max(0.0, (t - T_ARM_AWAY) / 0.8))), smooth(min(1.0, max(0.0, (t - a) / (b - a)))))
     site.release(top, (t + 0.15) / 0.9)
 
 
-EXPOSURE = {"fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
+EXPOSURE = {"ship_qd": -0.9, "arm_away": -1.2, "fin_steer": -0.2, "flap_steer": -0.3, "booster_rails": 0.4, "ship_rails": 0.4, "fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
             "orbit_burn": -0.1, "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
@@ -880,7 +906,7 @@ def use_gpu(sc):
     sc.device = "GPU"
 
 
-CLOUDY = ("fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge", "liftoff_wide", "release",
+CLOUDY = ("fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge", "liftoff_wide", "ship_qd", "release", "arm_away",
           "rise_below", "clear_tower", "booster_glide")            # shots with a voxel cloud in them
 
 
@@ -1088,6 +1114,9 @@ def shot_liftoff_wide():
     return pose
 
 
+RELEASE_CAM = ((-12.6, 0.4, MOUNT_H + 5.2), (-3.4, -5.3, MOUNT_H + 2.9), 27.0)     # square across the gap the disconnect crosses
+
+
 def shot_release():
     """A pad camera on the mount's deck: the engines at full thrust below the ring, the clamps letting go and dropping
     under their shields, the booster's disconnect drawing back into its hood and the door swinging down."""
@@ -1106,8 +1135,50 @@ def shot_release():
         ice.set(t, liftoff_height, MOUNT_H)
         steam.set(t)
         _noise_w(t, heat=_burn(fire, t, h))
-        track_shaken((-13.5, 6.0, MOUNT_H + 6.0), (-3.2, -5.4, MOUNT_H + 2.2), 21.0, t, 1.0)
+        track_shaken(RELEASE_CAM[0], RELEASE_CAM[1], RELEASE_CAM[2], t, 0.8)
     return pose
+
+
+def _liftoff(qd_light, cams, amount, rough=1.0, length=110.0):
+    """A liftoff shot: the stack, the steam, the falling ice and the pad letting go, seen by cams(t, h) -> pos, aim, lens."""
+    pad = pad_set(qd=1.0)
+    stack = Stack(booster_len=length, light_scale=qd_light, rough=rough)
+    stand(stack)
+    steam = pad_cloud(exhaust.Billows(trench_world, APRON_Z).at)
+    fire = build_trench_fire(0.5)
+    ice = site.IceFall(HULL_R, REST_Z + 6.0, REST_Z + 62.0)
+    sheath = hull_sheath(0.4)
+
+    def pose(t):
+        h = liftoff_height(t)
+        stack.root.location = (0, 0, REST_Z + h)
+        stack.show("33" if t > T_IGNITION + 1.5 else None, None, 1.0)
+        let_go(pad, t)
+        ice.set(t, liftoff_height, MOUNT_H)
+        steam.set(t)
+        sheath.set(t, h)
+        _noise_w(t, heat=_burn(fire, t, h))
+        track_shaken(*cams(t, h), t, amount)
+    return pose
+
+
+QD_Z = REST_Z + BOOSTER_H + 3.2            # height of the ship's quick disconnect plate
+
+
+def shot_ship_qd():
+    """Beside the end of the ship's disconnect arm: the plate lets go, slides back with its hoses, and the ship is free."""
+    def cams(t, h):
+        k = film_s("ship_qd", t) / 4.3
+        return (12.5 - 1.5 * k, 13.5, QD_Z + 5.0), (-0.6, 6.6 + 0.6 * k, QD_Z + 0.2), 34.0
+    return _liftoff(0.4, cams, 0.5)
+
+
+def shot_arm_away():
+    """Level with the arm: the frosted booster rushes up past it while it swings aside, then the fire comes by."""
+    def cams(t, h):
+        k = film_s("arm_away", t) / 4.0
+        return (54.0, 34.0 - 4.0 * k, QD_Z + 9.0), (1.0, 7.0, QD_Z - 1.0 + 3.0 * k), 30.0
+    return _liftoff(1.0, cams, 0.8, length=150.0)
 
 
 def shot_rise_below():
@@ -1406,7 +1477,41 @@ def shot_booster_fall():
         hide()
         _noise_w(t)
         sky.fly_over(-420.0 * s)
+        ss.set_fins(stack.booster_root, fin_twist(s))
         chase((0.0, 0.0, -4.0), 278.0 + 1.2 * s, 13.0, 205.0 - 5.0 * s, 32.0)
+    return pose
+
+
+def fin_twist(t, amount=1.0):
+    """The three grid fins' angles in degrees, in FIN_ANGLES_DEG's order: the two opposite ones work together to lean the
+    booster one way or against each other to roll it, the middle one leans it the other way (invented, but small, quick
+    corrections as on the onboard views)."""
+    lean_y = 9.0 * math.sin(1.9 * t) + 5.0 * math.sin(4.1 * t + 0.7)
+    roll = 6.0 * math.sin(1.3 * t + 2.0) + 3.0 * math.sin(3.3 * t)
+    lean_x = 10.0 * math.sin(1.6 * t + 1.1) + 5.0 * math.sin(3.7 * t + 2.2)
+    return [amount * v for v in (lean_y + roll, lean_x + roll, -lean_y + roll)]
+
+
+def shot_fin_steer():
+    """Riding beside the booster's top 18 km up, looking down its side: the grid fins twist to and fro against the air,
+    the booster answers, and the coast swings about far below."""
+    high_world(18000, coast_x=-3500.0)
+    stack, pivot, hide = _lone_booster(sea_level=False, booster_len=20.0)
+    scorched(stack)
+    t0 = SHOTS_T0["fin_steer"]
+    zf = BOOSTER_H / 2 - FIN_DOWN
+
+    def pose(t):
+        s = t - t0
+        a, m, b = fin_twist(s - 0.35)                             # the hull answers a moment after the fins move
+        pivot.rotation_euler = (math.radians(17.0 + 0.10 * (a - b) / 2), math.radians(13.0 + 0.10 * m), math.radians(0.10 * (a + b)))
+        stack.show(None, None)
+        hide()
+        ss.set_fins(stack.booster_root, fin_twist(s, 1.5))
+        sky.fly_over(-300.0 * s)
+        pos = Vector((-13.0 + 0.5 * s, -15.5, zf + 9.5 - 0.3 * s))
+        track(tuple(Matrix.Rotation(math.radians(13.0), 3, "Y") @ (Matrix.Rotation(math.radians(17.0), 3, "X") @ pos)),
+              tuple(pivot.rotation_euler.to_matrix() @ Vector((0.4, -2.6, zf - 2.0))), 22.0)
     return pose
 
 
@@ -1427,12 +1532,13 @@ def shot_booster_glide():
         lit = booster_key(t)
         stack.show(lit, None, min(1.0, max(0.05, (t - T_LANDING_13) / 0.5)))
         hide()
+        ss.set_fins(stack.booster_root, fin_twist(s, 1.2))
         vapour.set(s, min(1.0, max(0.0, (t - 360.0) / 4.0)))
         _noise_w(t)
         jolt = exhaust.rattle(0.12 * t, 4.0)                    # an operator following it by hand
         k = s / 11.5
         foot = Vector((-math.sin(math.radians(lean_deg)), 0.0, -math.cos(math.radians(lean_deg)))) * (BOOSTER_H / 2)
-        aim = foot * (0.45 + 0.75 * min(1.0, k * 1.15)) + Vector(jolt) * 1.6      # by ignition, on the engines and their fire
+        aim = foot * (0.12 + 1.08 * min(1.0, k * 1.15)) + Vector(jolt) * 1.6      # by ignition, on the engines and their fire
         chase(aim, -118.0 + 22.0 * k, -38.0 + 12.0 * k, 330.0 - 90.0 * k, 72.0)
     return pose
 
@@ -1464,6 +1570,23 @@ def shot_landing_burn():
 
 
 def shot_catch():
+    """The grid fins come down onto the closed arms' landing rails and the booster hangs from them."""
+    def cams(t):
+        # Three-quarter view across the arms: the booster comes down into the frame and settles on its grid fins.
+        k = min(1.0, max(0.0, (t - (T_CATCH - 4.0)) / 4.0))
+        return (-85.0, -45.0, ARM_Z + 12.0), (0.0, 3.0, ARM_Z + 20.0 - 12.0 * k), 28.0
+    return _booster_catch(cams)
+
+
+def shot_booster_rails():
+    """Close beside one arm: a grid fin touches down on the landing rail, and the rail sinks on its cylinders and holds."""
+    def cams(t):
+        k = film_s("booster_rails", t) / 4.5
+        return (12.5 - 0.6 * k, -15.5 + 0.8 * k, ARM_Z + 7.4), (6.0, 0.2, ARM_Z + 5.4), 32.0
+    return _booster_catch(cams)
+
+
+def _booster_catch(cams):
     sky.pad_world(*sky.PAD_SUN)                         # same sky, sun and clouds as the launch shots
     pad_ground()
     build_pad2()
@@ -1480,19 +1603,18 @@ def shot_catch():
 
     def pose(t):
         # The grid fins come down onto the closed arms' catch rails and the booster hangs from them.
-        z = catch_base_z(45.0 * max(0.0, (T_CATCH - t) / (T_CATCH - T_LANDING_5)) ** 1.5)
+        z = catch_base_z(45.0 * max(0.0, (T_CATCH - t) / (T_CATCH - T_LANDING_5)) ** 1.5 + settle(t, T_CATCH))
         stack.root.location = (0.0, 0.0, z)
         stack.show(booster_key(t), None, 1.0)
         for o in [stack.ship_root] + list(stack.ship_root.children_recursive):
             o.hide_render = True
+        site.set_rails(arms, rail_sink(t - T_CATCH))
         # The arms close while the fins are still above them, closed about 1.5 s before contact (5 m above).
         closure = arm_closure(t, T_CATCH)
         site.set_arms(arms, closure)
         _grow_steam(steam, t, T_LANDING_5 - 2.0)
         _noise_w(t)
-        # Three-quarter view across the arms: the booster comes down into the frame and settles on its grid fins.
-        k = min(1.0, max(0.0, (t - (T_CATCH - 4.0)) / 4.0))
-        track((-85.0, -45.0, arm_z + 12.0), (0.0, 3.0, arm_z + 20.0 - 12.0 * k), 28.0)
+        track(*cams(t))
     return pose
 
 
@@ -1707,15 +1829,53 @@ def shot_reentry_flapcam():
 FLAPCAM = ((-4.6, -6.8, 16.5), (2.0, -5.6, 10.0))   # the onboard camera and what it looks at, in the ship's frame
 
 
+def flap_fold(t):
+    """((forward pair), (aft pair)): how far each flap is folded back, degrees. Falling on its belly the ship steers like a
+    skydiver: more fold on one end or side drops it. At the flip the forward pair spreads and the aft pair folds away to
+    throw the nose up, and for the landing the forward pair folds back clear of the arms (angles are game assumptions)."""
+    k = 1.0 - min(1.0, max(0.0, t - T_FLIP + 1.0))                  # steering stops as the flip starts
+    pitch = k * (9.0 * math.sin(1.5 * t) + 5.0 * math.sin(3.1 * t + 0.6))
+    roll = k * (7.0 * math.sin(1.1 * t + 1.2) + 4.0 * math.sin(2.6 * t))
+    f = glide([(T_FLIP - 1.0, 38.0), (T_FLIP + 1.0, 12.0), (T_FLIP + 3.0, 14.0), (T_FLIP + 7.0, SHIP_FWD_FOLD)], t)
+    a = glide([(T_FLIP - 1.0, 24.0), (T_FLIP + 1.0, 62.0), (T_FLIP + 3.0, 58.0), (T_FLIP + 7.0, 10.0)], t)
+    return (f + pitch + roll, f + pitch - roll), (a - pitch + 0.7 * roll, a - pitch - 0.7 * roll)
+
+
+def shot_flap_steer():
+    """Six kilometres up and out of the plasma, falling belly down at 440 km/h: from above its silver back, the four black
+    flaps folding in and out to hold it steady, the coast below."""
+    high_world(6500, *sky.SHIP_SUN, coast_x=1500.0)
+    stack = Stack(booster_len=20.0, ship_len=20.0, ship_sea_level=True)
+    hide_booster(stack)
+    pez.area("Fill", (0.0, -40.0, 50.0), (0.0, 0.0, 0.0), (40, 40), 6000, (0.75, 0.85, 1.0))
+    t0 = SHOTS_T0["flap_steer"]
+
+    def pose(t):
+        s = t - t0
+        hide_booster(stack)
+        stack.show(None, None, 1.0)
+        hide_booster(stack)
+        (f0, f1), (a0, a1) = flap_fold(t - 0.4)                    # the ship answers a moment after its flaps
+        pitch, roll = math.radians(10.0 + 0.10 * (f0 + f1 - a0 - a1)), math.radians(0.22 * (f0 - f1 + a0 - a1))
+        nose = Vector((-math.cos(pitch), 0.0, math.sin(pitch)))
+        orient(stack.ship_root, nose, (0.0, math.sin(roll), -math.cos(roll)))
+        stack.ship_root.location = -nose * (SHIP_H / 2)
+        ss.set_flaps(stack.ship_root, *flap_fold(t))
+        sky.fly_over(-35.0 * s)
+        chase((0.0, 0.0, 0.0), -66.0 + 2.5 * s, 52.0 - 1.0 * s, 104.0 - 1.0 * s, 36.0)
+    return pose
+
+
 def pose_return(stack, t):
     """Put the ship on its way home at time t (RETURN_ABOVE, RETURN_Y, RETURN_TILT). Returns its middle."""
     tilt = math.radians(flip_tilt_deg(t))
     # Belly down with the nose away from the tower, then up to vertical; the ship turns about its middle.
     stack.ship_root.rotation_euler = (0.0, tilt, SHIP_CATCH_YAW)
-    centre = Vector((0.0, glide(RETURN_Y, t), ship_catch_base_z(glide(RETURN_ABOVE, t)) + SHIP_H / 2))
+    centre = Vector((0.0, glide(RETURN_Y, t), ship_catch_base_z(glide(RETURN_ABOVE, t) + settle(t, T_SHIP_CATCH)) + SHIP_H / 2))
     # local +Z after the tilt and the yaw
     up = Matrix.Rotation(SHIP_CATCH_YAW, 3, "Z") @ Matrix.Rotation(tilt, 3, "Y") @ Vector((0.0, 0.0, 1.0))
     stack.ship_root.location = tuple(centre - up * (SHIP_H / 2))
+    ss.set_flaps(stack.ship_root, *flap_fold(t))
     return centre
 
 
@@ -1758,6 +1918,24 @@ def shot_ship_landing():
 
 def shot_ship_catch():
     """The ship comes down between the arms as they close; its catch pins settle onto the rails, flaps above them."""
+    def cams(t):
+        # From just above the arms, closing in on the pins, the flaps and the nose standing clear over the rails.
+        k = min(1.0, max(0.0, (t - (T_SHIP_CATCH - 3.5)) / 4.5))
+        k = k * k * (3.0 - 2.0 * k)
+        return (-92.0 + 66.0 * k, -88.0 + 6.0 * k, ARM_Z + 24.0 - 4.0 * k), (0.0, 1.0, ARM_Z - 1.0 + 7.5 * k), 30.0 + 8.0 * k
+    return _ship_catch(cams)
+
+
+def shot_ship_rails():
+    """Close by one arm's free end: the catch pin under the forward flap touches down on the landing rail, and the rail
+    sinks on its cylinders and holds."""
+    def cams(t):
+        k = film_s("ship_rails", t) / 5.5
+        return (13.0 - 0.6 * k, -14.5 + 0.8 * k, ARM_Z + 7.6), (5.2, 0.2, ARM_Z + 5.8), 32.0
+    return _ship_catch(cams)
+
+
+def _ship_catch(cams):
     sky.pad_world(*sky.SHIP_SUN, clouds=sky.SHIP_CLOUDS)
     pad_ground()
     build_pad2()
@@ -1776,21 +1954,20 @@ def shot_ship_catch():
         closure = arm_closure(t, T_SHIP_CATCH + 1.0)
         site.set_arms(arms, closure)
         _noise_w(t)
-        # From just above the arms, closing in on the pins, the flaps and the nose standing clear over the rails.
-        k = min(1.0, max(0.0, (t - (T_SHIP_CATCH - 3.5)) / 4.5))
-        k = k * k * (3.0 - 2.0 * k)
-        track((-92.0 + 66.0 * k, -88.0 + 6.0 * k, arm_z + 24.0 - 4.0 * k), (0.0, 1.0, arm_z - 1.0 + 7.5 * k), 30.0 + 8.0 * k)
+        site.set_rails(arms, rail_sink(t - T_SHIP_CATCH))
+        track(*cams(t))
     return pose
 
 
 SHOT_BUILDERS = {"fuel_site": shot_fuel_site, "fuel_frost": shot_fuel_frost, "fuel_topping": shot_fuel_topping,
                  "liftoff_wide": shot_liftoff_wide,
-                 "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "clear_tower": shot_clear_tower,
-                 "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback, "booster_fall": shot_booster_fall, "booster_glide": shot_booster_glide,
-                 "landing_burn": shot_landing_burn, "catch": shot_catch, "ship_orbit": shot_ship_orbit,
+                 "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "arm_away": shot_arm_away, "ship_qd": shot_ship_qd, "clear_tower": shot_clear_tower,
+                 "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback, "booster_fall": shot_booster_fall, "fin_steer": shot_fin_steer, "booster_glide": shot_booster_glide,
+                 "landing_burn": shot_landing_burn, "catch": shot_catch, "booster_rails": shot_booster_rails, "ship_orbit": shot_ship_orbit,
                  "orbit_burn": shot_orbit_burn, "pez_deploy": shot_pez_deploy, "deorbit_burn": shot_deorbit_burn, "reentry": shot_reentry,
                  "reentry_flapcam": shot_reentry_flapcam, "ship_flip": shot_ship_flip,
-                 "ship_landing": shot_ship_landing, "ship_catch": shot_ship_catch}
+                 "ship_landing": shot_ship_landing, "ship_catch": shot_ship_catch,
+                 "flap_steer": shot_flap_steer, "ship_rails": shot_ship_rails}
 SHOTS_T0 = {name: t0 for name, t0, _ in SHOTS}
 
 
@@ -1800,7 +1977,8 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
                "pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
                "boostback": 173.5, "booster_fall": 337.0, "booster_glide": 364.0, "landing_burn": 381.0, "catch": 386.0, "orbit_burn": 1559.0, "ship_orbit": 2029.0, "pez_deploy": 2103.0,
                "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,
-               "ship_landing": 81076.5, "ship_catch": 81083.5}
+               "ship_landing": 81076.5, "ship_catch": 81083.5, "ship_qd": -0.4, "arm_away": 5.0, "fin_steer": 344.0,
+               "booster_rails": 387.0, "flap_steer": 81013.0, "ship_rails": 81083.0}
     out.mkdir(parents=True, exist_ok=True)
     built = None
     for item in names:

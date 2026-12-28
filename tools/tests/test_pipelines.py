@@ -1789,7 +1789,8 @@ class TestFlight16Film(unittest.TestCase):
         import ast
         tree = ast.parse(self.SRC)
         names = {"lerp_keys", "booster_engines_lit", "ship_engines_lit", "liftoff_height", "fin_spots",
-                 "catch_base_z", "ship_catch_base_z", "arm_closure", "plasma_heat", "flip_tilt_deg", "glide"}
+                 "catch_base_z", "ship_catch_base_z", "arm_closure", "plasma_heat", "flip_tilt_deg", "glide",
+                 "rail_sink", "settle", "fin_twist", "flap_fold"}
         keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
         keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
             getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE", "SHOTS_T0")
@@ -1858,18 +1859,19 @@ class TestFlight16Film(unittest.TestCase):
         shots = ns["SHOTS"]
         names = [x[0] for x in shots]
         # The site from a drone, the pad from the flats, the water from above and below, then the clamps letting go.
-        self.assertEqual(names[:11], ["fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge",
-                                      "liftoff_wide", "release", "rise_below", "clear_tower"])
+        self.assertEqual(names[:13], ["fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge",
+                                      "liftoff_wide", "ship_qd", "release", "rise_below", "arm_away", "clear_tower"])
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         # Ram (Dec 25): the booster slides down through the atmosphere before its landing burn.
-        self.assertEqual(names[names.index("boostback") + 1:names.index("catch")], ["booster_fall", "booster_glide", "landing_burn"])
+        self.assertEqual(names[names.index("boostback") + 1:names.index("catch")],
+                         ["booster_fall", "fin_steer", "booster_glide", "landing_burn"])
         # Ram (Dec 26): after the booster catch the ship burns into orbit, then opens its door and deploys.
-        self.assertEqual(names[names.index("catch") + 1:names.index("deorbit_burn")], ["orbit_burn", "ship_orbit", "pez_deploy"])
+        self.assertEqual(names[names.index("catch") + 1:names.index("deorbit_burn")], ["booster_rails", "orbit_burn", "ship_orbit", "pez_deploy"])
         # After the deploy the ship comes home: deorbit burn, re-entry, the flip, landing burn, catch.
-        ret = ["deorbit_burn", "reentry", "reentry_flapcam", "ship_flip", "ship_landing", "ship_catch"]
+        ret = ["deorbit_burn", "reentry", "reentry_flapcam", "flap_steer", "ship_flip", "ship_landing", "ship_catch", "ship_rails"]
         self.assertEqual(names[-len(ret):], ret)
         self.assertLess(names.index("pez_deploy"), names.index("deorbit_burn"))
-        self.assertEqual(names[-1], "ship_catch")
+        self.assertEqual(names[-1], "ship_rails")
         starts = [a for (_, a, _) in shots]
         self.assertEqual(starts, sorted(starts))                        # the shots follow mission time
         for (_, a, b) in shots:
@@ -1945,10 +1947,40 @@ class TestFlight16Film(unittest.TestCase):
         self.assertAlmostEqual(math.degrees(ns["TRENCH_ANG"]), -45.0)    # the trench is parallel with a tower face
         self.assertLess(ns["T_DELUGE"], ns["T_RING"])                    # water leaves the trench before the deck's ring
         self.assertLess(ns["T_RING"], ns["T_IGNITION"])
-        self.assertLess(ns["T_ARM_AWAY"], 0.0)                           # the ship arm is moving before liftoff
+        self.assertLess(ns["T_ARM_AWAY"], 0.0)                           # the ship's plate lets go before liftoff
+        self.assertGreater(ns["ARM_SWING"][0], 0.0)                      # and its arm swings once the ship has gone by
+        lift = self.SRC[self.SRC.index("def _liftoff("):]
+        self.assertIn("let_go(pad, t)", lift[:lift.index("return pose")])
         for shot in ("release", "rise_below", "clear_tower"):
             body = self.SRC[self.SRC.index(f"def shot_{shot}("):]
             self.assertIn("let_go(pad, t)", body[:body.index("return pose")])
+
+    def test_steering_and_cushioned_catch(self):
+        """Ram's round 7 (Dec 28, 2026): grid fins and flaps that steer, landing rails that cushion both catches."""
+        ns = self._ns()
+        sink, settle = ns["rail_sink"], ns["settle"]
+        self.assertEqual(sink(-1.0), 0.0)
+        self.assertGreater(sink(0.5), 0.2)                              # the rails give under the load
+        self.assertAlmostEqual(sink(6.0), ns["RAIL_TRAVEL"], places=2)  # and hold
+        self.assertLess(max(sink(k / 20) for k in range(120)), 1.4 * ns["RAIL_TRAVEL"])
+        tc = 100.0
+        self.assertGreater(settle(tc - 1.0, tc), 0.0)
+        self.assertAlmostEqual(settle(tc - 1e-4, tc), settle(tc + 1e-4, tc), places=2)
+        self.assertAlmostEqual((settle(tc + 0.01, tc) - settle(tc, tc)) / 0.01, -ns["TOUCH_SPEED"], delta=0.1)  # no jolt
+        twist = [ns["fin_twist"](k / 10) for k in range(100)]
+        for i in range(3):
+            self.assertGreater(max(v[i] for v in twist), 5.0)
+            self.assertLess(min(v[i] for v in twist), -5.0)
+            self.assertLess(max(abs(v[i]) for v in twist), 30.0)
+        t = ns["T_FLIP"]
+        fwd, aft = ns["flap_fold"](t - 50.0)
+        self.assertNotEqual(fwd[0], fwd[1])                             # each side moves on its own
+        folds = [a for k in range(400) for pair in ns["flap_fold"](t - 60.0 + k / 5) for a in pair]
+        self.assertGreaterEqual(min(folds), 0.0)
+        self.assertLessEqual(max(folds), 90.0)
+        fwd, aft = ns["flap_fold"](t + 1.0)
+        self.assertLess(fwd[0], aft[0])                                 # nose up: forward pair out, aft pair folded
+        self.assertEqual(ns["flap_fold"](ns["T_SHIP_CATCH"])[0], (ns["SHIP_FWD_FOLD"],) * 2)
 
     def test_ship_return_deorbit_reentry_flip(self):
         ns = self._ns()
