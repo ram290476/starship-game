@@ -525,6 +525,12 @@ def render(out, res, samples, fps, only, gpu, stills=None, step=1):
             continue
         ss.clear()
         pose = globals()["shot_" + name]()
+        skin = bpy.data.materials.get("BlackSkin")         # dulled: in low sun its sheen turned the ship's black flaps white
+        if skin:
+            bsdf = next(n for n in skin.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            for link in list(bsdf.inputs["Roughness"].links):
+                skin.node_tree.links.remove(link)
+            bsdf.inputs["Roughness"].default_value, bsdf.inputs["Specular IOR Level"].default_value = 0.8, 0.15
         ss.setup_render(res, samples)
         sc = bpy.context.scene
         sc.view_settings.exposure = EXPOSURE.get(name, 1.4 if name in NIGHT else 0.5 if name.startswith("empty") else -0.05)
