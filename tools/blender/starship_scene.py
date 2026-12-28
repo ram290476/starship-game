@@ -39,7 +39,7 @@ MOUNT_H = 20.0                # launch mount ring height (Pad B), game assumptio
 # Width, cells, the solid rim and the scalloped underside are measured on photos of Boosters 23 and 24 (2026) against
 # the 9 m hull.
 BOOSTER_FIN_ANGLES = (0.0, 90.0, 180.0)   # two fins opposite each other on the catch arms, one between
-GRID_FIN = {"span": 4.5, "gap": 0.5, "w": 4.5, "depth": 0.7, "down": 8.6, "cell": 0.6, "rim": 0.42}
+GRID_FIN = {"span": 4.5, "gap": 0.5, "w": 4.5, "depth": 0.72, "down": 8.6, "cell": 1.0, "rim": 0.40}
 BOOSTER_CHINES = ((31.0, 23.4), (149.0, 23.4), (237.0, 30.0), (303.0, 30.0))   # (degrees from +X, top above the base)
 BOOSTER_QD_DEG, BOOSTER_QD_Z = (-34.0, 27.0), 2.0      # quick disconnect plates: degrees from the middle fin, height
 SHIP_QD_Z = 3.2                           # the ship's plate, in the middle of its bare side
@@ -139,18 +139,18 @@ def mat_tiles(name="Heatshield"):
 
 
 def mat_bell(name="RaptorBell"):
-    """Raptor nozzle: matt dark steel, a little warmer and lighter toward the exit (SpaceX's engine bay view)."""
+    """Raptor 3 nozzle: a satin coat, nearly black with a touch of navy (SpaceX's photo of a Raptor 3)."""
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     nt, out = _nodes(m)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Metallic"].default_value = 0.8
-    bsdf.inputs["Roughness"].default_value = 0.42
+    bsdf.inputs["Metallic"].default_value = 0.25
+    bsdf.inputs["Roughness"].default_value = 0.40
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.30, 0.27, 0.25, 1)   # exit
-    ramp.color_ramp.elements[1].color = (0.15, 0.145, 0.145, 1)   # throat
+    ramp.color_ramp.elements[0].color = (0.020, 0.022, 0.030, 1)   # exit
+    ramp.color_ramp.elements[1].color = (0.012, 0.013, 0.018, 1)   # throat
     nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
@@ -647,7 +647,8 @@ def grid_fin(frame, lattice, a, r, zc, g=None):
 
     def tooth(f):
         """How deep a web or the rim reaches below the flat top, f from one crossing (0) to the next (1)."""
-        return rim + (dep - rim) * (1.0 - math.sin(math.pi * min(1.0, max(0.0, f)))) ** 0.8
+        q = 2.0 * min(1.0, max(0.0, f)) - 1.0          # round arches between sharp points (SpaceX's Booster 19 photos)
+        return rim + (dep - rim) * (1.0 - math.cos(math.pi * q / 2))
 
     def strip(bm, pts, depths):
         vs = [(bm.verts.new(world(u, v, top - q)), bm.verts.new(world(u, v, top))) for (u, v), q in zip(pts, depths)]
@@ -670,18 +671,18 @@ def grid_fin(frame, lattice, a, r, zc, g=None):
                     continue
                 j0 = math.floor((x0 + x1) / cell) * cell / 2
                 pts, deps = [], []
-                for i in range(9):
-                    sx = x0 + (x1 - x0) * i / 8
+                for i in range(13):
+                    sx = x0 + (x1 - x0) * (1 - math.cos(math.pi * i / 12)) / 2      # closer steps by the points
                     pts.append((p[0] + dirv[0] * sx, p[1] + dirv[1] * sx))
                     deps.append(tooth((sx - j0) / (cell / 2)) * 0.94)
                 strip(lattice, pts, deps)
     for i in range(len(outline)):                                   # the rim: two walls and the flat edge between them
         (ua, va), (ub, vb) = outline[i], outline[(i + 1) % len(outline)]
         length = math.hypot(ub - ua, vb - va)
-        teeth = max(1, round(length / pitch))
+        teeth = max(1, round(length / (cell / 2)))
         nx, ny = -(vb - va) / length * 0.05, (ub - ua) / length * 0.05                         # inward
         n = teeth * 10
-        fs = [k / n for k in range(n + 1)]
+        fs = [(k // 10 + (1 - math.cos(math.pi * (k % 10) / 10)) / 2) / teeth for k in range(n + 1)]
         deps = [tooth((f * teeth) % 1.0 if k < n else 1.0) for k, f in enumerate(fs)]
         outer = [(ua + (ub - ua) * f, va + (vb - va) * f) for f in fs]
         inner = [(u + nx, v + ny) for u, v in outer]
@@ -752,6 +753,44 @@ def stringer_band(bm, r, z, height, count, arc=(0.0, 360.0)):
         box(bm, ((r + 0.035) * math.cos(a), (r + 0.035) * math.sin(a), z), (0.07, 0.09, height), Matrix.Rotation(a, 3, "Z"))
 
 
+def weld_marks(bm, r, edge, z0):
+    """The spot welds that show on the booster's skin (SpaceX's Booster 19 photos): columns of short dashes on the top
+    barrel, where the stringers inside are welded on, rosettes round the vents, and ladder-like seams down the hull."""
+    def dash(a, z, w, h_, turn=0.0):
+        c = Vector((math.cos(a), math.sin(a), 0.0)) * (r + 0.006) + Vector((0, 0, z))
+        t = Vector((-math.sin(a), math.cos(a), 0.0))
+        x = (t * math.cos(turn) + Vector((0, 0, math.sin(turn)))) * w / 2
+        y = (Vector((0, 0, math.cos(turn))) - t * math.sin(turn)) * h_ / 2
+        bm.faces.new([bm.verts.new(p) for p in (c - x - y, c + x - y, c + x + y, c - x + y)])
+
+    vents = [2 * math.pi * i / 10 for i in range(10)]                    # as build_booster puts them
+    zv = edge - 1.75
+    for k in range(96):
+        a = 2 * math.pi * (k + 0.5) / 96
+        near = min(abs((a - v + math.pi) % (2 * math.pi) - math.pi) for v in vents) * r
+        for j in range(52):
+            z = edge - 0.75 - 0.19 * j
+            if near > 0.75 or abs(z - zv) > 0.75:
+                dash(a, z, 0.085, 0.032)
+    for q in (0.12, 0.30, 0.55):                                         # rows round the edge of the dome
+        for k in range(150):
+            dash(2 * math.pi * k / 150, edge - q, 0.11, 0.035)
+    for v in vents:
+        for rad, n in ((0.50, 16), (0.62, 20)):
+            for k in range(n):
+                q = 2 * math.pi * k / n
+                dash(v + rad * math.cos(q) / r, zv + rad * math.sin(q), 0.10, 0.032, q + math.pi / 2)
+        for row in range(2):
+            for k in range(4):
+                dash(v + (k - 1.5) * 0.17 / r, zv - 1.05 - 0.1 * row, 0.13, 0.04)
+    ring, z = 0, z0
+    while z + 1.8 < edge:                                                # one ladder seam in every ring, staggered
+        for base in (0.6, 0.6 + math.pi):
+            for k in range(20):
+                dash(base + (0.55 if ring % 2 else 0.0), z + 0.10 + 0.085 * k, 0.24, 0.035)
+        z, ring = z + 1.8, ring + 1
+
+
 def hot_stage_truss(steel, dark, dome, r, h):
     """V3's hot-stage: 20 pairs of round struts from clevis feet in the hull's top edge to one ring, and the forward
     dome standing bare inside it, so the ship's engines can fire through (photos of Boosters 23 and 24, 2026)."""
@@ -800,11 +839,12 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
     r = VEHICLE["diameter"] / 2
     h = VEHICLE["booster_h"]
     drop = VEHICLE["booster_drop"]
-    steel, dark, bells, hw, bay, dome, cream = (bmesh.new() for _ in range(7))
+    steel, dark, bells, hw, bay, dome, cream, welds = (bmesh.new() for _ in range(8))
     hull_rings(steel, r, drop, h - TRUSS_H)
     # Seen from below: the corrugated skirt, the puck the 13 inner engines hang from and the ring the outer 20 hang from.
     thrust_section(bay, dome, r, drop, 3.45, [(0.0, 3.12), (2.95, 3.12), (3.1, 3.4), (r - 0.05, 3.45)], 2.95, 20, (2.2, 3.1))
     hot_stage_truss(steel, dark, cream, r, h)
+    weld_marks(welds, r, h - TRUSS_H, drop)
     # Grid fins, catch pins, chines.
     angles = [math.radians(d) for d in (fin_angles_deg or BOOSTER_FIN_ANGLES)]
     for a in angles:
@@ -816,7 +856,19 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
     a_rw = math.radians(270.0 + turn)
     rot = Matrix.Rotation(a_rw, 3, "Z")
     d_rw = Vector((math.cos(a_rw), math.sin(a_rw), 0.0))
-    z_top = h - TRUSS_H - 3.0
+    z_top = h - TRUSS_H - 9.4
+    t_rw = Vector((-d_rw.y, d_rw.x, 0.0))
+    ax, p_r = d_rw * (r + 0.20), 0.36                             # the long pod with pointed ends above the tray
+    zs = (z_top - 0.4, z_top + 1.6, h - TRUSS_H - 3.0, h - TRUSS_H - 1.2)
+    for za_, zb_, ra_, rb_ in ((zs[0], zs[1], 0.03, p_r), (zs[1], zs[2], p_r, p_r), (zs[2], zs[3], p_r, 0.03)):
+        rod(steel, ax + Vector((0, 0, za_)), ax + Vector((0, 0, zb_)), ra_, rb_, 28)
+    for q in range(6):
+        torus(steel, tuple(ax + Vector((0, 0, zs[1] + (zs[2] - zs[1]) * q / 5))), p_r + 0.004, 0.014, 28)
+    ax = d_rw * (r + 0.17) + t_rw * 0.72                              # and the pipe beside it, bent into the hull at the top
+    pipe(steel, [ax + Vector((0, 0, z_top - 2.0)), ax + Vector((0, 0, h - TRUSS_H - 2.2)), ax + Vector((0, 0, h - TRUSS_H - 1.8)),
+                 d_rw * (r - 0.1) + t_rw * 0.72 + Vector((0, 0, h - TRUSS_H - 1.6))], 0.11, 14)
+    for q in range(4):
+        rod(steel, ax + Vector((0, 0, z_top + 0.6 + 1.9 * q)), ax + Vector((0, 0, z_top + 0.75 + 1.9 * q)), 0.15, None, 16)
     box(steel, d_rw * (r + 0.13) + Vector((0, 0, (3.0 + z_top) / 2)), (0.30, 0.62, z_top - 3.0), rot)
     z = 3.4
     while z < z_top:
@@ -864,6 +916,7 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
            new_obj(name + "_Engines", hw, mat_metal("EngineHardware", (0.36, 0.35, 0.33), 0.35, 0.9)),
            new_obj(name + "_Bay", bay, mat_metal("BayWall", (0.34, 0.29, 0.24), 0.42, 0.85)),
            new_obj(name + "_ThrustDome", dome, mat_metal("ThrustDome", (0.62, 0.61, 0.58), 0.34, 0.9)),
+           new_obj(name + "_Welds", welds, mat_metal("WeldMark", (0.33, 0.32, 0.30), 0.55, 0.8), False),
            new_obj(name + "_ForwardDome", cream, mat_metal("DomeCream", (0.70, 0.68, 0.60), 0.55, 0.15))]
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
@@ -1121,7 +1174,7 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
     skin(-b0, -b1, body, 12)
     tip = [bz1 + (h - 0.03 - bz1) * (1 - (1 - k / 40) ** 2) for k in range(41)]
     skin(b0, 360.0 - b0, [(z, 1.0) for z in tip], 72)
-    # Flaps, each a thick plate: tiled on its windward face, bare steel on its leeward face. Shapes measured on
+    # Flaps, each a thick plate: tiled on its windward face, black skin on its leeward face (Flight 15 photos). Shapes measured on
     # SpaceX's photos of Ships 39 and 43 (2026) against the 9 m hull. Each aft flap turns on the edge of a fixed tiled
     # fairing standing a metre off the hull; the smaller forward pair sit high on the nose and further round toward
     # the leeward side, 140 degrees apart.
@@ -1140,7 +1193,7 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
             put, wind_f = (lambda p: h0 + rot @ (p - h0)), rot @ wind
         tile_flap(heat, shade, rnd, outline,
                   lambda u, z: (put(dvec * u + Vector((0, 0, z)) + wind * (thick / 2)), wind_f))
-        for bm_, o0, o1 in ((tiles, 0.0, thick / 2), (steel, -thick / 2, 0.0)):
+        for bm_, o0, o1 in ((tiles, 0.0, thick / 2), (black, -thick / 2, 0.0)):
             top = [bm_.verts.new(put(dvec * u + Vector((0, 0, z)) + wind * o1)) for (u, z) in outline]
             bot = [bm_.verts.new(put(dvec * u + Vector((0, 0, z)) + wind * o0)) for (u, z) in outline]
             bm_.faces.new(top)
@@ -1164,7 +1217,7 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
         a_w, a_l = math.radians(76.0), math.radians(99.0)
         sec = [(r * math.cos(a_w), r * math.sin(a_w), 14.3), (0.24, hinge_r, 12.7), (-0.24, hinge_r, 12.7),
                (r * math.cos(a_l), r * math.sin(a_l), 14.3)]
-        prism(steel, [[Vector((x, s * y, 0.3)) for x, y, _ in sec], [Vector((x, s * y, zt)) for x, y, zt in sec]])
+        prism(black, [[Vector((x, s * y, 0.3)) for x, y, _ in sec], [Vector((x, s * y, zt)) for x, y, zt in sec]])
         cap = [black.verts.new((x, s * y, zt + 0.012)) for x, y, zt in sec]
         black.faces.new(cap)
         p1, p2 = Vector((sec[0][0], s * sec[0][1], 0.0)), Vector((sec[1][0], s * sec[1][1], 0.0))
@@ -1179,9 +1232,9 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
                   lambda u, z: (p1 + run * u + nrm * 0.008 + Vector((0, 0, z)), nrm))
         rod(hw, (0.0, s * (hinge_r + 0.03), 0.3), (0.0, s * (hinge_r + 0.03), 12.5), 0.17, None, 16)          # hinge line
         for z in (0.75, 6.2, 11.4):                                       # hinge brackets on the leeward side
-            box(steel, (-0.30, s * (hinge_r - 0.25), z), (0.30, 0.9, 0.7))
+            box(black, (-0.30, s * (hinge_r - 0.25), z), (0.30, 0.9, 0.7))
             rod(steel, (-0.36, s * (hinge_r + 0.03), z - 0.4), (-0.36, s * (hinge_r + 0.03), z + 0.4), 0.16, None, 16)
-            prism(steel, [[Vector((-0.44 if q else -0.2, s * y, z + dz)) for y, dz in
+            prism(black, [[Vector((-0.44 if q else -0.2, s * y, z + dz)) for y, dz in
                            ((hinge_r + 0.05, -0.25), (hinge_r + 1.1, -0.1), (hinge_r + 1.1, 0.1), (hinge_r + 0.05, 0.25))]
                           for q in (0, 1)])
         # Catch pins: small nubs just under the forward flaps, standing about a quarter of a metre off the hull
