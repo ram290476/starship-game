@@ -33,7 +33,7 @@ ARM_AWAY = (3.2, 7.0)            # the ship arm swings clear once the ship has c
 
 # name, T+ start, T+ end, exposure, haze length (m), caption before the launch
 SHOTS = [
-    ("aerial", -5400.0, -5392.5, -0.10, 110000.0, "Starbase, Louisiana"),
+    ("aerial", -5400.0, -5392.5, -0.20, 170000.0, "Starbase, Louisiana"),
     ("gigabay", -5000.0, -4993.0, -0.15, 50000.0, "Leaving the Gigabay"),
     ("road", -4000.0, -3993.0, 0.10, 50000.0, "On the way to the pad"),
     ("towers", -600.0, -593.0, -0.15, 50000.0, None),
@@ -266,7 +266,7 @@ def shot_climb():
     def pose(t):
         h = go.pose(t)
         k = share("climb", t)
-        f.track(mix((-1180.0, -300.0, 560.0), (-1110.0, -330.0, 640.0), k), (0.0, 0.0, 150.0 + 0.55 * h), 19.0)
+        f.track(mix((-1180.0, -300.0, 560.0), (-1110.0, -330.0, 640.0), k), (0.0, 0.0, 70.0 + 0.78 * h), 18.0)
     return pose
 
 

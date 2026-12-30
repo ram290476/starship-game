@@ -37,7 +37,6 @@ def bake(out: Path, width: int) -> None:
     N = 64
     tile = rnd.random((N, N, N)).astype(np.float32)
     S = np.array(sun_dir())
-    grain = rnd.random((251, 257)).astype(np.float32)
 
     @njit(fastmath=True, cache=False)
     def vn(x, y, z):
@@ -134,7 +133,7 @@ def bake(out: Path, width: int) -> None:
                 # What the haze scatters toward us, shaft by shaft.
                 reach = min(BASE / se, 32000.0)
                 acc, wt = 0.0, 0.0
-                jit = grain[j % 251, i % 257]
+                jit = np.random.random()
                 for k in range(28):
                     s = reach * (k + jit) / 28
                     w = math.exp(-s / 14000.0) * math.exp(-s * se / 1300.0)
@@ -146,13 +145,13 @@ def bake(out: Path, width: int) -> None:
                 # The clouds.
                 d0, d1 = BASE / se, min(TOP / se, BASE / se + 16000.0)
                 if d0 < 95000.0:
-                    fine = 16.0 + 0.0022 * d0                 # short steps inside a cloud, long ones between clouds
+                    fine = 9.0 + 0.0022 * d0                 # short steps inside a cloud, long ones between clouds
                     s, ds = d0 + jit * fine, fine
                     T, cr, cg, cb, first = 1.0, 0.0, 0.0, 0.0, 0.0
                     while s < d1:
                         x, y, z = dx * s, dy * s, se * s
                         a = dens(x, y, z, True)
-                        ds = fine if a > 0.0 else 2.5 * fine
+                        ds = fine if a > 0.0 else 2.0 * fine
                         s += ds
                         if a > 0.004:
                             al = 1.0 - math.exp(-a * SIG * ds)
