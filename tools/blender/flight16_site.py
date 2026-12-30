@@ -831,7 +831,7 @@ def build_ground_plan(grade, reach=175.0):
     z = grade + 0.12
     bm = bmesh.new()
     E, N = 1000.0, 620.0
-    R, S = 260.0, 520.0                                     # S: south past the wide shot's camera, which would see the edge
+    R, S = 260.0, 900.0                                     # S: south past the wide shot's camera, which would see the edge
     quads = [[(-R, -S), (APRON[1][0], -S), (APRON[0][0], R), (-R, R)],
              [(APRON[1][0], -S), (APRON[2][0], -S), APRON[2], APRON[1]],
              [(APRON[2][0], -S), (APRON[3][0], -S), APRON[3], APRON[2]],

@@ -94,7 +94,7 @@ def mat_cloud(name, density, fires=(), reach=13.0, fine=0.22, sky_light=(0.165, 
     dens = g.math("MULTIPLY", g.smooth(v, 0.21, 0.28, 0.0, density), g.math("GREATER_THAN", att.outputs["Fac"], 0.02))
     # Skylight, less of it down in the creases (the render doesn't trace light from puff to puff).
     crease = g.smooth(g.math("ADD", n.outputs["Fac"], g.math("MULTIPLY", att.outputs["Fac"], -0.35)), 0.22, 0.52, 0.25, 1.15)
-    col, body = g.scale_rgb(sky_light, g.math("MULTIPLY", crease, 0.62 if fires else 1.0)), (0.985, 0.985, 0.99, 1.0)
+    col, body = g.scale_rgb(sky_light, g.math("MULTIPLY", crease, 0.95 if fires else 1.0)), (0.985, 0.985, 0.99, 1.0)
     if fires:
         heat = g.node("ShaderNodeValue")
         heat.name, m["heat_node"] = "Heat", "Heat"
@@ -113,7 +113,7 @@ def mat_cloud(name, density, fires=(), reach=13.0, fine=0.22, sky_light=(0.165, 
         col = g.add_rgb(g.scale_rgb(fire, heat.outputs[0]), col)
         zz = g.node("ShaderNodeSeparateXYZ", Vector=pos).outputs["Z"]
         low = g.math("SUBTRACT", 1.0, g.smooth(g.math("ADD", zz, g.math("MULTIPLY", g.math("SUBTRACT", p.outputs["Fac"], 0.5), 130.0)), 25.0, 85.0))
-        body = g.mix(g.math("MULTIPLY", low, 0.85), body[:3], (0.70, 0.52, 0.34))
+        body = g.mix(g.math("MULTIPLY", low, 0.55), body[:3], (0.70, 0.52, 0.34))
     vol = g.node("ShaderNodeVolumePrincipled")
     vol.inputs["Anisotropy"].default_value = -0.1
     vol.inputs["Density Attribute"].default_value = ""

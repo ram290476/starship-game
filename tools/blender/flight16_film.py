@@ -192,7 +192,7 @@ SHOTS = [
     ("pad_wide", -10.0, -6.5),      # the whole stack on Pad 2's pyramid mount, cold vapour drifting off the farm
     ("deluge_top", -6.3, -3.2),     # straight down on the mount: water out of the trench, then off the deck's ring
     ("deluge", -3.2, -1.4),         # under the pad: the water, then the engines lighting
-    ("liftoff_wide", -1.4, 0.1),    # the whole pad: steam bursting out of both ends of the trench and climbing
+    ("liftoff_wide", -2.2, 3.0),    # the whole site: fire and steam race out wide from both ends of the trench, then climb
     ("ship_qd", -1.3, 0.2),         # up on the tower: the ship's quick disconnect lets go and draws back
     ("release", -0.4, 1.5),         # on the deck: the clamps drop away and the disconnects draw into their hoods
     ("rise_below", 1.5, 5.5),       # from in front of the mount, tilting up at the 33 engines as the stack climbs
@@ -230,7 +230,7 @@ SHOTS = [
 
 # Mission seconds per second of film, where a shot does not run in real time: the loading is a time-lapse, and the
 # liftoff's close-ups run a little slow, as SpaceX shows them.
-PACE = {"fuel_site": 23.0, "fuel_frost": 178.0, "fuel_topping": 23.0, "liftoff_wide": 0.5, "ship_qd": 0.35, "release": 0.4, "rise_below": 0.7}
+PACE = {"fuel_site": 23.0, "fuel_frost": 178.0, "fuel_topping": 23.0, "liftoff_wide": 0.65, "ship_qd": 0.35, "release": 0.4, "rise_below": 0.7}
 # The booster's trip home happens hours later, so these shots carry a caption in place of the clock and dials.
 CAPTIONS = {"stand_lower": "Lowered beside the tower", "stand_touch": "Onto the transport stand", "stand_away": "Leaving the launch pad",
             "return_road": "Highway 4 to the production site", "return_home": "Back at Megabay 1"}
@@ -662,12 +662,12 @@ def build_trench_steam(seed=11, pad_ring=True, trench_from=20.0, big=1.0):
     return out
 
 
-def pad_cloud(*sources, voxel=1.3, fire=True, density=0.30, near=False):
+def pad_cloud(*sources, voxel=1.7, fire=True, density=0.30, near=False):
     """The steam and vapour round the pad as one voxel cloud (flight16_cloud), lit from the trench when it burns."""
-    mat = cloud.mat_cloud("PadCloud", 0.7 if near else density, fine=0.34 if near else 0.22, fires=[(*trench_world((x, 0.0)), APRON_Z + 7.0) for x in (-36.0, 36.0)] + [(0.0, 0.0, MOUNT_H + 2.0)] if fire else ())
+    mat = cloud.mat_cloud("PadCloud", 0.7 if near else density, fine=0.34 if near else 0.22, fires=[(*trench_world((x, 0.0)), APRON_Z + 7.0) for x in (-62.0, -36.0, 36.0, 62.0)] + [(0.0, 0.0, MOUNT_H + 2.0)] if fire else ())
     if near:                                               # the close shot sees less of it, so it gets finer voxels
         return cloud.Cloud("PadCloud", (-75.0, -75.0, APRON_Z - 1.0), (105.0, 105.0, 110.0), 0.75, mat, sources)
-    return cloud.Cloud("PadCloud", (-210.0, -150.0, APRON_Z - 1.0), (230.0, 150.0, 290.0 if fire else 62.0), voxel, mat, sources)
+    return cloud.Cloud("PadCloud", (-245.0, -245.0, APRON_Z - 1.0), (245.0, 245.0, 235.0 if fire else 62.0), voxel, mat, sources)
 
 
 def loading_fog(clear=None, voxel=1.0):
@@ -688,7 +688,7 @@ def build_trench_fire(light=1.0):
     mat = exhaust.mat_fire(0.13 * light)
     out = []
     for s in (-1, 1):
-        for (x, z, sx, sy, sz) in ((13.0, 7.0, 10.0, 8.5, 6.5), (27.0, 8.5, 14.0, 9.5, 7.0), (43.0, 12.0, 14.0, 11.0, 8.0)):
+        for (x, z, sx, sy, sz) in ((13.0, 7.0, 10.0, 8.5, 6.5), (27.0, 8.5, 14.0, 9.5, 7.0), (43.0, 12.0, 14.0, 11.0, 8.0), (62.0, 8.0, 17.0, 17.0, 7.0)):
             ob = exhaust._puff("TrenchFire", mat)
             wx, wy = trench_world((s * x, 0.0))
             ob.location, ob.scale, ob.rotation_euler.z = (wx, wy, z), (sx, sy, sz), TRENCH_ANG
@@ -1130,8 +1130,8 @@ def shot_deluge_top():
 
 
 def shot_liftoff_wide():
-    """The webcast's view from across the flats as the engines come up: steam bursts out of both ends of the trench and
-    climbs past the booster, orange at its foot, one bank taller than the other."""
+    """From far out on the flats, wide enough for the whole site (Ram, Dec 30): fire and steam race out low from both ends
+    of the trench, and only then climb, slowly, while the stack lifts between the banks."""
     pad = pad_set(qd=1.0)
     stack = Stack(booster_len=60.0, rough=1.0)
     stand(stack)
@@ -1147,7 +1147,7 @@ def shot_liftoff_wide():
         steam.set(t)
         sheath.set(t, h)
         _noise_w(t, heat=_burn(fire, t, h))
-        track_shaken((-150.0, -330.0, APRON_Z + 3.0), (2.0, 0.0, 66.0), 26.0, t, 0.35)
+        track_shaken((-255.0, -560.0, APRON_Z + 3.5), (2.0, 0.0, 108.0), 24.0, t, 0.25)
     return pose
 
 
@@ -1248,7 +1248,7 @@ def shot_clear_tower():
     stack = Stack(booster_len=170.0, rough=0.8)
     stand(stack)
     blast = exhaust.GroundBlast(MOUNT_H + 0.5, liftoff_height, RING_HOLE + 2.0)
-    steam = pad_cloud(exhaust.Billows(trench_world, APRON_Z, n=190, t_end=11.5).at, blast.at)
+    steam = pad_cloud(exhaust.Billows(trench_world, APRON_Z, n=290, t_end=11.5).at, blast.at)
     fire = build_trench_fire(0.8)
     ice = site.IceFall(HULL_R, REST_Z + 6.0, REST_Z + 62.0)
     sheath = hull_sheath()
@@ -1265,7 +1265,7 @@ def shot_clear_tower():
         _noise_w(t, heat=_burn(fire, t, h))
         # Wide enough to keep the climbing banks of steam in the frame, then tilting up after the stack.
         aim[:] = (0.0, 0.0, 88.0 + 0.72 * max(0.0, h - 30.0))
-        track_shaken((-215.0, -235.0, APRON_Z + 3.0), tuple(aim), 21.0, t, 0.6)
+        track_shaken((-300.0, -330.0, APRON_Z + 3.0), tuple(aim), 20.0, t, 0.5)
     return pose
 
 

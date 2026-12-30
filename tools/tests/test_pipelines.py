@@ -1961,6 +1961,25 @@ class TestFlight16Film(unittest.TestCase):
         self.assertIn("ShaderNodeCombineXYZ\", X=x, Y=y, Z=z)", coast[:coast.index("return m")])
         self.assertIn("taper=420.0", (REPO / "tools/blender/flight16_highway.py").read_text(encoding="utf-8"))
 
+    def test_trench_steam_goes_wide_before_it_climbs(self):
+        """Ram's note (Dec 30, 2026): fire and steam race out wide from the trench first, and only then rise, slowly."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ex", REPO / "tools/blender/flight16_exhaust.py")
+        ex = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ex)
+        bank = ex.Billows(lambda p: p, 0.0)
+
+        def size(t):
+            puffs = bank.at(t)
+            return max(abs(p[0]) + p[3] for p in puffs), max(p[2] + p[5] for p in puffs)
+
+        wide, high = size(-1.0)
+        self.assertGreater(wide, 100.0)
+        self.assertLess(high, 0.45 * wide)
+        later_wide, later_high = size(6.0)
+        self.assertGreater(later_high, 2.0 * high)                      # it climbs
+        self.assertGreater(later_wide, later_high)                      # and stays wider than it is tall
+
     def test_fueling_fog_and_catch_fittings(self):
         """Ram's notes (Dec 30, 2026): the fog covers the site, and the ship's catch points are tiled ramps over a groove."""
         self.assertEqual(self.SRC.count("loading_fog("), 4)             # its definition and the three loading shots

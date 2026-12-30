@@ -363,10 +363,11 @@ def rattle(t, seed=0.0):
 
 class Billows:
     """Steam blown out of both ends of the flame trench, as puffs for flight16_cloud. They leave the mouths one after
-    another, race outward, slow down, swell, and climb, so the banks keep growing taller: past the ship's nose a few
-    seconds after liftoff, one side higher than the other (the Flight 16 webcast from T-3 to T+12)."""
+    another and race out low and wide across the flats, fanning as they go. Only then do they climb, slowly, and most far
+    from the pad, so the banks slope up and away from it, one side higher than the other (Ram, Dec 30, 2026; the
+    Flight 16 webcast from T-3 to T+12)."""
 
-    def __init__(self, place, grade, trench_from=20.0, n=150, seed=17, t_start=-2.8, t_end=9.0, big=1.0):
+    def __init__(self, place, grade, trench_from=20.0, n=230, seed=17, t_start=-2.8, t_end=9.0, big=1.0):
         rnd = random.Random(seed)
         self.place, self.grade, self.start = place, grade, trench_from
         self.puffs = []
@@ -375,10 +376,10 @@ class Billows:
             side = 1 if i % 2 == 0 else -1
             tall = 1.0 if side > 0 else 0.70
             low = (i // 2) % 3 == 2                                            # a third stay low and rush outward
-            self.puffs.append((side, t_start + (t_end - t_start) * f ** 1.7 + rnd.uniform(-0.1, 0.1),
-                               rnd.uniform(14, 70) + (40 if low else 0),
-                               (rnd.uniform(3, 14) if low else rnd.uniform(14, 125)) * tall, rnd.uniform(-1, 1),
-                               rnd.uniform(11, 21) * big, rnd.uniform(0.8, 1.05), i))
+            reach = 25.0 + 150.0 * rnd.random() ** 0.8 + (20.0 if low else 0.0)
+            rise = rnd.uniform(2, 9) if low else (10.0 + 0.62 * reach) * rnd.uniform(0.35, 1.15) * tall
+            self.puffs.append((side, t_start + (t_end - t_start) * f ** 1.7 + rnd.uniform(-0.1, 0.1), reach, rise,
+                               rnd.uniform(-1, 1), rnd.uniform(12, 24) * big, rnd.uniform(0.8, 1.05), i))
         self.wash = [(s * rnd.uniform(20, 46), rnd.uniform(-22, 22), rnd.uniform(-2.2, 2.5), rnd.uniform(8, 14) * big, n + i)
                      for i, s in enumerate((-1, 1) * 9)]
         self.wash += [(rnd.uniform(-30, 30), s * rnd.uniform(28, 40), rnd.uniform(-1.4, 3.5), rnd.uniform(4, 7) * big, n + 18 + i)
@@ -397,11 +398,12 @@ class Billows:
             age = t - born
             if age <= 0.03:
                 continue
-            go, up = 1.0 - math.exp(-age / 0.8), 1.0 - math.exp(-max(0.0, age - 0.2) / 2.0)
+            go, up = 1.0 - math.exp(-age / 1.0), 1.0 - math.exp(-max(0.0, age - 1.2) / 3.6)
             r = 4.0 + size * (1.0 - math.exp(-age / 1.2)) + 0.7 * age
             x = side * (self.start + reach * go + 2.5 * age)
-            wx, wy = self.place((x, across * (3.0 + 17.0 * go)))
-            out.append((wx, wy, self.grade + 0.5 * r + rise * up + (3.0 + 0.035 * rise) * max(0.0, age - 2.5), r * 1.15, r * 1.05, r * squash, i))
+            wx, wy = self.place((x, across * (4.0 + 0.36 * reach * go)))
+            out.append((wx, wy, self.grade + 0.5 * r + rise * up + (2.0 + 0.03 * rise) * max(0.0, age - 4.0), r * 1.2, r * 1.1,
+                        r * squash * (0.6 + 0.4 * up), i))
         return out
 
 
