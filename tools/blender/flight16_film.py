@@ -44,6 +44,7 @@ import flight16_sky as sky  # noqa: E402
 import flight16_exhaust as exhaust  # noqa: E402
 import flight16_plasma as plasma  # noqa: E402
 import flight16_site as site  # noqa: E402
+import flight16_highway as highway  # noqa: E402
 import flight16_fuel as fuel  # noqa: E402
 import flight16_cloud as cloud  # noqa: E402
 
@@ -182,6 +183,7 @@ BOOSTER_ALT = STACK_ALT + [(190, 88), (230, 98), (260, 92), (298, 61.1), (312, 4
 
 # Film: (name, T+ start, T+ end, title for the cut list). Times overlap nothing; the cuts skip the long coasts.
 SHOTS = [
+    ("site_road", -2412.0, -2400.0),     # before loading: along Highway 4, from the air separation unit past Starhopper to the pad
     ("fuel_site", -2165.0, -2050.0),     # loading starts: vapour pours off the farm and rolls over the site
     ("fuel_frost", -2050.0, -270.0),      # frost climbs the booster as the tanks fill
     ("fuel_topping", -268.0, -130.0),    # nearly full: the frosted stack standing in the bank of vapour
@@ -414,7 +416,7 @@ def build_pad2():
 
     objs += build_mount(rot)
 
-    objs += site.build_farms(APRON_Z) + site.build_ground_plan(APRON_Z)
+    objs += site.build_farms(APRON_Z) + site.build_ground_plan(APRON_Z) + highway.build(APRON_Z, TOWER, CROWN_H)
     return objs
 
 
@@ -666,6 +668,12 @@ def pad_cloud(*sources, voxel=1.3, fire=True, density=0.30, near=False):
     return cloud.Cloud("PadCloud", (-210.0, -150.0, APRON_Z - 1.0), (230.0, 150.0, 290.0 if fire else 62.0), voxel, mat, sources)
 
 
+def loading_fog(clear=None, voxel=1.5):
+    """The fog that covers the whole site while propellant loads (Ram, Dec 29, 2026), from the farm out past the pad."""
+    return cloud.FogBank((-345.0, -190.0, APRON_Z - 1.5), (195.0, 200.0, APRON_Z + 102.0), voxel, APRON_Z,
+                         tuple(site.farm_point(100.0, 10.0))[:2], sky.sun_vector(*sky.PAD_SUN), clear=clear)
+
+
 def hull_sheath(k=1.0):
     """Vapour sliding down the loaded booster."""
     sheath = site.Sheath(HULL_R, REST_Z + 1.0, REST_Z + 64.0, k=k)
@@ -872,7 +880,7 @@ def let_go(pad, t):
     site.release(top, (t + 0.15) / 0.9)
 
 
-EXPOSURE = {"stand_lower": 0.5, "stand_touch": 0.0, "stand_away": 0.5, "return_road": 1.4, "return_home": 0.3, "ship_qd": -0.9, "arm_away": -1.2, "fin_steer": -0.2, "flap_steer": -0.3, "booster_rails": 0.4, "ship_rails": 0.4, "fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
+EXPOSURE = {"site_road": 0.35, "stand_lower": 0.5, "stand_touch": 0.0, "stand_away": 0.5, "return_road": 1.4, "return_home": 0.3, "ship_qd": -0.9, "arm_away": -1.2, "fin_steer": -0.2, "flap_steer": -0.3, "booster_rails": 0.4, "ship_rails": 0.4, "fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
             "orbit_burn": -0.1, "ship_orbit": -0.1, "pez_deploy": -0.1, "sat_unfold": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
@@ -1267,18 +1275,36 @@ def _frost_booster(stack):
     return m
 
 
+def shot_site_road():
+    """Before loading starts: down Highway 4 from its turning circle, over the air separation unit, past the farms'
+    black wall and Starhopper, to the stack on the pad."""
+    pad_set(qd=1.0)
+    stack = Stack(booster_len=14.0)
+    stack.show(None, None)
+    m = highway.frame((0, 0), 0)
+    # film s, camera and aim in the farm frame
+    keys = [(0.0, (672.0, 268.0, 74.0), (480.0, 150.0, 34.0)), (4.0, (560.0, 300.0, 74.0), (400.0, 135.0, 30.0)),
+            (8.0, (370.0, 270.0, 62.0), (160.0, 85.0, 40.0)), (12.0, (235.0, 225.0, 44.0), (45.0, 45.0, 58.0))]
+
+    def pose(t):
+        s = film_s("site_road", t)
+        cam, aim = (m @ Vector([glide([(k[0], k[i][j]) for k in keys], s) for j in range(3)]) for i in (1, 2))
+        track(tuple(cam), tuple(aim), 20.0)
+    return pose
+
+
 def shot_fuel_site():
     """Loading starts at T-36 minutes, seen from the drone: vapour rises off the farm and rolls out over the site."""
     pad_set(qd=1.0)
     stack = Stack(booster_len=14.0)
     cold = _frost_booster(stack)
     stack.show(None, None)
-    bank = pad_cloud(site.LoadingBank(APRON_Z).at, fire=False)
+    bank = loading_fog()
 
     def pose(t):
         s = film_s("fuel_site", t)
         k = s / 5.0
-        bank.set(s, 0.10 + 0.95 * k)
+        bank.set(s, 0.12 + 0.88 * k)
         fuel.set_frost(cold, REST_Z, t)
         _noise_w(s, heat=0.0)
         a = math.radians(226.0 + 8.0 * k)
@@ -1299,7 +1325,8 @@ def shot_fuel_frost():
     cold = _frost_booster(stack)
     stack.show(None, None)
     n = (math.cos(math.radians(FUEL_AZ)), math.sin(math.radians(FUEL_AZ)))
-    bank = pad_cloud(site.LoadingBank(APRON_Z, keep=lambda x, y, r: x * n[0] + y * n[1] < -r - 14.0).at, fire=False)    # only behind the stack
+    # Low in front of the stack, so the frost shows, and at its full height behind it.
+    bank = loading_fog(lambda x, y: 1.0 - 0.80 * cloud._step(x * n[0] + y * n[1], -26.0, 4.0))
 
     def pose(t):
         s = film_s("fuel_frost", t)
@@ -1324,7 +1351,7 @@ def shot_fuel_topping():
     stack = Stack(booster_len=14.0)
     stand(stack)
     stack.show(None, None)
-    bank = pad_cloud(site.LoadingBank(APRON_Z).at, fire=False)
+    bank = loading_fog()
     sheath = hull_sheath()
 
     def pose(t):
@@ -2051,7 +2078,7 @@ def _ship_catch(cams):
     return pose
 
 
-SHOT_BUILDERS = {"fuel_site": shot_fuel_site, "fuel_frost": shot_fuel_frost, "fuel_topping": shot_fuel_topping,
+SHOT_BUILDERS = {"site_road": shot_site_road, "fuel_site": shot_fuel_site, "fuel_frost": shot_fuel_frost, "fuel_topping": shot_fuel_topping,
                  "liftoff_wide": shot_liftoff_wide,
                  "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "arm_away": shot_arm_away, "ship_qd": shot_ship_qd, "clear_tower": shot_clear_tower,
                  "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback, "booster_fall": shot_booster_fall, "fin_steer": shot_fin_steer, "booster_glide": shot_booster_glide,
@@ -2067,7 +2094,7 @@ SHOTS_T0 = {name: t0 for name, t0, _ in SHOTS}
 
 def stills(out: Path, res, samples, names, gpu=False, oidn=False):
     """One frame of each named shot at its most telling moment, e.g. for 4K stills. name@T asks for mission time T."""
-    moments = {"fuel_site": -2085.0, "fuel_frost": -1200.0, "fuel_topping": -200.0, "liftoff_wide": -0.3,
+    moments = {"site_road": -2404.0, "fuel_site": -2085.0, "fuel_frost": -1200.0, "fuel_topping": -200.0, "liftoff_wide": -0.3,
                "pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
                "boostback": 173.5, "booster_fall": 337.0, "booster_glide": 364.0, "landing_burn": 381.0, "catch": 386.0, "stand_lower": 405.0, "stand_touch": 414.0, "stand_away": 422.0, "return_road": 433.5, "return_home": 443.0, "orbit_burn": 1559.0, "ship_orbit": 2029.0, "pez_deploy": 2103.0, "sat_unfold": 2137.0,
                "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,

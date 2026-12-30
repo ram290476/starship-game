@@ -826,17 +826,20 @@ APRON = [(-54.0, 104.0), (-54.0, -66.0), (14.0, -60.0), (55.0, -44.0), (66.0, 0.
 
 
 def build_ground_plan(grade, reach=175.0):
-    """Bare ground laid over the square slab wherever the real apron stops, a kerb along the apron's edge, the sign on
-    its west side and the old Starhopper across the road."""
+    """Bare ground laid over the square slab wherever the real apron stops, a kerb along the apron's edge and the
+    sign on its west side."""
     z = grade + 0.12
     bm = bmesh.new()
+    E, N = 1000.0, 620.0
     R, S = 260.0, 520.0                                     # S: south past the wide shot's camera, which would see the edge
     quads = [[(-R, -S), (APRON[1][0], -S), (APRON[0][0], R), (-R, R)],
              [(APRON[1][0], -S), (APRON[2][0], -S), APRON[2], APRON[1]],
              [(APRON[2][0], -S), (APRON[3][0], -S), APRON[3], APRON[2]],
              [(APRON[3][0], -S), (R, -S), (R, -60.0), APRON[3]],
              [APRON[3], (R, -60.0), (R, -34.0), APRON[5], APRON[4]],
-             [(APRON[0][0], APRON[0][1]), (R, APRON[0][1]), (R, R), (APRON[0][0], R)]]
+             [(APRON[0][0], APRON[0][1]), (R, APRON[0][1]), (R, N), (APRON[0][0], N)],
+             [(-900.0, R), (APRON[0][0], R), (APRON[0][0], N), (-900.0, N)], [(-900.0, -S), (-R, -S), (-R, R), (-900.0, R)],
+             [(R, -S), (E, -S), (E, N), (R, N)]]                 # east and north past the road and the air separation unit
     for q in quads:
         bm.faces.new([bm.verts.new((x, y, z)) for x, y in q])
     objs = [put("BareGround", bm, sky.mat_coast())]
@@ -856,13 +859,6 @@ def build_ground_plan(grade, reach=175.0):
     tx.location = (-55.75, 72.0, grade + 2.2)
     bpy.context.collection.objects.link(tx)
     objs.append(tx)
-    h = bmesh.new()                                          # Starhopper: a 9 m barrel on three legs
-    _upright(h, 60.0, 190.0, 4.5, 14.0, grade + 4.0)
-    for i in range(3):
-        a = 2 * math.pi * i / 3
-        tube(h, (60 + 4.3 * math.cos(a), 190 + 4.3 * math.sin(a), grade + 14.0),
-             (60 + 8.0 * math.cos(a), 190 + 8.0 * math.sin(a), grade), 0.7)
-    objs.append(put("Starhopper", h, paint("HopperSteel", (0.42, 0.42, 0.42), 0.4, 0.8), None, True))
     return objs
 
 

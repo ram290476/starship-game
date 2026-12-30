@@ -940,10 +940,11 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
 
 
 NOSE_BLUNT = 1.3                          # m the rounded tip stands below the nose curve's own point (catch views)
-PIN_OUT, PIN_H, PIN_W = 0.28, 0.42, 0.5  # how far each catch pin stands off the hull, its height and width
+PIN_OUT, PIN_H, PIN_W = 0.30, 0.42, 0.90  # how far each catch fitting stands off the hull, its pin's height, its width
+PIN_L = 1.25                            # length of the tiled housing that ramps out over each catch fitting (Ship 39 flap camera)
 SHIP_PIN_Z = 39.6                       # underside of the ship's catch pins above its base
 FWD_FLAP_Z = (42.5, 48.6)               # the forward flaps' root, bottom and top: above the catch pins (Ship 39 front view)
-BLACK_STRIP = (88.0, 118.0, 6.6, 47.0)  # smooth black skin between the tiles and the bare steel: degrees round, bottom, top
+BLACK_STRIP = (88.0, 106.0, 6.6, 47.0)  # smooth black skin between the tiles and the bare steel: degrees round, bottom, top
 
 
 def ogive_r(z, r, h, z_start):
@@ -1128,6 +1129,93 @@ def tile_ship_body(bm, layer, rnd, r, h, z_og, z0):
         v, ring = v1, ring + 1
 
 
+def _curved_tile(bm, layer, rnd, centre, corners, mapf, gap, thick, rings=4, per_side=5):
+    """A tile that follows a curved surface: the same outline as _tile's, its face divided so that it bends."""
+    cu, cv = centre
+    k0 = 1.0 - gap / max(math.hypot(x - cu, y - cv) for x, y in corners)
+    edge = [(a[0] + (b[0] - a[0]) * i / per_side, a[1] + (b[1] - a[1]) * i / per_side)
+            for a, b in zip(corners, corners[1:] + corners[:1]) for i in range(per_side)]
+
+    def put(k, lift):
+        out = []
+        for x, y in edge:
+            p, n = mapf(cu + (x - cu) * k0 * k, cv + (y - cv) * k0 * k)
+            out.append(bm.verts.new(p + n * lift))
+        return out
+    loops = [put(1.0, 0.0), put(1.0, thick * 0.8), put(0.97, thick)] + [put(1 - (j + 1) / rings, thick) for j in range(rings - 1)]
+    p, n = mapf(cu, cv)
+    mid = bm.verts.new(p + n * thick)
+    m = len(edge)
+    faces = [bm.faces.new((a[i], a[(i + 1) % m], b[(i + 1) % m], b[i])) for a, b in zip(loops, loops[1:]) for i in range(m)]
+    faces += [bm.faces.new((loops[-1][i], loops[-1][(i + 1) % m], mid)) for i in range(m)]
+    shade = rnd.random() ** 1.6 * 0.9
+    for f in faces:
+        f[layer] = shade
+        f.smooth = True
+
+
+def catch_fitting(heat, layer, rnd, black, hw, side, radius):
+    """One of the two points the ship hangs from, just under the forward flaps: a tiled housing that ramps smoothly out of
+    the hull toward the tail and ends in a blunt rounded hood, open underneath. The rail bears on the hood's rim, and in
+    the groove behind it sits the steel pin. Shape read off SpaceX's photo from Ship 39's flap camera; one tile there is
+    about 0.3 m across, which gives the size."""
+    z0 = SHIP_PIN_Z
+    half = PIN_W / 2
+
+    def rim(u):                                             # the hood's lower edge, its corners rounded up
+        k = min(1.0, abs(u) / half)
+        return 0.16 * max(0.0, (k - 0.55) / 0.45) ** 2
+
+    def rise(u, v):
+        """Height off the hull at u across, v up from the pin's underside."""
+        k = min(1.0, max(0.0, 1.0 - v / PIN_L))
+        along = min(1.0, k * k * (3 - 2 * k) * 1.12)
+        e = min(1.0, max(0.0, (half - abs(u)) / (0.30 * PIN_W)))
+        return PIN_OUT * along * math.sqrt(max(0.0, 1.0 - (1.0 - e) ** 2.2))
+
+    def at(u, v, lift=0.0):
+        rr = radius(z0 + v)
+        a = u / rr
+        q = rr + 0.03 + rise(u, v) + lift
+        return Vector((q * math.sin(a), side * q * math.cos(a), z0 + v))
+
+    def mapf(u, v):
+        d = 0.02
+        n = (at(u + d, v) - at(u - d, v)).cross(at(u, v + d) - at(u, v - d)).normalized()
+        out = Vector((0.0, side, 0.0))
+        return at(u, v), n if n.dot(out) > 0 else -n
+    nu, nv = 28, 24
+    grid = [[black.verts.new(at(half * (2 * i / nu - 1), rim(half * (2 * i / nu - 1)) + (PIN_L - rim(half * (2 * i / nu - 1))) * j / nv))
+             for i in range(nu + 1)] for j in range(nv + 1)]
+    for a, b in zip(grid, grid[1:]):
+        for i in range(nu):
+            f = (a[i], a[i + 1], b[i + 1], b[i])
+            black.faces.new(f if side < 0 else tuple(reversed(f)))
+    # The underside: a rim 7 cm thick, then the groove running up inside.
+    us = [half * 0.96 * (2 * i / nu - 1) for i in range(nu + 1)]
+
+    def ring(shrink, up):
+        out = []
+        for u in us:
+            v = rim(u)
+            p, base = at(u * shrink, v), radius(z0 + v) + 0.02
+            q = Vector((p.x, side * (base + max(0.0, abs(p.y) - base - (1 - shrink) * half * 0.9)), z0 + v + up))
+            out.append(black.verts.new(q))
+        return out
+    r0, r1, r2 = ring(1.0, 0.0), ring(0.80, 0.0), ring(0.80, 0.34)
+    for a, b in ((r0, r1), (r1, r2)):
+        for i in range(nu):
+            black.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    rr = radius(z0 + 0.2)
+    rod(hw, (-half * 0.62, side * (rr + 0.10), z0 + 0.13), (half * 0.62, side * (rr + 0.10), z0 + 0.13), 0.085, None, 20)
+    for u in (-half * 0.62, 0.0, half * 0.62):
+        box(hw, (u, side * (rr + 0.08), z0 + 0.24), (0.06, 0.20, 0.30))
+    # The hexagons carry on over it, as over the rest of the heat shield.
+    for c, cs in _hex_lattice(-half * 1.5, half * 1.5, -0.1, PIN_L + 0.25, TILE["a"] * 0.92):
+        if all(abs(u) <= half * 1.45 and rim(u) + 0.01 <= v for u, v in cs):
+            _curved_tile(heat, layer, rnd, c, cs, mapf, TILE["gap"], 0.030)
+
+
 def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
     """The ship. fwd_fold_deg folds the forward flaps back toward the leeward side about their hinges (0 = spread),
     as they are stowed for the tower catch."""
@@ -1182,9 +1270,21 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
             for k in range(cols):
                 black.faces.new((lo[k], lo[k + 1], hi[k + 1], hi[k]))
 
-    body = [(bz0, 0.15), (bz0 + 2.4, 1.0), (z_og, 1.0)] + [(z_og + (bz1 - z_og) * k / 30, 1.0) for k in range(1, 31)]
-    skin(b0, b1, body, 12)
-    skin(-b0, -b1, body, 12)
+    # Its edge steps out round the catch fitting to about 130 degrees, then runs back in to the forward flap's root
+    # (Flight 15 ship catch seen from the tower's top, and Ship 39's flap camera).
+    shoulder = [(SHIP_PIN_Z - 2.15, b1), (SHIP_PIN_Z - 1.75, 130.0), (SHIP_PIN_Z + 1.0, 130.0), (SHIP_PIN_Z + 1.9, 124.0),
+                (FWD_FLAP_Z[0] + 0.4, 114.0), (bz1, 114.0)]
+
+    def edge(z):
+        for (z0_, a0_), (z1_, a1_) in zip(shoulder, shoulder[1:]):
+            if z <= z1_:
+                return a0_ + (a1_ - a0_) * max(0.0, z - z0_) / (z1_ - z0_)
+        return shoulder[-1][1]
+    zs_ = sorted({z_og + (bz1 - z_og) * k / 60 for k in range(1, 61)} | {z for z, _ in shoulder})
+    body = [(bz0, 0.15 * (b1 - b0)), (bz0 + 2.4, b1 - b0), (z_og, b1 - b0)] + [(z, edge(z) - b0) for z in zs_ if z > z_og]
+    body = [(z, w / (130.0 - b0)) for z, w in body]
+    skin(b0, 130.0, body, 20)
+    skin(-b0, -130.0, body, 20)
     tip = [bz1 + (h - 0.03 - bz1) * (1 - (1 - k / 40) ** 2) for k in range(41)]
     skin(b0, 360.0 - b0, [(z, 1.0) for z in tip], 72)
     # Flaps, each a thick plate: tiled on its windward face, black skin on its leeward face (Flight 15 photos). Shapes measured on
@@ -1252,10 +1352,7 @@ def build_ship(name="Starship", base=(0, 0, 0), yaw=0.0, fwd_fold_deg=0.0):
             prism(flaps[-2][5], [[Vector((-0.44 if q else -0.2, s * y, z + dz)) - h_aft for y, dz in
                            ((hinge_r + 0.05, -0.25), (hinge_r + 1.1, -0.1), (hinge_r + 1.1, 0.1), (hinge_r + 0.05, 0.25))]
                           for q in (0, 1)])
-        # Catch pins: small nubs just under the forward flaps, standing about a quarter of a metre off the hull
-        # (measured against the 9 m hull in SpaceX's close-ups). The ship hangs from their undersides.
-        rp = ogive_r(SHIP_PIN_Z + PIN_H / 2, r, h, z_og)
-        box(hw, (0.0, s * (rp + PIN_OUT / 2 - 0.1), SHIP_PIN_Z + PIN_H / 2), (PIN_W, PIN_OUT + 0.2, PIN_H))
+        catch_fitting(heat, shade, rnd, black, hw, s, lambda z: ogive_r(z, r, h, z_og))
     # Raceway: the conduit running up the leeward side, and the payload door, as in the teardown.
     a_rw = math.radians(-145.0)
     box(steel, (math.cos(a_rw) * (r + 0.18), math.sin(a_rw) * (r + 0.18), (3.0 + z_og) / 2),

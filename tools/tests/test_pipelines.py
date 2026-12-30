@@ -1859,7 +1859,7 @@ class TestFlight16Film(unittest.TestCase):
         shots = ns["SHOTS"]
         names = [x[0] for x in shots]
         # The site from a drone, the pad from the flats, the water from above and below, then the clamps letting go.
-        self.assertEqual(names[:13], ["fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge",
+        self.assertEqual(names[:14], ["site_road", "fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge",
                                       "liftoff_wide", "ship_qd", "release", "rise_below", "arm_away", "clear_tower"])
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         # Ram (Dec 25): the booster slides down through the atmosphere before its landing burn.
@@ -1921,9 +1921,8 @@ class TestFlight16Film(unittest.TestCase):
             self.assertEqual(hs, sorted(hs))                            # a fuller tank stands higher
             self.assertLessEqual(hs[-1], outer[-1][1] + 1e-6)
         ns = self._ns()
-        first = ns["SHOTS"][0]
-        self.assertEqual(first[0], "fuel_site")
-        self.assertLess(ns["SHOTS"][2][2], ns["T_DELUGE"])              # loaded before the water starts
+        self.assertEqual([s[0] for s in ns["SHOTS"][1:4]], ["fuel_site", "fuel_frost", "fuel_topping"])
+        self.assertLess(ns["SHOTS"][3][2], ns["T_DELUGE"])              # loaded before the water starts
         self.assertNotIn("see_through", self.SRC)                       # the vehicles stay solid: the panel shows the fill
         for name in ns["FUEL_SHOTS"]:
             self.assertGreater(ns["PACE"][name], 10.0)                  # half an hour of loading, sped up
@@ -1937,6 +1936,35 @@ class TestFlight16Film(unittest.TestCase):
         out = ff.overlay(frame, {"t": -900.0, "fuel": fuel.fill(-900)})
         self.assertNotEqual(out.getpixel((40, 300)), (120, 120, 120))   # the panel stands on the left
         self.assertEqual(out.getpixel((700, 500)), (120, 120, 120))     # and leaves the rest of the picture alone
+
+    def test_far_side_of_highway_4(self):
+        """Ram's notes (Dec 30, 2026): the road, Starhopper, the air separation unit and the walls, off RGV's plan."""
+        import ast
+        import math as mt
+        src = (REPO / "tools/blender/flight16_highway.py").read_text(encoding="utf-8")
+        ns = {"math": mt}
+        for node in ast.parse(src).body:
+            if isinstance(node, ast.Assign) or (isinstance(node, ast.FunctionDef) and node.name == "along"):
+                exec(compile(ast.Module([node], []), "highway", "exec"), ns)
+        along, wall, road = ns["along"], ns["WALL"], ns["ROAD"]
+        for x in range(-90, 430, 20):                                   # the wall stays clear of the asphalt
+            self.assertGreater(along(road, x) - along(wall, x), ns["ROAD_HALF"] + 2.0)
+        hx, hy = ns["HOPPER"]
+        self.assertGreater(hy - along(road, hx), ns["ROAD_HALF"] + 9.0)  # Starhopper is across the road
+        self.assertGreater(ns["ASU_AT"][1], along(road, ns["ASU_AT"][0]) + 20.0)
+        self.assertAlmostEqual(ns["COLD_BOX_H"], 159 * 0.3048, delta=0.3)
+        film = self.SRC
+        self.assertIn("highway.build(APRON_Z, TOWER, CROWN_H)", film)
+
+    def test_fueling_fog_and_catch_fittings(self):
+        """Ram's notes (Dec 30, 2026): the fog covers the site, and the ship's catch points are tiled ramps over a groove."""
+        self.assertEqual(self.SRC.count("loading_fog("), 4)             # its definition and the three loading shots
+        cloud = (REPO / "tools/blender/flight16_cloud.py").read_text(encoding="utf-8")
+        for part in ("class FogBank", "def fog_shape", "def light(self, dens)", "crease"):
+            self.assertIn(part, cloud)
+        scene = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
+        for part in ("def catch_fitting(", "def _curved_tile("):
+            self.assertIn(part, scene)
 
     def test_launch_site_follows_the_pad_2_video(self):
         """Ram's Pad 2 video (Dec 25, 2026): tower corner-on, clamps and disconnects that let go, farms, real deluge."""

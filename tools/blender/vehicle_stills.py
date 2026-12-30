@@ -32,6 +32,9 @@ views = {
   "nose_tip": ("ship", (6.6, -3.2, 50.6), (0.6, 0.0, 49.0), 45.0),
   "aft_flap_tiles": ("ship", (7.8, -6.0, 10.0), (0.2, -6.0, 9.2), 30.0),
   "fwd_flap_tiles": ("ship", (5.8, -7.4, 41.5), (-1.7, -4.7, 40.0), 40.0),
+  "catch_fitting": ("ship", (3.6, -9.6, 42.6), (0.0, -4.6, 39.9), 38.0),
+  "catch_fitting_below": ("ship", (-2.2, -7.4, 37.4), (0.0, -4.7, 39.9), 38.0),
+  "catch_fitting_lee": ("ship", (-14.0, -10.0, 49.0), (-1.0, -3.6, 39.5), 48.0),
   "tiles_windward": ("ship", (30.0, -6.0, 14.0), (0.0, 0.0, 16.0), 32.0),
 }
 names = sys.argv[sys.argv.index("--") + 2].split(",") if len(sys.argv) > sys.argv.index("--") + 2 else list(views)

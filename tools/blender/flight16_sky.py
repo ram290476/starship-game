@@ -40,8 +40,8 @@ RE = 6.371e6                          # Earth radius, m
 SCALE_H = 7500.0                      # sky brightness scale height, m (film assumption)
 LIMB_BRIGHT_M = 8000.0                # the bright, white-blue lowest air at the limb
 LIMB_BAND_M = 25000.0                 # the deeper blue band above it
-SHORE_X = 450.0                       # beach east of the pad, m (ASSUMED)
-ROAD_Y = 128.0                         # Highway 4, just behind the tower and the farms ("Critical Path", 69 s)
+SHORE_X = 760.0                       # beach east of the pad, m, about 300 m past the road's turning circle (estimate)
+ROAD_Y, ROAD_SLOPE = 142.0, -0.196     # Highway 4 west of the modelled stretch (flight16_highway): y at x = 0, and its slope
 GULF_COAST_X = -80000.0               # Texas/Mexico coast seen behind the climb, m (ASSUMED: ~80 km uprange)
 # The sun over Starbase (26.0 N, 97.2 W) at the real times, as (elevation, azimuth from east counter-clockwise):
 PAD_SUN = (26.0, 227.0)               # launch and booster catch: Dec 21, 2026, 3:14 pm CST, in the south-west
@@ -415,7 +415,8 @@ def mat_coast():
     xyz = g.node("ShaderNodeSeparateXYZ", Vector=pos)
     x, y = xyz.outputs["X"], xyz.outputs["Y"]
     yv = g.node("ShaderNodeCombineXYZ", Y=y)
-    shore = g.math("ADD", SHORE_X, g.math("MULTIPLY", g.math("SUBTRACT", g.noise(yv.outputs[0], 0.00025, 4, 0.5), 0.5), 500.0))
+    shore = g.math("ADD", SHORE_X, g.math("MULTIPLY", g.math("SUBTRACT", g.noise(yv.outputs[0], 0.00025, 4, 0.5), 0.5),
+                                                  g.smooth(g.math("ABSOLUTE", y), 500.0, 4000.0, 0.0, 500.0)))   # straight by the site
     dx = g.math("SUBTRACT", x, shore)                                     # metres east of the waterline
     ocean = g.smooth(dx, -1.5, 1.5)
     # Land: salt flats and marsh, broken by lagoons and tidal pools inland.
@@ -433,8 +434,8 @@ def mat_coast():
     land = g.mix(tidal, land, (0.30, 0.25, 0.20))
     land = g.mix(lagoon, land, (0.05, 0.10, 0.10))
     # Highway 4 to the beach.
-    road = g.math("MULTIPLY", g.smooth(g.math("ABSOLUTE", g.math("SUBTRACT", y, ROAD_Y)), 6.0, 4.0),
-                  g.smooth(dx, -60.0, -80.0))
+    road = g.math("MULTIPLY", g.smooth(g.math("ABSOLUTE", g.math("SUBTRACT", y, g.math("ADD", ROAD_Y, g.math("MULTIPLY", x, ROAD_SLOPE)))), 6.0, 4.0),
+                  g.smooth(x, -1400.0, -1410.0))
     land = g.mix(road, land, (0.07, 0.07, 0.07))
     # Dunes and the beach.
     land = g.mix(g.smooth(dx, -180.0, -120.0), land, (0.36, 0.34, 0.24))
