@@ -73,7 +73,7 @@ def _fan(bm, pts, z):
     bm.faces.new([bm.verts.new((x, y, z)) for x, y in pts])
 
 
-def mat_dirt(name, c, spots, scale=0.12, rough=0.95):
+def mat_dirt(name, c, spots, scale=0.12, rough=0.95, bump=0.0):
     m = bpy.data.materials.get(name)
     if m:
         return m
@@ -86,6 +86,10 @@ def mat_dirt(name, c, spots, scale=0.12, rough=0.95):
     fine = g.smooth(g.noise(p, scale * 11, 5.0, 0.7), 0.3, 0.7, 0.88, 1.08)
     b = g.node("ShaderNodeBsdfPrincipled", Roughness=rough)
     g.put(b.inputs["Base Color"], g.scale_rgb(g.mix(k, c, spots), fine))
+    if bump:                                                    # hummocks, drawn in the shading only
+        n = g.node("ShaderNodeBump", Strength=bump, Distance=1.2)
+        g.put(n.inputs["Height"], g.noise(p, 0.16, 6.0, 0.62))
+        g.nt.links.new(n.outputs["Normal"], b.inputs["Normal"])
     g.nt.links.new(b.outputs[0], g.node("ShaderNodeOutputMaterial").inputs["Surface"])
     return m
 
@@ -219,7 +223,7 @@ def build_hopper(g):
     ss.lathe(skin, [(0.05, z0), (3.6, z0), (r, z0 + 0.5), (r, z1), (4.25, z1 + 0.9), (3.4, z1 + 1.7), (1.8, z1 + 2.2), (0.05, z1 + 2.35)],
              (0, 0, 0), 48)
     for i in range(7):                                          # weld lines round the barrel
-        ss.lathe(dark, [(r + 0.015, z0 + 1.6 * i + 0.9), (r + 0.03, z0 + 1.6 * i + 0.96), (r + 0.015, z0 + 1.6 * i + 1.02)], (0, 0, 0), 48)
+        ss.lathe(dark, [(r + 0.015, z0 + 1.6 * i + 0.9), (r + 0.03, z0 + 1.6 * i + 0.915), (r + 0.015, z0 + 1.6 * i + 0.93)], (0, 0, 0), 48)
     for i in range(3):
         a = 2 * math.pi * i / 3
         d, s = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
@@ -470,37 +474,61 @@ def build_asu(g):
     return objs
 
 
-def build_scrub(g, n=15000):
-    """Low salt scrub on the dunes round the air separation unit, thinner over the flats by the road."""
+def _bush(name, seed, mat):
+    """One low salt shrub, about 1 m across: a dark core under a shell of small upturned leaves."""
+    rnd, bm = random.Random(seed), bmesh.new()
+    blobs = [(rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), rnd.uniform(0.20, 0.34)) for _ in range(4)]
+    for x, y, r in blobs:
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r * 0.86, matrix=Matrix.Translation((x, y, r * 0.35)))
+        for _ in range(110):
+            a, z = rnd.uniform(0, 2 * math.pi), rnd.uniform(-0.25, 1.0)
+            q = math.sqrt(1 - z * z)
+            n = Vector((q * math.cos(a), q * math.sin(a), z))
+            c = Vector((x, y, r * 0.35)) + n * r * rnd.uniform(0.85, 1.25)
+            t = n.cross(Vector((rnd.random(), rnd.random(), 0.2))).normalized() * rnd.uniform(0.03, 0.06)
+            tip = (n + Vector((rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), 0.5))).normalized() * rnd.uniform(0.06, 0.14)
+            bm.faces.new([bm.verts.new(v) for v in (c - t, c + t, c + tip)])
+    return ss.new_obj(name, bm, mat, smooth=False)
+
+
+def build_scrub(g, n=26000, kinds=6):
+    """Low salt scrub on the dunes round the air separation unit, thinner over the flats by the road. Six shrubs, each
+    copied onto the faces of a hidden mesh, so thousands of them cost little."""
     rnd, m = random.Random(12), frame((0, 0), 0)
-    bm, spots = bmesh.new(), 0
     u, v = Vector((math.cos(ASU_YAW), math.sin(ASU_YAW))), Vector((-math.sin(ASU_YAW), math.cos(ASU_YAW)))
-    seed = bmesh.new()
-    bmesh.ops.create_icosphere(seed, subdivisions=1, radius=1.0)
-    seed.verts.index_update()
-    base = [q.co.copy() for q in seed.verts]
-    faces = [[q.index for q in f.verts] for f in seed.faces]
+    dune = bmesh.new()                                          # darker, patchy ground under the thick scrub
+    _strip(dune, [(150.0, 111.2)] + [p for p in ROAD if p[0] >= 318.0], 21.0, 235.0, g + 0.14, 5.0, 2.0)
+    _strip(dune, [(505.0, 113.5)] + [p for p in ROAD if p[0] >= 560.0], -230.0, -10.5, g + 0.14, 5.0, 2.0)
+    objs = [put("Dunes", dune, mat_dirt("DuneGround", (0.27, 0.225, 0.165), (0.115, 0.108, 0.068), 0.10, bump=0.6), m)]
+    seats, spots = [bmesh.new() for _ in range(kinds)], 0
     while spots < n:
-        x = rnd.triangular(130.0, 760.0, 520.0)
-        y = along(ROAD, x) + rnd.choice((1, 1, 1, -1)) * rnd.uniform(24.0, 210.0)
-        if y < along(ROAD, x) and x < 505.0:
+        x = rnd.triangular(130.0, 768.0, 540.0)
+        y = along(ROAD, x) + rnd.choice((1, 1, 1, -1)) * rnd.uniform(24.0, 225.0)
+        if y < along(ROAD, x) and x < 512.0:
+            continue
+        clump = math.sin(x / 7.3 + 2 * math.sin(y / 11.0)) + math.sin(y / 6.1 + 2 * math.sin(x / 13.0))
+        if rnd.random() > 0.45 + 0.33 * clump:                   # they grow in drifts with bare sand between
             continue
         d = Vector((x - ASU_AT[0], y - ASU_AT[1]))
         a, b = d.dot(u), d.dot(v)
-        if (-15 < a < 80 and -33 < b < 59) or (-79 < a < 14 and -32 < b < -3) or math.hypot(x - ROUND[0], y - ROUND[1]) < 30:
+        if (-15 < a < 81 and -33 < b < 60) or (-79 < a < 14 and -32 < b < -3) or math.hypot(x - ROUND[0], y - ROUND[1]) < 30:
             continue
-        r = (0.25 + 0.95 * rnd.random() ** 2.5) * (1.0 if x > 330 else 0.6)
-        s = [bm.verts.new((x + c.x * r * rnd.uniform(0.8, 1.5), y + c.y * r * rnd.uniform(0.8, 1.5), g + 0.1 + max(-0.1, c.z) * r * rnd.uniform(0.35, 0.8)))
-             for c in base]
-        for f in faces:
-            bm.faces.new([s[i] for i in f])
+        r = (0.45 + 1.5 * rnd.random() ** 2.5) * (1.0 if x > 330 else 0.6)
+        q = rnd.uniform(0, 2 * math.pi)
+        bm = seats[rnd.randrange(kinds)]                         # a square face of side r seats a shrub r across
+        bm.faces.new([bm.verts.new((x + 0.7071 * r * math.cos(q + k * math.pi / 2), y + 0.7071 * r * math.sin(q + k * math.pi / 2), g + 0.12))
+                      for k in range(4)])
         spots += 1
-    seed.free()
-    dune = bmesh.new()                                          # darker, patchy ground under the thick scrub
-    _strip(dune, [(330.0, 262.0), (470.0, 275.0), (640.0, 262.0), (740.0, 235.0)], -118.0, 95.0, g + 0.14, 5.0, 7.0)
-    _strip(dune, [(520.0, 30.0), (640.0, 20.0), (750.0, 0.0)], -90.0, 58.0, g + 0.14, 5.0, 6.0)
-    put("Dunes", dune, mat_dirt("DuneGround", (0.245, 0.205, 0.150), (0.105, 0.100, 0.062), 0.10), m)
-    return [put("Scrub", bm, mat_dirt("Scrub", (0.060, 0.072, 0.030), (0.115, 0.098, 0.055), 0.25), m)]
+    leaf = [mat_dirt(f"Scrub{i}", a, b, 0.5) for i, (a, b) in enumerate((((0.115, 0.140, 0.055), (0.19, 0.18, 0.09)),
+                                                                        ((0.16, 0.15, 0.08), (0.27, 0.22, 0.14))))]
+    for i, bm in enumerate(seats):
+        host = put(f"ScrubSeats{i}", bm, leaf[0], m)
+        host.instance_type, host.use_instance_faces_scale = "FACES", True
+        host.show_instancer_for_render = host.show_instancer_for_viewport = False
+        bush = _bush(f"Shrub{i}", 40 + i, leaf[i % 2])
+        bush.parent = host
+        objs += [host, bush]
+    return objs
 
 
 def build_pad1(g, tower, crown_h):
