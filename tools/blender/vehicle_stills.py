@@ -34,6 +34,7 @@ views = {
   "fwd_flap_tiles": ("ship", (5.8, -7.4, 41.5), (-1.7, -4.7, 40.0), 40.0),
   "catch_fitting": ("ship", (3.6, -9.6, 42.6), (0.0, -4.6, 39.9), 38.0),
   "catch_fitting_below": ("ship", (-2.2, -7.4, 37.4), (0.0, -4.7, 39.9), 38.0),
+  "catch_fitting_flapcam": ("ship", (0.5, -5.05, 42.9), (0.15, -4.95, 39.6), 34.0),   # as Ship 42 saw its own landing on the rails
   "catch_fitting_lee": ("ship", (-14.0, -10.0, 49.0), (-1.0, -3.6, 39.5), 48.0),
   "tiles_windward": ("ship", (30.0, -6.0, 14.0), (0.0, 0.0, 16.0), 32.0),
 }

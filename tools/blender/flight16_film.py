@@ -47,6 +47,7 @@ import flight16_site as site  # noqa: E402
 import flight16_highway as highway  # noqa: E402
 import flight16_fuel as fuel  # noqa: E402
 import flight16_cloud as cloud  # noqa: E402
+import flight16_air as air  # noqa: E402
 
 MOUNT_H = ss.MOUNT_H
 # Pad 2: the tower stands closer to the mount than Pad 1's, so its chopsticks are about 10 m shorter (NSF, Aug 2025).
@@ -203,6 +204,7 @@ SHOTS = [
     ("boostback", 172.0, 175.5),    # the booster turns back on 13 engines
     ("booster_fall", 334.0, 340.0),  # engines off, sliding tail first into the atmosphere, the coast coming up below
     ("fin_steer", 342.0, 348.0),    # close on the grid fins, twisting one against the other to steer the fall
+    ("fin_air", 349.0, 356.0),      # right beside one fin: air rushing up through its holes and swinging as it turns
     ("booster_glide", 357.0, 368.5),  # tracked from the ground: leaning on the air, vapour tearing off, then 13 engines light
     ("landing_burn", 377.0, 381.5), # above the tower: 13 engines, then 5
     ("catch", 382.0, 386.0),        # booster into the chopsticks as they close
@@ -880,7 +882,7 @@ def let_go(pad, t):
     site.release(top, (t + 0.15) / 0.9)
 
 
-EXPOSURE = {"site_road": 0.35, "stand_lower": 0.5, "stand_touch": 0.0, "stand_away": 0.5, "return_road": 1.4, "return_home": 0.3, "ship_qd": -0.9, "arm_away": -1.2, "fin_steer": -0.2, "flap_steer": -0.3, "booster_rails": 0.4, "ship_rails": 0.4, "fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
+EXPOSURE = {"site_road": 0.35, "stand_lower": 0.5, "stand_touch": 0.0, "stand_away": 0.5, "return_road": 1.4, "return_home": 0.3, "ship_qd": -0.9, "arm_away": -1.2, "fin_steer": -0.2, "fin_air": -0.2, "flap_steer": -0.3, "booster_rails": 0.4, "ship_rails": 0.4, "fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
             "orbit_burn": -0.1, "ship_orbit": -0.1, "pez_deploy": -0.1, "sat_unfold": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
@@ -924,7 +926,7 @@ def use_gpu(sc):
 
 
 CLOUDY = ("fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge", "liftoff_wide", "ship_qd", "release", "arm_away",
-          "rise_below", "clear_tower", "booster_glide")            # shots with a voxel cloud in them
+          "rise_below", "clear_tower", "fin_air", "booster_glide")            # shots with a voxel cloud in them
 
 
 NIGHT_SITE = tuple(CAPTIONS)     # the rollout film's night sets: many lamps, so its bounce settings and light tree
@@ -941,6 +943,12 @@ def march_clouds(sc):
     ss.setp(sc, "volume_step_rate", 10.0)
     ss.setp(sc, "volume_max_steps", 96)
     sc.volume_bounces = 0
+
+
+def march_air(sc):
+    """Close to the camera the jets through the grid fin are finer than a pad-sized cloud's marching steps."""
+    ss.setp(sc, "volume_step_rate", 2.0)
+    ss.setp(sc, "volume_max_steps", 320)
 
 
 def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1):
@@ -1563,6 +1571,37 @@ def shot_fin_steer():
     return pose
 
 
+def shot_fin_air():
+    """Close beside the middle grid fin, 12 km up (Ram, Dec 30): first edge on, then rising to look down on its lattice.
+    The air rushes up through the holes, one jet from each, and swings aside as the fin turns to steer."""
+    high_world(12000, coast_x=-3500.0)
+    stack, pivot, hide = _lone_booster(sea_level=False, booster_len=20.0)
+    scorched(stack)
+    t0 = SHOTS_T0["fin_air"]
+    zf = BOOSTER_H / 2 - FIN_DOWN
+    vapour = air.mat_air()
+    jets = [air.FinAir(f"FinAir{i}", a, zf, HULL_R, ss.GRID_FIN, vapour, 0.07 if i == 1 else 0.14, 11.0, pivot, 40 * i)
+            for i, a in enumerate(FIN_ANGLES_DEG)]
+
+    def pose(t):
+        s = t - t0
+        a, m, b = fin_twist(s - 0.35, 1.3)
+        pivot.rotation_euler = (math.radians(20.0 + 0.10 * (a - b) / 2), math.radians(14.0 + 0.10 * m), math.radians(0.10 * (a + b)))
+        stack.show(None, None)
+        hide()
+        turns = fin_twist(s, 1.5)
+        ss.set_fins(stack.booster_root, turns)
+        for j, deg in zip(jets, turns):
+            j.set(s, deg)
+        sky.fly_over(-280.0 * s)
+        k = min(1.0, max(0.0, (s - 1.5) / 4.5))
+        k = k * k * (3 - 2 * k)
+        frame = pivot.rotation_euler.to_matrix()
+        track(tuple(frame @ Vector((-8.6 + 2.2 * k, -12.4 - 1.0 * k, zf + 0.5 + 6.2 * k))),
+              tuple(frame @ Vector((0.1, -7.0, zf + 0.9 - 0.3 * k))), 26.0)
+    return pose
+
+
 def shot_booster_glide():
     """T+5:57 on the webcast, a tracking camera on the ground: the dark engine end fills the view as the booster slides
     down through the deep blue, vapour starts tearing off its side, it swings upright and 13 engines light."""
@@ -2047,10 +2086,11 @@ def shot_ship_catch():
 
 def shot_ship_rails():
     """Close by one arm's free end: the catch pin under the forward flap touches down on the landing rail, and the rail
-    sinks on its cylinders and holds."""
+    sinks on its cylinders and holds. As near as Ship 42's own flap camera had it: the tip of the wedge comes down on the
+    rail's flat top."""
     def cams(t):
         k = film_s("ship_rails", t) / 5.5
-        return (13.0 - 0.6 * k, -14.5 + 0.8 * k, ARM_Z + 7.6), (5.2, 0.2, ARM_Z + 5.8), 32.0
+        return (8.9 - 0.5 * k, -4.6 + 0.3 * k, ARM_Z + 8.3), (4.7, 0.2, ARM_Z + 5.9), 32.0
     return _ship_catch(cams)
 
 
@@ -2081,7 +2121,7 @@ def _ship_catch(cams):
 SHOT_BUILDERS = {"site_road": shot_site_road, "fuel_site": shot_fuel_site, "fuel_frost": shot_fuel_frost, "fuel_topping": shot_fuel_topping,
                  "liftoff_wide": shot_liftoff_wide,
                  "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "arm_away": shot_arm_away, "ship_qd": shot_ship_qd, "clear_tower": shot_clear_tower,
-                 "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback, "booster_fall": shot_booster_fall, "fin_steer": shot_fin_steer, "booster_glide": shot_booster_glide,
+                 "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback, "booster_fall": shot_booster_fall, "fin_steer": shot_fin_steer, "fin_air": shot_fin_air, "booster_glide": shot_booster_glide,
                  "landing_burn": shot_landing_burn, "catch": shot_catch, "booster_rails": shot_booster_rails, "ship_orbit": shot_ship_orbit,
                  "stand_lower": shot_stand_lower, "stand_touch": shot_stand_touch, "stand_away": shot_stand_away,
                  "return_road": shot_return_road, "return_home": shot_return_home,
@@ -2098,7 +2138,7 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
                "pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
                "boostback": 173.5, "booster_fall": 337.0, "booster_glide": 364.0, "landing_burn": 381.0, "catch": 386.0, "stand_lower": 405.0, "stand_touch": 414.0, "stand_away": 422.0, "return_road": 433.5, "return_home": 443.0, "orbit_burn": 1559.0, "ship_orbit": 2029.0, "pez_deploy": 2103.0, "sat_unfold": 2137.0,
                "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,
-               "ship_landing": 81076.5, "ship_catch": 81083.5, "ship_qd": -0.4, "arm_away": 5.0, "fin_steer": 344.0,
+               "ship_landing": 81076.5, "ship_catch": 81083.5, "ship_qd": -0.4, "arm_away": 5.0, "fin_steer": 344.0, "fin_air": 352.5,
                "booster_rails": 387.0, "flap_steer": 81013.0, "ship_rails": 81083.0}
     out.mkdir(parents=True, exist_ok=True)
     built = None
@@ -2113,6 +2153,8 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
         ss.setp(bpy.context.scene.cycles, "volume_step_rate", 6.0)
         if name in CLOUDY:
             march_clouds(bpy.context.scene.cycles)
+        if name == "fin_air":
+            march_air(bpy.context.scene.cycles)
         if name in NIGHT_SITE:
             night_site(bpy.context.scene.cycles)
         if oidn:

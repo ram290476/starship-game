@@ -1864,7 +1864,7 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
         # Ram (Dec 25): the booster slides down through the atmosphere before its landing burn.
         self.assertEqual(names[names.index("boostback") + 1:names.index("catch")],
-                         ["booster_fall", "fin_steer", "booster_glide", "landing_burn"])
+                         ["booster_fall", "fin_steer", "fin_air", "booster_glide", "landing_burn"])
         # Ram (Dec 26): after the booster catch the ship burns into orbit, then opens its door and deploys.
         self.assertEqual(names[names.index("catch") + 1:names.index("deorbit_burn")], ["booster_rails", "stand_lower", "stand_touch", "stand_away", "return_road",
                                                                                           "return_home", "orbit_burn", "ship_orbit", "pez_deploy", "sat_unfold"])
@@ -1965,6 +1965,40 @@ class TestFlight16Film(unittest.TestCase):
         scene = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
         for part in ("def catch_fitting(", "def _curved_tile("):
             self.assertIn(part, scene)
+
+    def test_air_rushes_through_the_grid_fin(self):
+        """Ram's note (Dec 30, 2026): close up, the air comes through the fin's holes and swings aside as the fin turns."""
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy not installed")
+        import importlib.util
+        import sys
+        folder = str(REPO / "tools/blender")
+        sys.path.insert(0, folder)
+        try:
+            spec = importlib.util.spec_from_file_location("fin_air", REPO / "tools/blender/flight16_air.py")
+            air = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(air)
+        finally:
+            sys.path.remove(folder)
+        scene = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
+        fin = eval(re.search(r"^GRID_FIN = (dict\(.*?\)|\{.*?\})", scene, re.M | re.S).group(1))
+        u, v = np.meshgrid(np.arange(-0.4, fin["span"] + 1.2, 0.05), np.arange(-fin["w"] / 2 - 2.0, fin["w"] / 2 + 2.0, 0.05), indexing="ij")
+
+        def layer(h, deg):
+            return sum(air.air(u, v, np.full_like(u, h), s, deg, fin) for s in np.arange(0.0, 2.0, 0.1))
+
+        near = layer(0.6, 0.0)
+        pitch, mid = fin["cell"] / math.sqrt(2.0), (0.30 + fin["span"]) / 2
+        a, b = (u - v - mid) / pitch, (u + v - mid) / pitch
+        off = np.maximum(np.abs(a - np.floor(a) - 0.5), np.abs(b - np.floor(b) - 0.5))
+        lattice = (u > 1.0) & (u < fin["span"] - 1.0) & (np.abs(v) < fin["w"] / 4)
+        self.assertGreater(near[lattice & (off < 0.15)].mean(), 4 * near[lattice & (off > 0.42)].mean())  # holes, not webs
+        self.assertLess(layer(3.0, 0.0)[np.abs(v) > fin["w"] / 2 + 1.0].max(), 0.2)
+        across = [float((layer(3.0, d) * v).sum() / layer(3.0, d).sum()) for d in (-14.0, 14.0)]
+        self.assertGreater(across[0], 0.2)                              # thrown one way, then the other
+        self.assertLess(across[1], -0.2)
 
     def test_launch_site_follows_the_pad_2_video(self):
         """Ram's Pad 2 video (Dec 25, 2026): tower corner-on, clamps and disconnects that let go, farms, real deluge."""

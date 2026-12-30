@@ -940,8 +940,8 @@ def build_booster(name="SuperHeavy", base=(0, 0, 0), firing=False, fin_angles_de
 
 
 NOSE_BLUNT = 1.3                          # m the rounded tip stands below the nose curve's own point (catch views)
-PIN_OUT, PIN_H, PIN_W = 0.30, 0.42, 0.90  # how far each catch fitting stands off the hull, its pin's height, its width
-PIN_L = 1.25                            # length of the tiled housing that ramps out over each catch fitting (Ship 39 flap camera)
+PIN_OUT, PIN_H, PIN_W = 0.40, 0.42, 1.43  # how far each catch fitting reaches past the full-width hull below it, its pin's height, its width
+PIN_L = 1.40                            # length of the tiled housing that ramps out over each catch fitting (Ship 39 flap camera)
 SHIP_PIN_Z = 39.6                       # underside of the ship's catch pins above its base
 FWD_FLAP_Z = (42.5, 48.6)               # the forward flaps' root, bottom and top: above the catch pins (Ship 39 front view)
 BLACK_STRIP = (88.0, 106.0, 6.6, 47.0)  # smooth black skin between the tiles and the bare steel: degrees round, bottom, top
@@ -1156,22 +1156,38 @@ def _curved_tile(bm, layer, rnd, centre, corners, mapf, gap, thick, rings=4, per
 
 def catch_fitting(heat, layer, rnd, black, hw, side, radius):
     """One of the two points the ship hangs from, just under the forward flaps: a tiled housing that ramps smoothly out of
-    the hull toward the tail and ends in a blunt rounded hood, open underneath. The rail bears on the hood's rim, and in
-    the groove behind it sits the steel pin. Shape read off SpaceX's photo from Ship 39's flap camera; one tile there is
-    about 0.3 m across, which gives the size."""
+    the hull toward the tail and ends in a hood, open underneath. Seen from above, the hood is a lopsided wedge with a
+    blunt tip: its leeward flank is short and steep, its windward flank long and shallow. The rail bears on the hood's rim,
+    and in the groove behind it sits the steel pin. The ramp is read off SpaceX's photo from Ship 39's flap camera, the wedge
+    off Ship 42's flap camera as it settled on the rails; one tile is about 0.3 m across, which gives the size."""
     z0 = SHIP_PIN_Z
-    half = PIN_W / 2
+    # Across the fitting, u from the leeward edge to the windward one: how far out, as a share of its full height. The nose
+    # already tapers here, so the hood stands that much more off the hull to reach PIN_OUT past the full width below it.
+    flank = ((-0.55, 0.0), (-0.46, 0.12), (-0.38, 0.34), (-0.29, 0.68), (-0.20, 0.94), (-0.11, 1.0), (-0.02, 0.97),
+             (0.10, 0.87), (0.45, 0.47), (0.72, 0.15), (0.88, 0.0))
+    u0, u1 = flank[0][0], flank[-1][0]
+    stand = PIN_OUT + VEHICLE["diameter"] / 2 - radius(z0)
 
     def rim(u):                                             # the hood's lower edge, its corners rounded up
-        k = min(1.0, abs(u) / half)
-        return 0.16 * max(0.0, (k - 0.55) / 0.45) ** 2
+        k = min(1.0, abs(2 * u - u0 - u1) / (u1 - u0))
+        return 0.10 * max(0.0, (k - 0.55) / 0.45) ** 2
+
+    def wedge(u):
+        if not flank[0][0] < u < flank[-1][0]:
+            return 0.0
+        i = next(i for i, (x, _) in enumerate(flank) if u <= x)
+        pts = [flank[max(0, min(len(flank) - 1, i + d))] for d in (-2, -1, 0, 1)]
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = pts
+        h_ = x2 - x1
+        m1, m2 = (y2 - y0) / (x2 - x0) * h_, (y3 - y1) / (x3 - x1) * h_
+        q = (u - x1) / h_
+        return max(0.0, y1 * (2 * q ** 3 - 3 * q * q + 1) + m1 * (q ** 3 - 2 * q * q + q) + y2 * (3 * q * q - 2 * q ** 3) + m2 * (q ** 3 - q * q))
 
     def rise(u, v):
         """Height off the hull at u across, v up from the pin's underside."""
         k = min(1.0, max(0.0, 1.0 - v / PIN_L))
         along = min(1.0, k * k * (3 - 2 * k) * 1.12)
-        e = min(1.0, max(0.0, (half - abs(u)) / (0.30 * PIN_W)))
-        return PIN_OUT * along * math.sqrt(max(0.0, 1.0 - (1.0 - e) ** 2.2))
+        return stand * along * wedge(u)
 
     def at(u, v, lift=0.0):
         rr = radius(z0 + v)
@@ -1184,22 +1200,21 @@ def catch_fitting(heat, layer, rnd, black, hw, side, radius):
         n = (at(u + d, v) - at(u - d, v)).cross(at(u, v + d) - at(u, v - d)).normalized()
         out = Vector((0.0, side, 0.0))
         return at(u, v), n if n.dot(out) > 0 else -n
-    nu, nv = 28, 24
-    grid = [[black.verts.new(at(half * (2 * i / nu - 1), rim(half * (2 * i / nu - 1)) + (PIN_L - rim(half * (2 * i / nu - 1))) * j / nv))
-             for i in range(nu + 1)] for j in range(nv + 1)]
+    nu, nv = 40, 24
+    us = [u0 + (u1 - u0) * i / nu for i in range(nu + 1)]
+    grid = [[black.verts.new(at(u, rim(u) + (PIN_L - rim(u)) * j / nv)) for u in us] for j in range(nv + 1)]
     for a, b in zip(grid, grid[1:]):
         for i in range(nu):
             f = (a[i], a[i + 1], b[i + 1], b[i])
             black.faces.new(f if side < 0 else tuple(reversed(f)))
     # The underside: a rim 7 cm thick, then the groove running up inside.
-    us = [half * 0.96 * (2 * i / nu - 1) for i in range(nu + 1)]
 
     def ring(shrink, up):
         out = []
         for u in us:
             v = rim(u)
             p, base = at(u * shrink, v), radius(z0 + v) + 0.02
-            q = Vector((p.x, side * (base + max(0.0, abs(p.y) - base - (1 - shrink) * half * 0.9)), z0 + v + up))
+            q = Vector((p.x, side * (base + max(0.0, abs(p.y) - base - (1 - shrink) * 0.40)), z0 + v + up))
             out.append(black.verts.new(q))
         return out
     r0, r1, r2 = ring(1.0, 0.0), ring(0.80, 0.0), ring(0.80, 0.34)
@@ -1207,12 +1222,12 @@ def catch_fitting(heat, layer, rnd, black, hw, side, radius):
         for i in range(nu):
             black.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
     rr = radius(z0 + 0.2)
-    rod(hw, (-half * 0.62, side * (rr + 0.10), z0 + 0.13), (half * 0.62, side * (rr + 0.10), z0 + 0.13), 0.085, None, 20)
-    for u in (-half * 0.62, 0.0, half * 0.62):
-        box(hw, (u, side * (rr + 0.08), z0 + 0.24), (0.06, 0.20, 0.30))
+    rod(hw, (-0.30, side * (rr + 0.08), z0 + 0.13), (0.16, side * (rr + 0.08), z0 + 0.13), 0.075, None, 20)
+    for u in (-0.28, -0.07, 0.14):
+        box(hw, (u, side * (rr + 0.07), z0 + 0.24), (0.05, 0.16, 0.30))
     # The hexagons carry on over it, as over the rest of the heat shield.
-    for c, cs in _hex_lattice(-half * 1.5, half * 1.5, -0.1, PIN_L + 0.25, TILE["a"] * 0.92):
-        if all(abs(u) <= half * 1.45 and rim(u) + 0.01 <= v for u, v in cs):
+    for c, cs in _hex_lattice(u0 - 0.25, u1 + 0.25, -0.1, PIN_L + 0.25, TILE["a"] * 0.92):
+        if all(u0 - 0.2 <= u <= u1 + 0.2 and rim(u) + 0.01 <= v for u, v in cs):
             _curved_tile(heat, layer, rnd, c, cs, mapf, TILE["gap"], 0.030)
 
 

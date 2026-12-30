@@ -135,16 +135,19 @@ class Cloud:
         self.parent = parent
         self.mat, self.ob, self.n, self.path = mat, None, 0, None
 
-    def set(self, *when):
+    def grid(self, *when):
         puffs = [p for s in self.sources for p in s(*when)]
-        grid = field(puffs, self.lo, self.voxel, self.shape, when[0], self.rough)
+        return field(puffs, self.lo, self.voxel, self.shape, when[0], self.rough)
+
+    def set(self, *when):
+        grid = self.grid(*when)
         if self.ob:
             data = self.ob.data
             bpy.data.objects.remove(self.ob, do_unlink=True)
             bpy.data.volumes.remove(data)
             self.ob = None
             os.unlink(self.path)
-        if not puffs or grid.max() < 0.05:
+        if grid.max() < 0.05:
             return
         vdb = openvdb.FloatGrid()
         vdb.copyFromArray(grid, tolerance=0.004)
