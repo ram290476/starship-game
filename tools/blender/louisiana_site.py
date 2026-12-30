@@ -164,8 +164,8 @@ def mat_land():
     a, b = g.noise(streak, 1.0, 9.0, 0.68, 0.4), g.noise(broad, 1.0, 7.0, 0.6, 0.5)
     c, tuft = g.noise(fine, 1.0, 8.0, 0.70, 0.3), g.noise(p, 0.35, 5.0, 0.7)
     a = g.math("ADD", g.math("MULTIPLY", a, 0.55), g.math("MULTIPLY", c, 0.45))
-    col = g.mix(g.smooth(a, 0.43, 0.57), (0.012, 0.013, 0.008), (0.088, 0.080, 0.036))
-    col = g.mix(g.smooth(b, 0.44, 0.58, 0.0, 0.8), col, g.mix(g.smooth(a, 0.42, 0.58), (0.010, 0.017, 0.007), (0.058, 0.084, 0.022)))
+    col = g.mix(g.smooth(a, 0.45, 0.555), (0.010, 0.011, 0.007), (0.130, 0.115, 0.052))
+    col = g.mix(g.smooth(b, 0.44, 0.58, 0.0, 0.8), col, g.mix(g.smooth(a, 0.45, 0.56), (0.009, 0.016, 0.007), (0.085, 0.112, 0.030)))
     col = g.scale_rgb(col, g.smooth(tuft, 0.25, 0.75, 0.55, 1.45))
     shade = g.node("ShaderNodeTexImage")
     shade.image = picture("louisiana_shadow.jpg", True)
@@ -212,6 +212,7 @@ def mat_sea(still=False):
         for k, v in (("Scale", 1.0), ("Detail", 9.0), ("Roughness", 0.62), ("Distortion", 0.25)):
             w.inputs[k].default_value = v
         g.put(w.inputs["Vector"], g.node("ShaderNodeMapping", Vector=p, Scale=(0.022, 0.060, 1.0)).outputs[0])
+        b.inputs["Specular Tint"].default_value = (0.52, 0.72, 0.86, 1.0)          # cooler than the land, as in the video
         h, s, d = w.outputs["Fac"], 1.0, 5.0
     bump = g.node("ShaderNodeBump", Strength=s, Distance=d)
     g.put(bump.inputs["Height"], h)
@@ -247,7 +248,7 @@ def haze_all(length=36000.0):
         if not m.use_nodes or m.get("no_haze") or m.get("hazed") or m.get("exhaust"):
             continue
         out = next((n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL" and n.inputs["Surface"].is_linked), None)
-        if not out or out.inputs["Volume"].is_linked:
+        if not out or out.inputs["Volume"].is_linked or any(n.type == "BSDF_TRANSPARENT" for n in m.node_tree.nodes):
             continue
         g = _G(m.node_tree)
         src = out.inputs["Surface"].links[0].from_socket
@@ -821,8 +822,10 @@ def build_assembly():
     # A booster waiting outside between the first two doors, on a transporter.
     carrier = Transporter((x - 30, across(0.39)), 0.0, 0.5)
     del carrier
-    tube(steel_, (x - 30, across(0.39), 6.7), (x - 30, across(0.39), 6.7 + 80.5), 4.5, 48)
+    waiting = bmesh.new()
+    tube(waiting, (x - 30, across(0.39), 6.7), (x - 30, across(0.39), 6.7 + 80.5), 4.5, 48)
     spots = [(x - 62, across(d), 0.95, 90, 26, 0.0) for d in doors] + [(x - 45, across(0.36), 0.96, 40, 45, 0.0)]
+    put("WaitingBooster", waiting, steel("LaHallSteel", (0.060, 0.060, 0.064), 0.45), smooth=True)
     pale = site.paint("LaRoof", (0.44, 0.42, 0.38), 0.7, 0.0)
     return [put("HallDark", dark, steel("LaHall", (0.030, 0.030, 0.036), 0.38)), put("HallLit", lit, glow("LaHallLight", (1.0, 0.94, 0.88), 6.0)),
             put("HallInner", inner, site.paint("LaInner", (0.62, 0.60, 0.57), 0.6)), put("HallLow", low, site.paint("LaShed", (0.24, 0.23, 0.21), 0.6, 0.0)),

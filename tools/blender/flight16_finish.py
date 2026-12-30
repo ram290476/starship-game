@@ -166,9 +166,9 @@ def overlay(img: Image.Image, tm: dict) -> Image.Image:
     if "caption" in tm:                                         # the booster's trip home: a caption, no clock or dials
         for y in range(band):                                   # a little darker: the floodlit apron is pale
             d.line([(0, H - band + y), (W, H - band + y)], fill=(0, 0, 0, int(215 * min(1.0, 1.5 * y / band) ** 1.4)))
-        d.text((W // 2, H - int(114 * k)), "SUPER HEAVY RETURN", font=font(int(20 * k), True), fill=(200, 205, 212, 235), anchor="mm")
+        d.text((W // 2, H - int(114 * k)), tm.get("header", "SUPER HEAVY RETURN"), font=font(int(20 * k), True), fill=(200, 205, 212, 235), anchor="mm")
         d.text((W // 2, H - int(74 * k)), tm["caption"].upper(), font=font(int(36 * k), True), fill=(255, 255, 255, 255), anchor="mm")
-        d.text((W // 2, H - int(36 * k)), FLIGHT, font=font(int(15 * k), True), fill=(210, 210, 210, 230), anchor="mm")
+        d.text((W // 2, H - int(36 * k)), tm.get("flight", FLIGHT), font=font(int(15 * k), True), fill=(210, 210, 210, 230), anchor="mm")
         return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
     t = tm["t"]
     cy = H - int(95 * k)
@@ -207,7 +207,7 @@ def overlay(img: Image.Image, tm: dict) -> Image.Image:
                fill=(255, 255, 255, 230 if done else 150), anchor="mm")
         last_x = None if crowded else x
     d.text((cx, H - int(92 * k)), clock(t), font=font(int(48 * k), True), fill=(255, 255, 255, 255), anchor="mm")
-    d.text((cx, H - int(52 * k)), FLIGHT, font=font(int(15 * k), True), fill=(210, 210, 210, 230), anchor="mm")
+    d.text((cx, H - int(52 * k)), tm.get("flight", FLIGHT), font=font(int(15 * k), True), fill=(210, 210, 210, 230), anchor="mm")
     return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
 
 
