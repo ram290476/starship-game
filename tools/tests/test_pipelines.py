@@ -1712,6 +1712,38 @@ class TestRaptorEngines(unittest.TestCase):
         # Bells fit inside the 9 m hull: outer booster ring 3.85 m + 0.65 m exit radius.
         self.assertLessEqual(max(math.hypot(x, y) for (x, y, _) in booster) + 0.65, 4.55)
 
+    def test_vehicle_details_match_the_photos(self):
+        """Sizes read off the 2026 photos of Boosters 23 and 24 and Ships 39 and 43 (round 6)."""
+        import ast
+        ns: dict = {"math": math}
+        names = ("GRID_FIN", "BOOSTER_CHINES", "BOOSTER_FIN_ANGLES", "TRUSS_H", "BLACK_STRIP", "FWD_FLAP_Z", "SHIP_PIN_Z", "VEHICLE")
+        keep = [n for n in ast.parse(self.BLENDER).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in names]
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "starship_scene", "exec"), ns)
+        fin = ns["GRID_FIN"]
+        self.assertLessEqual(fin["w"], fin["span"])                      # as wide as it is long, not wider
+        self.assertLess(fin["rim"], fin["depth"])                        # a solid rim, scallops only below it
+        # The four chines keep clear of the fins above them and of the cable tray opposite the middle fin.
+        for deg, top in ns["BOOSTER_CHINES"]:
+            self.assertLess(top, ns["VEHICLE"]["booster_h"] / 2)
+            self.assertTrue(all(abs((deg - o + 180) % 360 - 180) > 25 for o in (*ns["BOOSTER_FIN_ANGLES"], 270.0)))
+        self.assertGreater(ns["FWD_FLAP_Z"][0], ns["SHIP_PIN_Z"] + 2.0)
+        self.assertLess(ns["BLACK_STRIP"][0], 90.0)                      # the strip tucks under the tiles' edge
+        vac = [e for e in self._blender_funcs()["ship_layout"]() if e[2]]
+        self.assertLess(max(math.hypot(x, y) for x, y, _ in vac) + ns["VEHICLE"]["rvac_exit_r"], 4.5)
+
+    def test_ship_disconnect_draws_back_before_it_swings(self):
+        import ast
+        src = (REPO / "tools/blender/flight16_site.py").read_text(encoding="utf-8")
+        keep = [n for n in ast.parse(src).body if (isinstance(n, ast.FunctionDef) and n.name == "qd_motion")
+                or (isinstance(n, ast.Assign) and "QD_DRAW" in ast.unparse(n.targets[0]))]
+        ns: dict = {}
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "site", "exec"), ns)
+        move = [ns["qd_motion"](1.0 - k / 200) for k in range(201)]
+        self.assertEqual(move[0], (0.0, 0.0))
+        self.assertEqual(move[-1], (1.0, 1.0))
+        self.assertEqual(move, sorted(move))
+        self.assertTrue(all(back > 0.6 for back, swung in move if swung > 0.0))    # clear of the hull before it swings
+
     def test_blender_shots_and_export(self):
         for shot in ("engines", "booster_aft", "ship_engines", "ignition", "rise", "clear_tower", "booster_catch", "ship_catch"):
             self.assertIn(f'"{shot}": shot_{shot}', self.BLENDER)
@@ -1762,7 +1794,7 @@ class TestFlight16Film(unittest.TestCase):
         keep = [n for n in tree.body if isinstance(n, ast.Assign) and any(
             getattr(t, "id", "").isupper() and getattr(t, "id", "") not in ("MOUNT_H", "TOWER", "BOOSTER_H", "SHOT_BUILDERS", "EXPOSURE", "SHOTS_T0")
             for t in n.targets)] + keep
-        ns: dict = {"math": math, "MOUNT_H": 20.0, "BOOSTER_H": 72.0, "TOWER": {"h": 145.0, "w": 15.0, "pos": (0.0, 28.0)}}
+        ns: dict = {"math": math, "MOUNT_H": 20.0, "BOOSTER_H": 72.0, "TOWER": {"h": 145.0, "w": 12.2, "pos": (0.0, 28.0)}}
         exec(compile(ast.Module(body=keep, type_ignores=[]), "flight16_film", "exec"), ns)
         return ns
 
@@ -1778,10 +1810,27 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(b(ns["T_CATCH"] + 1.0), [])
         self.assertEqual(s(100.0), [])
         self.assertEqual(len(s(ns["T_STAGE_SEP"] + 2.0)), 6)
+        self.assertEqual(s(ns["T_SECO"] + 1.0), [])
+        self.assertEqual(s(ns["T_ORBIT_BURN"][0] + 1.0), [0])         # one sea-level Raptor pushes it into orbit
         self.assertEqual(s(ns["T_DOOR"]), [])                         # coasting in orbit, engines off
         self.assertEqual(len(s(ns["T_SHIP_LANDING_3"] + 1.0)), 3)
         self.assertEqual(len(s(ns["T_SHIP_LANDING_2"] + 1.0)), 2)
         self.assertEqual(s(ns["T_SHIP_CATCH"] + 1.0), [])
+
+    def test_raptor_nozzles_are_bells_not_cones(self):
+        import ast
+        tree = ast.parse((REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8"))
+        keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name == "bell_radius_at")
+                or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "").startswith("BELL_"))]
+        ns: dict = {}
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "bells", "exec"), ns)
+        for vac in (False, True):
+            rad = [ns["bell_radius_at"](k / 20, vac) for k in range(21)]
+            self.assertEqual(rad[-1], 1.0)
+            self.assertEqual(rad, sorted(rad))
+            for k in range(3, 20):                                    # outside the straight line of a cone all the way down
+                self.assertGreater(rad[k], rad[0] + (1.0 - rad[0]) * k / 20 + 0.01, (vac, k))
+            self.assertLess(rad[20] - rad[17], 0.4 * (rad[5] - rad[2]))   # nearly straight walls at the exit
 
     def test_catch_lands_the_grid_fins_on_the_sleds(self):
         ns = self._ns()
@@ -1808,9 +1857,14 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(lk(ns["BOOSTER_SPEED"], ns["T_CATCH"]), 0)
         shots = ns["SHOTS"]
         names = [x[0] for x in shots]
-        self.assertEqual(names[0], "deluge")
+        # The site from a drone, the pad from the flats, the water from above and below, then the clamps letting go.
+        self.assertEqual(names[:11], ["fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "deluge_top", "deluge",
+                                      "liftoff_wide", "release", "rise_below", "clear_tower"])
         self.assertEqual(names[names.index("hot_staging") + 1], "ship_ascent")
-        self.assertEqual(names[names.index("catch") + 1], "ship_orbit")  # orbit after the booster catch
+        # Ram (Dec 25): the booster slides down through the atmosphere before its landing burn.
+        self.assertEqual(names[names.index("boostback") + 1:names.index("catch")], ["booster_fall", "booster_glide", "landing_burn"])
+        # Ram (Dec 26): after the booster catch the ship burns into orbit, then opens its door and deploys.
+        self.assertEqual(names[names.index("catch") + 1:names.index("deorbit_burn")], ["orbit_burn", "ship_orbit", "pez_deploy"])
         # After the deploy the ship comes home: deorbit burn, re-entry, the flip, landing burn, catch.
         ret = ["deorbit_burn", "reentry", "reentry_flapcam", "ship_flip", "ship_landing", "ship_catch"]
         self.assertEqual(names[-len(ret):], ret)
@@ -1824,6 +1878,77 @@ class TestFlight16Film(unittest.TestCase):
             self.assertIn(f'"{name}": shot_{name}', self.SRC)
         self.assertIn("build_ship_plume", self.SRC)
         self.assertNotIn("ss.build_plume((0, 0, 0), eng, ship_len", self.SRC)
+
+    def test_v4_notes_pins_plumes_and_moving_earth(self):
+        """Ram's v4 notes (Dec 24, 2026): small catch pins, wide plumes in thin air, a background that moves."""
+        import importlib.util
+        ns = self._ns()
+        scene = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
+        out, high = (float(v) for v in re.search(r"^PIN_OUT, PIN_H, PIN_W = ([\d.]+), ([\d.]+)", scene, re.M).groups())
+        self.assertLess(out, 0.45)                                      # nubs, not beams
+        self.assertLess(high, 0.6)
+        inner = ns["SHIP_ARM_X"] - ns["ARM_HALF"] - 0.55                # inner face of the 1.1 m wide catch sled
+        self.assertGreaterEqual(inner, ns["HULL_R"])                    # clear of the hull
+        self.assertGreater(ns["HULL_R"] + out - inner, 0.15)            # and still under the pin
+        spec = importlib.util.spec_from_file_location("ex", REPO / "tools/blender/flight16_exhaust.py")
+        ex = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ex)
+        self.assertLess(ex.column_radius(60.0), 1.5 * ns["HULL_R"])     # at sea level: about the hull's width
+        self.assertGreater(ex.bell_radius(60.0, 4.6, ns["BELL"]["booster"][0]), 6 * ns["HULL_R"])   # in thin air: huge
+        self.assertGreater(ex.bell_radius(60.0, 4.6, ns["BELL"]["ship"][0]), 5 * ns["HULL_R"])
+        for shot in ("ascent", "hot_staging", "ship_ascent", "boostback"):
+            body = self.SRC[self.SRC.index(f"def shot_{shot}("):]
+            self.assertIn("sky.fly_over(", body[:body.index("return pose")])
+        self.assertEqual(ns["T_STAGE_SEP"], 140.0)                      # as on the broadcast's clock
+
+    def test_fuel_loading_matches_the_webcast_panel(self):
+        """Ram's notes (Dec 25, 2026): the tanks fill before the deluge, with the percentages on the left."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fuel", REPO / "tools/blender/flight16_fuel.py")
+        fuel = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fuel)
+        read = {-948: (0.745, 0.775, 0.577, 0.585), -318: (0.982, 0.989, 0.919, 0.923), -203: (0.983, 0.989, 0.977, 0.980)}
+        for t, want in read.items():                                    # read off SpaceX's screen
+            got = fuel.fill(t)
+            for tank, v in zip(("ship_ch4", "ship_lox", "booster_ch4", "booster_lox"), want):
+                self.assertAlmostEqual(got[tank], v, places=3)
+        self.assertEqual(set(fuel.fill(-3000).values()), {0.0})
+        for tank, (outer, _) in fuel.TANKS.items():
+            hs = [fuel.level(tank, k / 20) for k in range(21)]
+            self.assertEqual(hs, sorted(hs))                            # a fuller tank stands higher
+            self.assertLessEqual(hs[-1], outer[-1][1] + 1e-6)
+        ns = self._ns()
+        first = ns["SHOTS"][0]
+        self.assertEqual(first[0], "fuel_site")
+        self.assertLess(ns["SHOTS"][2][2], ns["T_DELUGE"])              # loaded before the water starts
+        self.assertNotIn("see_through", self.SRC)                       # the vehicles stay solid: the panel shows the fill
+        for name in ns["FUEL_SHOTS"]:
+            self.assertGreater(ns["PACE"][name], 10.0)                  # half an hour of loading, sped up
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("pillow not installed")
+        sys.path.insert(0, str(REPO / "tools" / "blender"))
+        import flight16_finish as ff
+        frame = Image.new("RGB", (960, 540), (120, 120, 120))
+        out = ff.overlay(frame, {"t": -900.0, "fuel": fuel.fill(-900)})
+        self.assertNotEqual(out.getpixel((40, 300)), (120, 120, 120))   # the panel stands on the left
+        self.assertEqual(out.getpixel((700, 500)), (120, 120, 120))     # and leaves the rest of the picture alone
+
+    def test_launch_site_follows_the_pad_2_video(self):
+        """Ram's Pad 2 video (Dec 25, 2026): tower corner-on, clamps and disconnects that let go, farms, real deluge."""
+        ns = self._ns()
+        site = (REPO / "tools/blender/flight16_site.py").read_text(encoding="utf-8")
+        for name in ("build_tower", "build_arms", "build_ship_qd", "build_mount_top", "release", "build_farms", "class Deluge"):
+            self.assertIn(name if name.startswith("class") else f"def {name}(", site)
+        self.assertRegex(site, r"YAW = math.radians\(45")
+        self.assertAlmostEqual(math.degrees(ns["TRENCH_ANG"]), -45.0)    # the trench is parallel with a tower face
+        self.assertLess(ns["T_DELUGE"], ns["T_RING"])                    # water leaves the trench before the deck's ring
+        self.assertLess(ns["T_RING"], ns["T_IGNITION"])
+        self.assertLess(ns["T_ARM_AWAY"], 0.0)                           # the ship arm is moving before liftoff
+        for shot in ("release", "rise_below", "clear_tower"):
+            body = self.SRC[self.SRC.index(f"def shot_{shot}("):]
+            self.assertIn("let_go(pad, t)", body[:body.index("return pose")])
 
     def test_ship_return_deorbit_reentry_flip(self):
         ns = self._ns()
@@ -1896,7 +2021,7 @@ class TestFlight16Film(unittest.TestCase):
         ns = self._ns()
         pin = float(re.search(r"^SHIP_PIN_Z = ([\d.]+)", ss_src, re.M).group(1))
         self.assertEqual(ns["SHIP_PIN_Z"], pin)                        # the film hangs the ship where the pins are built
-        ring = self.SRC[self.SRC.index("lip = mtop - 0.3"):self.SRC.index("for i in range(20):")]
+        ring = self.SRC[self.SRC.index("lip = mtop - 0.3"):self.SRC.index("# The flame bucket: pipes side by side")]
         self.assertNotIn("cap_bottom=True", ring)                       # no discs across the opening
         self.assertNotIn("cap_top=True", ring)
 
@@ -1904,8 +2029,8 @@ class TestFlight16Film(unittest.TestCase):
         src = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
         self.assertIn("def build_ship_plume", src)
         self.assertIn("def ship_plume_metrics", src)
-        # Six RVac/SL jets: outer vacuum bells at 2.75 m plus a 1.12 m vacuum bloom stay inside the 9 m hull.
-        cluster_d = 2.0 * (2.75 + 1.12)
+        # Six RVac/SL jets: outer vacuum bells at 3.1 m plus a 1.12 m vacuum bloom stay inside the 9 m hull.
+        cluster_d = 2.0 * (3.1 + 1.12)
         self.assertLess(cluster_d, 9.0)                                # inside the ship's own diameter
         booster_end_d = 2.0 * (3.85 + 0.7) * 3.1                        # current booster envelope at the far end
         self.assertLess(cluster_d, booster_end_d * 0.5)                # clearly smaller than the booster column
@@ -1929,7 +2054,7 @@ class TestFlight16Film(unittest.TestCase):
         film = self.SRC
         self.assertIn("pez.attach_payload_hardware", film)
         self.assertIn("pez.pose_deployed_sats", film)
-        self.assertIn("pez.light_orbit", film)
+        self.assertIn("pez.light_black_sky", film)
         self.assertNotIn("N_PLACEHOLDER_SATS", film)
 
     def test_starlink_deploy_goes_out_in_a_line(self):

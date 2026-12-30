@@ -49,8 +49,8 @@ class TestFlight16Sky(unittest.TestCase):
 
     def test_booster_landing_uses_the_launch_sky(self):
         film = (REPO / "tools/blender/flight16_film.py").read_text(encoding="utf-8")
-        self.assertIn("qd=1.0, sun=sky.PAD_SUN, clouds=False)", film)
-        self.assertIn("pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN)", film)          # landing burn
+        self.assertIn("qd=1.0, sun=sky.PAD_SUN, clouds=False", film)
+        self.assertIn("pad_set(closure=0.0, qd=0.0, sun=sky.PAD_SUN, released=True)", film)          # landing burn
         self.assertIn("sky.pad_world(*sky.PAD_SUN)", film)                          # booster catch
         self.assertIn("sky.altitude_world(", film)                                  # high_world
         self.assertIn("sky.mat_coast()", film)                                      # ground out to the horizon
@@ -77,7 +77,9 @@ class TestFlight16Sky(unittest.TestCase):
         self.assertRegex(film, r"(?m)^GATEWAY_LINKS = False")
         self.assertIn("pez.pose_sat_beacons(", deploy)
         orbit = film[film.index("def shot_ship_orbit"):film.index("def shot_pez_deploy")]
-        self.assertIn("pez.light_orbit(", orbit)                                   # the door shot keeps its Earth
+        # Ram (Dec 25): the door opens against the same black sky as the deploy, so night doesn't fall between them.
+        self.assertIn("pez.light_black_sky(", orbit)
+        self.assertNotIn("light_orbit(", orbit)
         pez = (REPO / "tools/blender/flight16_pez.py").read_text(encoding="utf-8")
         self.assertIn("sky.black_sky_world(sun_from", pez)
 
