@@ -164,8 +164,8 @@ def mat_land():
     a, b = g.noise(streak, 1.0, 9.0, 0.68, 0.4), g.noise(broad, 1.0, 7.0, 0.6, 0.5)
     c, tuft = g.noise(fine, 1.0, 8.0, 0.70, 0.3), g.noise(p, 0.35, 5.0, 0.7)
     a = g.math("ADD", g.math("MULTIPLY", a, 0.55), g.math("MULTIPLY", c, 0.45))
-    col = g.mix(g.smooth(a, 0.43, 0.57), (0.013, 0.012, 0.007), (0.105, 0.080, 0.034))
-    col = g.mix(g.smooth(b, 0.44, 0.58, 0.0, 0.8), col, g.mix(g.smooth(a, 0.42, 0.58), (0.012, 0.016, 0.006), (0.066, 0.078, 0.020)))
+    col = g.mix(g.smooth(a, 0.43, 0.57), (0.012, 0.013, 0.008), (0.088, 0.080, 0.036))
+    col = g.mix(g.smooth(b, 0.44, 0.58, 0.0, 0.8), col, g.mix(g.smooth(a, 0.42, 0.58), (0.010, 0.017, 0.007), (0.058, 0.084, 0.022)))
     col = g.scale_rgb(col, g.smooth(tuft, 0.25, 0.75, 0.55, 1.45))
     shade = g.node("ShaderNodeTexImage")
     shade.image = picture("louisiana_shadow.jpg", True)
@@ -237,7 +237,7 @@ def mat_pool():
     return _out(m, g, add.outputs[0])
 
 
-HAZE = (0.30, 0.225, 0.180)
+HAZE = (0.27, 0.225, 0.195)
 
 
 def haze_all(length=36000.0):
@@ -299,7 +299,7 @@ def world(strength=1.0, sun=3.6):
     bg.inputs["Strength"].default_value = strength
     g.nt.links.new(bg.outputs[0], g.node("ShaderNodeOutputWorld").inputs["Surface"])
     lamp = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
-    lamp.data.angle, lamp.data.energy, lamp.data.color = math.radians(1.2), sun, (1.0, 0.76, 0.50)
+    lamp.data.angle, lamp.data.energy, lamp.data.color = math.radians(1.2), sun, (1.0, 0.80, 0.57)
     lamp.rotation_euler = Vector(lsky.sun_dir()).to_track_quat("Z", "Y").to_euler()
     bpy.context.collection.objects.link(lamp)
     return lamp
@@ -745,44 +745,88 @@ def build_plant():
 
 
 # --- Assembly building --------------------------------------------------------------------------------------------------
-HALL = (340.0, 190.0, 152.0)      # its front, facing the pads, then depth and height
+HALL = (318.0, 170.0, 118.0)      # its front, facing the pads, then depth and height
 
 
 def build_assembly():
-    """The assembly building: a dark hall about as tall as the towers, with three tall bays open toward the pads and lit
-    inside, and lower buildings on its sea side and behind."""
+    """The assembly building: a Gigabay with three doors (the one at Starbase in Texas has two). Read off close views of
+    SpaceX's video: a flat dark front 2.8 times as wide as it is high, three tall narrow openings a third of the way
+    apart and five sixths of its height, each a full-height bright wall on the left and stacked work floors on the right,
+    lamps along the roof's edge, a curved line of light across the front, a pale roof, and long low sheds behind."""
     x, y = at(*ASSEMBLY)
     W, D, H = HALL
-    dark, lit, inner, low, floor = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
-    bays, w, h = (-95.0, 0.0, 95.0), 50.0, 128.0
-    edges = [-W / 2] + [b + s * w / 2 for b in bays for s in (-1, 1)] + [W / 2]
+    dark, lit, inner, low, floor, roof, steel_ = (bmesh.new() for _ in range(7))
+
+    def across(f):                                                   # share of the front, from the inland (left) corner
+        return y + W / 2 - f * W
+    doors, w, h = (0.227, 0.494, 0.763), 35.0, 98.0
+    edges = [y + W / 2] + [across(d) + s * w / 2 for d in doors for s in (1, -1)] + [y - W / 2]
     for a, b in zip(edges[::2], edges[1::2]):
-        ss.box(dark, (x + 3, y + (a + b) / 2, H / 2), (6, b - a, H))
-    for b in bays:
-        ss.box(dark, (x + 3, y + b, (H + h) / 2), (6, w, H - h))
+        ss.box(dark, (x + 2, (a + b) / 2, H / 2), (4, a - b, H))
+        n = max(1, round((a - b) / 9.0))                            # flat panels with dark joints
+        for k in range(1, n):
+            ss.box(steel_, (x - 0.15, b + (a - b) * k / n, H / 2), (0.3, 0.35, H - 2))
+    for q in range(1, 9):
+        for a, b in zip(edges[::2], edges[1::2]):
+            ss.box(steel_, (x - 0.15, (a + b) / 2, q * H / 9), (0.3, a - b, 0.3))
+    for d in doors:
+        c = across(d)
+        ss.box(dark, (x + 2, c, (H + h) / 2), (4, w, H - h))
         for s in (-1, 1):
-            ss.box(inner, (x + 40, y + b + s * (w / 2 + 1), h / 2), (74, 2, h))
-        ss.box(inner, (x + 77, y + b, h / 2), (2, w, h))
-        for lev in range(9):                                       # work platforms, each with a line of light
-            z = 10 + lev * 13.0
-            for s in (-1, 1):
-                ss.box(lit, (x + 32, y + b + s * (w / 2 - 1.2), z), (50, 1.2, 4.4))
-                ss.box(inner, (x + 34, y + b + s * (w / 2 - 5), z - 5), (56, 10, 0.8))
-        ss.box(lit, (x - 1, y + b, h + 1.0), (1, w * 0.8, 1.2))
-        ss.box(floor, (x - 60, y + b, 0.5), (240, w, 0.6))
-    for z in (H - 8, H - 40, H - 72):                                # thin bands on the dark front
-        ss.box(dark, (x - 0.2, y, z), (0.6, W, 0.8))
-    ss.box(dark, (x + D / 2, y - W / 2 + 2, H / 2), (D, 4, H))
-    ss.box(dark, (x + D / 2, y + W / 2 - 2, H / 2), (D, 4, H))
+            ss.box(steel_, (x - 0.5, c + s * (w / 2 + 0.7), h / 2), (1.4, 1.4, h))          # the door's frame
+            ss.box(inner, (x + 38, c + s * (w / 2 + 0.6), h / 2), (68, 1, h))
+        ss.box(steel_, (x - 0.5, c, h + 0.7), (1.4, w + 2.8, 1.4))
+        ss.box(inner, (x + 72, c, h / 2), (2, w, h))
+        ss.box(steel_, (x - 1.4, c, h + 5.5), (2.0, w + 3, 8.0))                             # the raised door, folded up
+        for q in range(4):
+            ss.box(dark, (x - 2.45, c, h + 2.7 + 1.9 * q), (0.2, w + 2, 1.5))
+        for lev in range(11):                                       # left: a bright wall of lit panels the whole way up
+            z = 5.0 + lev * 8.6
+            for k in range(4):
+                ss.box(lit, (x + 9 + 15 * k, c + w / 2 - 1.0, z + 3.0), (11, 0.6, 5.2))
+            ss.box(inner, (x + 34, c + w / 2 - 4.0, z - 0.6), (58, 7.0, 0.6))
+            rails(steel_, [(x + 6, c + w / 2 - 7.5, z - 0.3), (x + 62, c + w / 2 - 7.5, z - 0.3)], every=6.0, w=0.12)
+        for lev in range(6):                                        # right: work floors round a vehicle, lit underneath
+            z = 16.0 + lev * 14.0
+            ss.box(inner, (x + 34, c - w / 2 + 6.5, z), (56, 12.0, 1.0))
+            ss.box(lit, (x + 34, c - w / 2 + 6.5, z - 0.75), (52, 9.0, 0.3))
+            rails(steel_, [(x + 6, c - w / 2 + 12.3, z + 0.5), (x + 62, c - w / 2 + 12.3, z + 0.5)], every=6.0, w=0.12)
+            for q in (7, 34, 61):
+                ss.box(steel_, (x + q, c - w / 2 + 12.0, z - 7), (0.7, 0.7, 14))
+            if lev > 2:
+                for k in range(4):
+                    ss.box(lit, (x + 9 + 15 * k, c - w / 2 + 1.0, z + 5.5), (11, 0.6, 5.0))
+        ss.box(steel_, (x + 34, c, h - 3.5), (3.0, w, 3.0))                                  # the overhead crane
+        ss.box(steel_, (x + 34, c - 1, h - 8), (0.3, 0.3, 8))
+        ss.box(floor, (x - 45, c, 0.5), (230, w, 0.6))
+    for f0, f1 in ((0.0, 0.085), (0.19, 0.205), (0.25, 0.28), (0.455, 0.485), (0.50, 0.53), (0.715, 0.745)):    # roof-edge lamps
+        ss.box(lit, (x - 0.9, across((f0 + f1) / 2), H - 4.2), (1.0, (f1 - f0) * W, 2.2))
+    for f0, f1 in ((0.0, 0.165), (0.585, 0.79)):                       # floodlights along the ground, warm and wide
+        ss.box(lit, (x - 26, across((f0 + f1) / 2), 2.2), (1.4, (f1 - f0) * W, 2.4))
+    line = [(0.285, 0.275), (0.33, 0.297), (0.38, 0.312)], [(0.683, 0.318), (0.70, 0.313)], [(0.823, 0.288), (0.865, 0.255), (0.925, 0.192)]
+    for part in line:
+        for (f0, z0), (f1, z1) in zip(part, part[1:]):
+            bar(lit, (x - 0.6, across(f0), H * (1 - z0)), (x - 0.6, across(f1), H * (1 - z1)), 1.9, 0.6)
+    for s in (-1, 1):
+        ss.box(dark if s > 0 else low, (x + D / 2 + 2, y + s * (W / 2 - 2), H / 2), (D - 4, 4, H))
     ss.box(dark, (x + D - 2, y, H / 2), (4, W, H))
-    ss.box(dark, (x + D / 2, y, H - 1.5), (D, W, 3))
-    ss.box(low, (x + 170, y - W / 2 - 100, 24), (260, 190, 48))
-    ss.box(low, (x + 420, y - 40, 20), (380, 300, 40))
-    ss.box(low, (x + 120, y + W / 2 + 60, 15), (180, 110, 30))
-    ss.box(lit, (x - 6, y, 2.0), (1.5, W * 0.95, 1.6))
-    spots = [(x - 70, y + b, 0.95, 110, 34, 0.0) for b in bays]
-    return [put("HallDark", dark, steel("LaHall", (0.040, 0.040, 0.046), 0.45)), put("HallLit", lit, glow("LaHallLight", (1.0, 0.94, 0.86), 6.0)),
-            put("HallInner", inner, site.paint("LaInner", (0.62, 0.60, 0.57), 0.6)), put("HallLow", low, steel("LaShed", (0.16, 0.155, 0.15), 0.6)),
+    ss.box(roof, (x + D / 2, y, H + 0.5), (D + 1, W + 1, 2.4))
+    for k in range(6):
+        ss.box(steel_, (x + 40 + 18 * k, y - 110 + 44 * k, H + 3.4), (9, 14, 3.6))
+    for bx, by, sx, sy, sz in ((250, -W / 2 - 62, 420, 95, 26), (330, 40, 250, 120, 30), (640, -W / 2 - 30, 220, 150, 24), (90, W / 2 + 150, 60, 130, 16)):
+        ss.box(low, (x + bx, y + by, sz / 2), (sx, sy, sz))
+        ss.box(roof, (x + bx, y + by, sz + 0.5), (sx + 2, sy + 2, 1.2))
+        ss.box(lit, (x + bx - sx / 2 - 0.3, y + by, sz * 0.62), (0.5, sy * 0.25, 1.6))
+    ss.box(floor, (x - 40, y, 0.35), (150, W + 60, 0.4))
+    # A booster waiting outside between the first two doors, on a transporter.
+    carrier = Transporter((x - 30, across(0.39)), 0.0, 0.5)
+    del carrier
+    tube(steel_, (x - 30, across(0.39), 6.7), (x - 30, across(0.39), 6.7 + 80.5), 4.5, 48)
+    spots = [(x - 62, across(d), 0.95, 90, 26, 0.0) for d in doors] + [(x - 45, across(0.36), 0.96, 40, 45, 0.0)]
+    pale = site.paint("LaRoof", (0.44, 0.42, 0.38), 0.7, 0.0)
+    return [put("HallDark", dark, steel("LaHall", (0.030, 0.030, 0.036), 0.38)), put("HallLit", lit, glow("LaHallLight", (1.0, 0.94, 0.88), 6.0)),
+            put("HallInner", inner, site.paint("LaInner", (0.62, 0.60, 0.57), 0.6)), put("HallLow", low, site.paint("LaShed", (0.24, 0.23, 0.21), 0.6, 0.0)),
+            put("HallRoof", roof, pale), put("HallSteel", steel_, steel("LaHallSteel", (0.060, 0.060, 0.064), 0.45), smooth=True),
             put("HallFloor", floor, concrete("LaYard", (0.22, 0.21, 0.19))), pools("HallPools", spots)]
 
 
@@ -873,7 +917,7 @@ class Transporter:
 # --- Ground -------------------------------------------------------------------------------------------------------------
 def road_lines():
     """Centre lines of the roads: the coast road to the assembly building, the inland road, and each complex's own."""
-    coast = [at(-9000, COAST_ROAD), at(BEND, COAST_ROAD), at(ASSEMBLY[0] - 300, ASSEMBLY[1] - 40), at(ASSEMBLY[0] - 80, ASSEMBLY[1])]
+    coast = [at(-9000, COAST_ROAD), at(BEND, COAST_ROAD), at(ASSEMBLY[0] - 260, ASSEMBLY[1] - 200), at(ASSEMBLY[0] - 60, ASSEMBLY[1] - 100)]
     inland = [at(-9000, PLANT_IN + 330), at(BEND + 900, PLANT_IN + 330), at(ASSEMBLY[0] + 100, ASSEMBLY[1] + 420)]
     own = []
     for c in range(COMPLEXES):
