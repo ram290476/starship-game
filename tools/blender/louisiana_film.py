@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -62,6 +63,39 @@ def share(name, t):
     return (t - TIMES[name][1]) / (TIMES[name][2] - TIMES[name][1])
 
 
+# --- Steam from the mount's open sides ---
+class WideSteam:
+    """Fire and steam from both open sides of the mount, as puffs for flight16_cloud. They race out low and very wide
+    first, then the whole width climbs slowly (Ram's ask, Dec 30, 2026)."""
+
+    def __init__(self, n=250, seed=23, t_start=-3.0, t_end=13.0):
+        rnd = random.Random(seed)
+        self.wash = exhaust.Billows(lambda v: v, la.APRON, trench_from=15.0, n=2)
+        self.wash.puffs = []                                       # only its steam round the foot of the mount
+        self.puffs = []
+        for i in range(n):
+            k = (i // 2) / (n // 2 - 1)
+            out = ((i // 2) * 0.618034) % 1.0                      # evenly spread from the mouth to the far end
+            heap = 1.0 + 0.40 * math.sin(9.5 * out + (0.6 if i % 2 else 2.9)) + 0.20 * math.sin(23.0 * out + i % 2)   # uneven tops
+            self.puffs.append((1 if i % 2 else -1, t_start + (t_end - t_start) * k ** 2.0 + rnd.uniform(-0.1, 0.1),
+                               12.0 + 235.0 * out ** 0.85, rnd.uniform(0.15, 1.0) * (1.0 - 0.35 * out) * heap * min(1.0, 0.35 + 4.0 * out), rnd.uniform(-1, 1),
+                               rnd.uniform(12, 21), rnd.uniform(0.8, 1.05), i))
+
+    def at(self, t):
+        out = self.wash.at(t)
+        for side, born, reach, high, across, size, squash, i in self.puffs:
+            age = t - born
+            if age <= 0.03:
+                continue
+            go = 1.0 - math.exp(-age / 1.0)
+            r = 4.0 + size * (1.0 - math.exp(-age / 1.3)) + 0.7 * age
+            up = max(0.0, age - 1.0)
+            rise = high * 13.0 * up * up / (up + 2.5)              # slow to leave the ground, then a steady climb
+            out.append((side * (15.0 + reach * go + 1.5 * age), across * (4.0 + (16.0 + 0.10 * reach) * go),
+                        la.APRON + 0.5 * r + rise, r * 1.25, r * 1.1, r * squash, i))
+        return out
+
+
 # --- The launch pad in action -------------------------------------------------------------------------------------------
 class Launch:
     """The stack on the hero pad, its fire and steam, and the arms, all as functions of T+ seconds."""
@@ -74,18 +108,18 @@ class Launch:
         self.fire = self._fire()
         self.steam = None
         if steam:
-            fires = [(s * 15.0, 0.0, la.APRON + 6.0) for s in (-1, 1)] + [(0.0, 0.0, la.DECK + 2.0)]
+            fires = [(s * x, 0.0, la.APRON + 6.0) for s in (-1, 1) for x in (15.0, 55.0)] + [(0.0, 0.0, la.DECK + 2.0)]
             mat = cloud.mat_cloud("LaPadCloud", 0.55 if near else 0.30, fires=fires, fine=0.30 if near else 0.20, sky_light=(0.200, 0.170, 0.160))
-            billows = exhaust.Billows(lambda v: v, la.APRON, trench_from=15.0, n=190, t_end=12.0)
+            billows = WideSteam()
             blast = exhaust.GroundBlast(la.DECK + 0.4, f.liftoff_height, 8.5)
-            self.steam = cloud.Cloud("LaPadCloud", (-235.0, -150.0, la.APRON - 1.0), (235.0, 150.0, 320.0), 1.5, mat, (billows.at, blast.at))
+            self.steam = cloud.Cloud("LaPadCloud", (-370.0, -110.0, la.APRON - 1.0), (370.0, 110.0, 320.0), 1.6, mat, (billows.at, blast.at))
 
     @staticmethod
     def _fire():
         """The fire that leaves both openings of the mount."""
         mat, out = exhaust.mat_fire(0.10), []
         for s in (-1, 1):
-            for x, z, sx, sy, sz in ((8.0, 6.0, 8.0, 7.0, 4.5), (20.0, 6.5, 13.0, 9.0, 5.5), (36.0, 8.5, 14.0, 12.0, 7.0)):
+            for x, z, sx, sy, sz in ((8.0, 6.0, 8.0, 7.0, 4.5), (20.0, 6.5, 13.0, 9.0, 5.5), (36.0, 8.5, 14.0, 12.0, 7.0), (58.0, 9.0, 17.0, 14.0, 7.5), (84.0, 9.0, 16.0, 13.0, 6.5)):
                 ob = exhaust._puff("LaFire", mat)
                 ob.location, ob.scale = (s * x, 0.0, la.APRON + z), (sx, sy, sz)
                 out.append(ob)
@@ -211,12 +245,12 @@ def shot_ignition():
 
 
 def shot_liftoff():
-    """The whole pad: the steam climbing on both sides and the stack rising out of it."""
+    """The whole pad, seen wide: the steam runs far out on both sides, then climbs as the stack rises out of it."""
     go = Launch()
 
     def pose(t):
         h = go.pose(t)
-        f.track_shaken((-120.0, -390.0, la.APRON + 4.0), (0.0, 4.0, 78.0 + 0.35 * h), 24.0, t, 0.35)
+        f.track_shaken((-150.0, -560.0, la.APRON + 9.0), (0.0, 4.0, 102.0 + 0.35 * h), 24.0, t, 0.35)
     return pose
 
 
