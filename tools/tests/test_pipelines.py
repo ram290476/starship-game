@@ -1866,7 +1866,8 @@ class TestFlight16Film(unittest.TestCase):
         self.assertEqual(names[names.index("boostback") + 1:names.index("catch")],
                          ["booster_fall", "fin_steer", "booster_glide", "landing_burn"])
         # Ram (Dec 26): after the booster catch the ship burns into orbit, then opens its door and deploys.
-        self.assertEqual(names[names.index("catch") + 1:names.index("deorbit_burn")], ["booster_rails", "orbit_burn", "ship_orbit", "pez_deploy"])
+        self.assertEqual(names[names.index("catch") + 1:names.index("deorbit_burn")], ["booster_rails", "stand_lower", "stand_touch", "stand_away", "return_road",
+                                                                                          "return_home", "orbit_burn", "ship_orbit", "pez_deploy", "sat_unfold"])
         # After the deploy the ship comes home: deorbit burn, re-entry, the flip, landing burn, catch.
         ret = ["deorbit_burn", "reentry", "reentry_flapcam", "flap_steer", "ship_flip", "ship_landing", "ship_catch", "ship_rails"]
         self.assertEqual(names[-len(ret):], ret)

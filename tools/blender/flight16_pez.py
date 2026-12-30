@@ -9,7 +9,8 @@ Axes, metres, ship frame: +Z nose, +X windward (tiles), -X leeward (payload door
 ASSUMED, not published figures (kept labelled):
   DOOR   opening 7.0 m wide x 0.95 m high, centred 30.6 m up the ship
   SAT    folded 6.6 x 3.3 m, stacked every 0.25 m
-  WING   two wings of ten 1.6 x 3.1 m panels
+  WING   two folding blankets of 24 folds, 4.2 m wide and about 25 m long, so about 60 m tip to tip (HEO's figure
+         for a V3 it photographed in orbit); SpaceX publishes no overall size
   N_STACK  24, the full load Ram asked to see deployed (Flight 14 reportedly carried 26)
   DEPLOY   film timing: one satellite every 0.75 s at 8.5 m/s, so the train spaces out ~6.4 m apart;
            real Starlink releases are about 68 s apart, so this is compressed for the film
@@ -32,8 +33,8 @@ H = ss.VEHICLE["ship_h"]
 Z_OG = H * 0.68
 Z_SKIRT = 0.02
 DOOR = {"z": 30.6, "w": 7.0, "h": 0.95, "rc": 0.14, "in": 0.30, "up": 1.10}   # ASSUMED; w is the straight-line width
-SAT = {"w": 6.6, "d": 3.3, "body": 0.15, "fold": 0.07, "pitch": 0.25}         # ASSUMED stowed size (w across the slot)
-WING = {"n": 10, "len": 1.6, "w": 3.1}                                        # ASSUMED: two wings of ten panels
+SAT = {"w": 6.6, "d": 3.3, "body": 0.15, "pitch": 0.25, "dish_r": 0.52, "dish_y": 2.68}   # ASSUMED stowed size (w across the slot)
+WING = {"n": 24, "len": 1.0, "w": 4.2, "boom": 2.2}   # folds, each fold's length and width, boom reach: read off photos
 N_STACK = 24                                  # the full load Ram asked to see go out, one after another
 TRACK_Z = 30.46                               # underside of the satellite that is next out
 BAY = (27.6, 41.0)                            # the part of the hull given an inside
@@ -82,10 +83,13 @@ def M(k):
         "dark": lambda: principled("SatDark", (0.03, 0.032, 0.036), 0.5),
         "white": lambda: principled("SatWhite", (0.52, 0.53, 0.54), 0.5),
         "lens": lambda: principled("SatLens", (0.01, 0.01, 0.015), 0.08, 0.0, 1.0),
-        "cells": lambda: mat_grid("SolarCells", (0.012, 0.018, 0.055), (0.017, 0.026, 0.075), (0.20, 0.21, 0.24),
-                                  0.2, 0.1, 0.0035, 0.22, 0.0, 0.6),
+        "cells": lambda: mat_grid("SolarCells", (0.005, 0.007, 0.022), (0.007, 0.010, 0.030), (0.07, 0.08, 0.10),
+                                  0.2, 0.1, 0.0035, 0.30, 0.0, 0.2),
         "antenna": lambda: mat_grid("PhasedArray", (0.50, 0.51, 0.53), (0.56, 0.57, 0.58), (0.12, 0.12, 0.13),
                                     0.4, 0.4, 0.008, 0.45),
+        "blanket": lambda: principled("ArrayBlanket", (0.10, 0.11, 0.14), 0.5),
+        "board": lambda: principled("ArrayBoard", (0.62, 0.58, 0.44), 0.5),
+        "silver": lambda: principled("SatDeck", (0.80, 0.81, 0.82), 0.35, 0.35),
         "frame": lambda: ss.mat_metal("DispenserSteel", (0.42, 0.42, 0.43), 0.42, 1.0),
         "inner": lambda: ss.mat_metal("BayWall", (0.50, 0.50, 0.51), 0.45, 1.0),
         "retain": lambda: principled("RetentionFrame", (0.55, 0.36, 0.06), 0.45, 0.3),
@@ -483,63 +487,102 @@ def slab(bm, uvl, c, size, mat_i, uv_off=(0, 0)):
     return ret["verts"]
 
 
-SAT_MATS = ("alu", "dark", "white", "lens", "cells", "antenna")
+SAT_MATS = ("alu", "dark", "white", "lens", "cells", "antenna", "blanket", "board", "silver")
+
+
+def disc(bm, uvl, c, r, h, mat_i, seg=40, tilt=None):
+    """An upright cylinder: round openings, hubs and dish rims."""
+    m = Matrix.Translation(c) @ (tilt or Matrix.Identity(4))
+    ret = bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=h, matrix=m)
+    for f in {f for v in ret["verts"] for f in v.link_faces}:
+        f.material_index = mat_i
 
 
 def sat_mesh(kind):
-    """kind: 'stowed' (arrays folded flat on top), 'bus' (arrays gone to the wings), 'panel' (one array panel)."""
+    """kind: 'bus', 'fold' (one fold of a solar blanket), 'board' (a pale end board), 'dish', 'boom', 'stowed' (all in one).
+
+    Shape read off Starlink's and HEO's photos of V3s in orbit: a bright flat bus in three bays, round dishes on short
+    arms at the corners, and two long dark blankets with many cross folds, a pale board at each end, on thin booms."""
     me = bpy.data.meshes.get("V3_" + kind)
     if me:
         return me
-    me = bpy.data.meshes.new("V3_" + kind)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    A, D_, W_, L, C, P = range(6)
+    A, D_, W_, L, C, P, B_, E, S = range(9)
     w, d, b = SAT["w"], SAT["d"], SAT["body"]
-    if kind == "panel":                       # origin on the hinge line, panel runs +Y, cells up
-        ln, pw = WING["len"], WING["w"]
-        slab(bm, uv, (0, ln / 2, 0.0), (pw, ln - 0.03, 0.018), W_)
-        for x in (-pw / 4, pw / 4):
-            slab(bm, uv, (x, ln / 2, 0.011), (pw / 2 - 0.05, ln - 0.09, 0.006), C)
-        for x in (-pw * 0.36, 0, pw * 0.36):
-            slab(bm, uv, (x, 0, 0), (0.16, 0.05, 0.035), A)
-    else:
-        slab(bm, uv, (0, 0, b / 2), (d, w, b * 0.72), W_)                                  # flat body
+    ln, pw = WING["len"], WING["w"]
+    if kind == "fold":                        # origin on the hinge line, runs +X, cells up
+        slab(bm, uv, (ln / 2, 0, 0.0), (ln - 0.02, pw, 0.0016), B_)
+        n = 4                                 # each blanket is stitched from strips, so four cell strips across
+        for i in range(n):
+            y = (i + 0.5) / n * pw - pw / 2
+            slab(bm, uv, (ln / 2, y, 0.0012), (ln - 0.07, pw / n - 0.05, 0.0010), C)
+    elif kind == "board":
+        slab(bm, uv, (ln / 2, 0, 0.0), (ln - 0.02, pw + 0.10, 0.0025), E)
+        for y in (-pw / 3, 0.0, pw / 3):      # three fittings along the board
+            slab(bm, uv, (ln / 2, y, 0.0), (0.42, 0.34, 0.0036), A)
+        for x in (0.03, ln - 0.03):
+            slab(bm, uv, (x, 0, 0.0), (0.03, pw + 0.10, 0.0036), A)
+    elif kind == "boom":                      # a unit length along +X, stretched as it goes out
+        ss.beam(bm, (0, 0, 0), (1, 0, 0), 0.045)
+        for f in bm.faces:
+            f.material_index = A
+    elif kind == "dish":                      # hinge line at the origin, dish out along +X, open side up
+        r, x0 = SAT["dish_r"], SAT["dish_r"] + 0.10
+        rows = []
+        for i in range(9):
+            q = r * i / 8
+            rows.append([bm.verts.new((x0 + q * math.cos(k / 48 * math.tau), q * math.sin(k / 48 * math.tau),
+                                       0.012 + 0.036 * (i / 8) ** 2)) for k in range(48)] if i
+                        else [bm.verts.new((x0, 0, 0.012))])
+        for i in range(8):
+            for k in range(48):
+                j = (k + 1) % 48
+                f = (rows[0][0], rows[1][k], rows[1][j]) if i == 0 else (rows[i][k], rows[i + 1][k], rows[i + 1][j], rows[i][j])
+                bm.faces.new(f).material_index = W_
+        disc(bm, uv, (x0, 0, 0.004), 0.16, 0.014, D_)
+        disc(bm, uv, (x0, 0, 0.040), 0.06, 0.022, D_)                                      # feed
+        for s in (-1, 1):
+            ss.beam(bm, (x0 + 0.02, s * 0.03, 0.03), (x0 - r * 0.9, s * r * 0.35, 0.036), 0.012)
+        slab(bm, uv, (x0 / 2, 0, 0.004), (x0, 0.12, 0.016), A)                             # arm
+        slab(bm, uv, (0, 0, 0.004), (0.07, 0.36, 0.04), A)                                 # hinge
+    elif kind == "bus":
+        slab(bm, uv, (0, 0, b / 2), (d - 0.06, w - 0.06, b * 0.80), W_)                    # flat body
         for sx in (-1, 1):                                                                 # edge rails, corner fittings
             slab(bm, uv, (sx * (d / 2 - 0.02), 0, b / 2), (0.05, w, b), A)
             for y in (-w / 2 + 0.07, -1.4, 1.4, w / 2 - 0.07):
                 slab(bm, uv, (sx * (d / 2 - 0.03), y, 0.12), (0.10, 0.12, SAT["pitch"] - 0.012), A)
-            for y in (-2.35, -0.7, 0.7, 2.35):                                           # dark avionics along the edge
+            for y in (-2.35, -0.7, 0.7, 2.35):                                             # dark avionics along the edge
                 slab(bm, uv, (sx * (d / 2 + 0.002), y, b / 2), (0.02, 1.15, b * 0.5), D_)
         for sy in (-1, 1):
             slab(bm, uv, (0, sy * (w / 2 - 0.02), b / 2), (d, 0.05, b), A)
+            slab(bm, uv, (0, sy * (w / 2 + 0.004), b / 2), (d * 0.8, 0.02, b * 0.6), D_)
         for i in range(4):                                                                 # antenna panels underneath
             slab(bm, uv, (0, -w / 2 + 0.85 + i * (w - 1.7) / 3, 0.012), (d - 0.36, 1.48, 0.03), P)
+        bay = (w - 0.24) / 3                                                               # the deck: three bright bays
+        for i in (-1, 0, 1):
+            for sx in (-1, 1):
+                slab(bm, uv, (sx * (d - 0.2) / 4, i * bay, b - 0.004), ((d - 0.2) / 2 - 0.05, bay - 0.13, 0.016), S)
+        for y in (-bay / 2, bay / 2):
+            slab(bm, uv, (0, y, b - 0.002), (d - 0.12, 0.10, 0.012), D_)
+        slab(bm, uv, (0, 0, b), (0.05, w - 0.3, 0.018), A)
+        for x, y, r in ((-0.55, 0.45, 0.26), (0.55, 0.45, 0.26), (0.0, -0.75, 0.20)):      # round dark openings
+            disc(bm, uv, (x, y, b + 0.006), r + 0.04, 0.010, A)
+            disc(bm, uv, (x, y, b + 0.008), r, 0.012, L)
         for sx, sy in ((-1, -1), (1, 1)):                                                  # laser terminals
-            slab(bm, uv, (sx * (d / 2 - 0.22), sy * 0.0, b + 0.03), (0.22, 0.26, 0.10), D_)
-            slab(bm, uv, (sx * (d / 2 - 0.10), sy * 0.0, b + 0.035), (0.03, 0.14, 0.07), L)
-        slab(bm, uv, (0, 0, b), (d - 0.3, 2.9, 0.02), A)                                   # radiator deck and avionics
-        for x, y, sx, sy, sz, mi in ((-0.55, 0.95, 0.9, 0.7, 0.08, W_), (0.6, 0.95, 0.9, 0.7, 0.06, D_),
-                                     (0.55, -0.95, 0.9, 0.7, 0.08, W_), (-0.6, -0.95, 0.9, 0.7, 0.06, D_),
-                                     (0, 0, 0.7, 0.7, 0.07, D_), (0, 0, 0.3, 0.3, 0.09, A)):
-            slab(bm, uv, (x, y, b + sz / 2), (sx, sy, sz), mi)
-        for y in (-0.5, 0.5):                                                              # harness runs
-            slab(bm, uv, (0, y, b + 0.02), (d - 0.7, 0.05, 0.03), D_)
-        if kind == "stowed":                                                               # two folded arrays on top
-            for sy in (-1, 1):
-                for i in range(5):
-                    z = b + 0.006 + (i + 0.5) * SAT["fold"] / 5
-                    slab(bm, uv, (0, sy * 2.38, z), (WING["w"] - 0.18, WING["len"] - 0.02, SAT["fold"] / 5 * 0.6),
-                         C if i == 4 else (D_ if i % 2 else W_))
-                    if i == 4:
-                        for x in (-0.74, 0.74):
-                            slab(bm, uv, (x, sy * 2.38, z + 0.007), (1.40, WING["len"] - 0.10, 0.004), C)
-        else:
-            for sy in (-1, 1):                                                             # cradles the arrays left
-                slab(bm, uv, (0, sy * 2.38, b), (d - 0.3, 1.6, 0.02), A)
-                for x in (-1.1, 0, 1.1):
-                    slab(bm, uv, (x, sy * 2.38, b + 0.02), (0.07, 1.5, 0.03), D_)
-    bm.normal_update()
+            slab(bm, uv, (sx * (d / 2 - 0.22), sy * 1.85, b + 0.03), (0.22, 0.26, 0.08), D_)
+            slab(bm, uv, (sx * (d / 2 - 0.10), sy * 1.85, b + 0.035), (0.03, 0.14, 0.06), L)
+    elif kind == "stowed":                                                                 # one mesh, for the full stack
+        for part, m in _sat_parts(0.0):
+            tmp = sat_mesh(part).copy()
+            tmp.transform(m)
+            bm.from_mesh(tmp)
+            bpy.data.meshes.remove(tmp)
+    else:
+        raise KeyError(kind)
+    me = bpy.data.meshes.new("V3_" + kind)
+    if kind not in ("stowed", "dish"):
+        bm.normal_update()
     bm.to_mesh(me)
     bm.free()
     for k in SAT_MATS:
@@ -560,48 +603,75 @@ def sat_stowed(loc, rot=(0, 0, 0)):
     return o
 
 
-def sat_deployed(loc, rot=(0, 0, 0), unfold=1.0, tilt=0.0):
-    """Bus with its two wings; unfold 0..1 opens the zigzag, tilt turns the wings about their long axis (degrees)."""
-    bus = link(sat_mesh("bus"), "StarlinkV3_deployed")
-    bus.location, bus.rotation_euler = loc, [math.radians(a) for a in rot]
-    half = math.radians(88 - 85 * unfold)                       # each panel's angle off flat: 3 degrees when open
-    for sy in (-1, 1):
-        arm = link(None, "WingRoot", bus)
-        arm.location = (0, sy * SAT["w"] / 2, SAT["body"] + 0.02)
-        arm.rotation_euler = (0, math.radians(tilt), 0 if sy > 0 else math.pi)
-        if sy < 0:
-            arm.rotation_euler = Matrix.Rotation(math.radians(tilt), 3, "Y").__matmul__(
-                Matrix.Rotation(math.pi, 3, "Z")).to_euler()
-        bm = bmesh.new()                                        # yoke
-        for x in (-0.9, 0.9):
-            ss.beam(bm, (0, 0, 0), (x, 0.9, 0), 0.06)
-        ss.beam(bm, (-1.4, 0.9, 0), (1.4, 0.9, 0), 0.06)
-        ss.beam(bm, (0, -0.15, 0), (0, 0.1, 0), 0.16)
-        ss.new_obj("Yoke", bm, M("alu"), smooth=False).parent = arm
-        y, z = 0.93, 0.0
-        panels = []
-        for i in range(WING["n"]):
-            a = half if i % 2 == 0 else -half
-            p = link(sat_mesh("panel"), "ArrayPanel", arm)
-            p.location, p.rotation_euler = (0, y, z), (a, 0, 0)
-            y, z = y + WING["len"] * math.cos(a), z + WING["len"] * math.sin(a)
-            panels.append(p)
-        _WINGS.setdefault(bus.name, []).append(panels)
-    return bus
+def _ease(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3.0 - 2.0 * x)
 
 
-_WINGS = {}     # bus name -> the two wings' panels, root first (children order isn't guaranteed)
+# How one opens, as fractions of the whole: the dishes swing out at the corners, the two folded blankets ride out on
+# their booms and tip up, then both blankets stretch out together. The order follows the film Ram linked (a concept
+# film); SpaceX hasn't shown the sequence.
+UNFOLD = {"dish": (0.0, 0.20), "boom": (0.12, 0.34), "tip": (0.28, 0.42), "wing": (0.40, 1.0)}
 
 
-def set_unfold(bus, unfold):
-    """Open both wings' zigzag: 0 folded flat on the bus, 1 open (3 degrees off flat)."""
-    half = math.radians(88.0 - 85.0 * min(1.0, max(0.0, unfold)))
-    for panels in _WINGS.get(bus.name, []):
-        y, z = 0.93, 0.0
-        for k, p in enumerate(panels):
-            a = half if k % 2 == 0 else -half
-            p.location, p.rotation_euler = (0.0, y, z), (a, 0.0, 0.0)
-            y, z = y + WING["len"] * math.cos(a), z + WING["len"] * math.sin(a)
+def unfold_stage(u, k):
+    a, b = UNFOLD[k]
+    return _ease((u - a) / (b - a))
+
+
+def wing_folds(open_):
+    """(x, z, angle) of each fold of a wing in its own frame, the first board's middle at the origin. Pure maths."""
+    a = math.radians(89.8 - 82.8 * open_)               # each fold's angle off flat: 7 degrees when open, so folds show
+    ln = WING["len"]
+    x, z, out = -ln / 2 * math.cos(a), -ln / 2 * math.sin(a), []
+    for k in range(WING["n"] + 2):
+        s = a if k % 2 == 0 else -a
+        out.append((x, z, s))
+        x, z = x + ln * math.cos(s), z + ln * math.sin(s)
+    return out
+
+
+def _sat_parts(u):
+    """Every part of one satellite as (mesh kind, matrix) with u 0 folded .. 1 open, bus frame."""
+    T, Rt = Matrix.Translation, Matrix.Rotation
+    b, d = SAT["body"], SAT["d"]
+    parts = [("bus", Matrix.Identity(4))]
+    swing = unfold_stage(u, "dish")
+    for sx in (-1, 1):
+        side = Matrix.Identity(4) if sx > 0 else Rt(math.pi, 4, "Z")
+        for sy in (-1, 1):                              # folded, the dish lies inboard on the deck; it hinges over the edge
+            parts.append(("dish", side @ T((d / 2 - 0.02, sy * SAT["dish_y"], b + 0.020)) @ Rt(-math.pi + math.radians(155) * swing, 4, "Y")
+                          @ Rt(math.pi, 4, "X")))
+        out, tip, open_ = (unfold_stage(u, k) for k in ("boom", "tip", "wing"))
+        x = 0.56 + (d / 2 + WING["boom"] - 0.56) * out
+        z = b + 0.045 + 0.10 * out
+        for y in (-0.55, 0.55):
+            parts.append(("boom", side @ T((0.10, y, b + 0.022)) @ Rt(-math.atan2(z - b - 0.022, x - 0.10) * out, 4, "Y")
+                          @ Matrix.Diagonal((x - 0.10, 1, 1, 1))))
+        frame = side @ T((x, 0, z)) @ Rt(-math.pi / 2 * (1.0 - tip), 4, "Y")
+        folds = wing_folds(open_)
+        for k, (fx, fz, a) in enumerate(folds):
+            kind = "board" if k in (0, len(folds) - 1) else "fold"
+            parts.append((kind, frame @ T((fx, 0, fz)) @ Rt(-a, 4, "Y")))
+    return parts
+
+
+_PARTS = {}     # satellite name -> its part objects, in _sat_parts order
+
+
+def sat_deployed(loc, rot=(0, 0, 0), unfold=1.0):
+    """A satellite made of moving parts; set_unfold opens it."""
+    root = link(None, "StarlinkV3_deployed")
+    root.location, root.rotation_euler = loc, [math.radians(a) for a in rot]
+    _PARTS[root.name] = [link(sat_mesh(kind), "V3Part_" + kind, root) for kind, _ in _sat_parts(0.0)]
+    set_unfold(root, unfold)
+    return root
+
+
+def set_unfold(root, unfold):
+    """0 folded flat .. 1 dishes out and both solar blankets stretched."""
+    for o, (_, m) in zip(_PARTS[root.name], _sat_parts(min(1.0, max(0.0, unfold)))):
+        o.matrix_basis = m
 
 
 def stack_in_dispenser(first_out=0.0, n=N_STACK):
@@ -717,7 +787,7 @@ def look(pos, target, lens, up=(0, 0, 1), fstop=0.0, focus=None):
 ASSUMPTIONS = {
     "door_m": (DOOR["w"], DOOR["h"], DOOR["z"]),
     "sat_folded_m": (SAT["w"], SAT["d"], SAT["pitch"]),
-    "wing_panels": (WING["n"], WING["len"], WING["w"]),
+    "wing_folds": (WING["n"], WING["len"], WING["w"]),
     "stack": N_STACK,
     "stack_basis": "24 deployed, as Ram asked; ASSUMED for Flight 16",
     "deploy_timing": "one every 0.75 s at 8.5 m/s (film timing; real releases ~68 s apart)",

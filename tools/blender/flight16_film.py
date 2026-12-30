@@ -205,9 +205,15 @@ SHOTS = [
     ("landing_burn", 377.0, 381.5), # above the tower: 13 engines, then 5
     ("catch", 382.0, 386.0),        # booster into the chopsticks as they close
     ("booster_rails", 384.6, 389.1),  # close: the grid fins touch down and the landing rails sink on their cylinders
+    ("stand_lower", 400.0, 411.0),  # that night: the arms swing the caught booster beside the tower and lower it
+    ("stand_touch", 411.5, 417.5),  # close: it settles on the transport stand and the arms let go
+    ("stand_away", 418.0, 426.0),   # the transporter takes it away from the tower
+    ("return_road", 430.0, 437.0),  # down Highway 4 with its escort, the towers lit behind
+    ("return_home", 440.0, 448.0),  # back at the production site, into Megabay 1
     ("orbit_burn", 1554.6, 1562.6), # night: one Raptor lights and pushes the ship into orbit
     ("ship_orbit", 2023.0, 2031.0), # ship in orbit: payload door opens
     ("pez_deploy", 2086.0, 2110.0), # all 24 Starlink V3s leave the Pez slot one by one and drift off in a line
+    ("sat_unfold", 2130.0, 2143.0), # close on one of them: dishes swing out, then two 25 m solar blankets stretch open
     ("deorbit_burn", 77729.0, 77734.0),  # tail first, one Raptor fires the deorbit burn
     ("reentry", 79780.0, 79788.0),  # belly first inside the plasma sheath over the Pacific, about 83 km up
     ("reentry_flapcam", 79996.0, 80002.0),  # onboard view past the aft flap, the glow along the belly, 76 km up
@@ -221,6 +227,9 @@ SHOTS = [
 # Mission seconds per second of film, where a shot does not run in real time: the loading is a time-lapse, and the
 # liftoff's close-ups run a little slow, as SpaceX shows them.
 PACE = {"fuel_site": 23.0, "fuel_frost": 178.0, "fuel_topping": 23.0, "liftoff_wide": 0.5, "ship_qd": 0.35, "release": 0.4, "rise_below": 0.7}
+# The booster's trip home happens hours later, so these shots carry a caption in place of the clock and dials.
+CAPTIONS = {"stand_lower": "Lowered beside the tower", "stand_touch": "Onto the transport stand", "stand_away": "Leaving the launch pad",
+            "return_road": "Highway 4 to the production site", "return_home": "Back at Megabay 1"}
 FUEL_SHOTS = ("fuel_site", "fuel_frost", "fuel_topping")   # these carry the propellant panel
 
 
@@ -863,8 +872,8 @@ def let_go(pad, t):
     site.release(top, (t + 0.15) / 0.9)
 
 
-EXPOSURE = {"ship_qd": -0.9, "arm_away": -1.2, "fin_steer": -0.2, "flap_steer": -0.3, "booster_rails": 0.4, "ship_rails": 0.4, "fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
-            "orbit_burn": -0.1, "ship_orbit": -0.1, "pez_deploy": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
+EXPOSURE = {"stand_lower": 0.5, "stand_touch": 0.0, "stand_away": 0.5, "return_road": 1.4, "return_home": 0.3, "ship_qd": -0.9, "arm_away": -1.2, "fin_steer": -0.2, "flap_steer": -0.3, "booster_rails": 0.4, "ship_rails": 0.4, "fuel_site": 0.15, "fuel_frost": -0.2, "fuel_topping": -0.4, "liftoff_wide": -0.7, "pad_drone": 0.15, "deluge_top": -0.05, "deluge": -1.2, "release": -1.2, "rise_below": -1.6, "hot_staging": -0.2, "boostback": -0.2, "booster_fall": -0.1, "booster_glide": -0.6,
+            "orbit_burn": -0.1, "ship_orbit": -0.1, "pez_deploy": -0.1, "sat_unfold": -0.1, "deorbit_burn": -0.2, "reentry": -0.6, "reentry_flapcam": 0.0,
             "ship_flip": -0.3, "ship_landing": -0.3, "ship_catch": -0.3}
 
 
@@ -910,6 +919,15 @@ CLOUDY = ("fuel_site", "fuel_frost", "fuel_topping", "pad_drone", "pad_wide", "d
           "rise_below", "clear_tower", "booster_glide")            # shots with a voxel cloud in them
 
 
+NIGHT_SITE = tuple(CAPTIONS)     # the rollout film's night sets: many lamps, so its bounce settings and light tree
+
+
+def night_site(sc):
+    sc.max_bounces, sc.diffuse_bounces, sc.glossy_bounces, sc.transparent_max_bounces = 5, 3, 3, 8
+    ss.setp(sc, "use_light_tree", True)
+    bpy.context.scene.render.use_persistent_data = True
+
+
 def march_clouds(sc):
     ss.setp(sc, "volume_biased", True)
     ss.setp(sc, "volume_step_rate", 10.0)
@@ -935,6 +953,8 @@ def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1)
         if not gpu:                                   # CPU: fewer bounces, the temporal denoise covers the noise
             sc.max_bounces, sc.diffuse_bounces, sc.glossy_bounces = 4, 2, 2
             sc.transmission_bounces, sc.transparent_max_bounces, sc.volume_bounces = 2, 6, 0
+        if name in NIGHT_SITE:
+            night_site(sc)
         if gpu:
             use_gpu(sc)
         if oidn:
@@ -963,7 +983,8 @@ def film(out: Path, res, samples, fps, only=None, gpu=False, oidn=False, step=1)
 
 def telemetry(t, name=""):
     stage = t >= T_STAGE_SEP
-    return ({"fuel": {k: round(v, 4) for k, v in fuel.fill(t).items()}} if name in FUEL_SHOTS else {}) | {
+    return ({"fuel": {k: round(v, 4) for k, v in fuel.fill(t).items()}} if name in FUEL_SHOTS else {}) | (
+        {"caption": CAPTIONS[name]} if name in CAPTIONS else {}) | {
         "t": round(t, 3),
         "booster_lit": booster_engines_lit(t),
         "ship_lit": ship_engines_lit(t),
@@ -1653,6 +1674,32 @@ def shot_orbit_burn():
     return pose
 
 
+def _return(name):
+    """The booster's trip home is built from the rollout film's pad, transporter and site (flight16_return)."""
+    import flight16_return
+    return getattr(flight16_return, name)()
+
+
+def shot_stand_lower():
+    return _return("lower")
+
+
+def shot_stand_touch():
+    return _return("touch")
+
+
+def shot_stand_away():
+    return _return("away")
+
+
+def shot_return_road():
+    return _return("road")
+
+
+def shot_return_home():
+    return _return("home")
+
+
 def shot_ship_orbit():
     """The payload door opens on the Pez slot, in the same black sky as the deploy that follows (Ram, Dec 25, 2026: no
     Earth before the deploy either). Door size is ASSUMED."""
@@ -1721,6 +1768,51 @@ def shot_pez_deploy():
               28.0 - 8.0 * k)
     pose.pez_hardware = hardware
     pose.pez_sats = sats
+    return pose
+
+
+SAT_OPEN = {"start": 1.2, "takes": 8.6, "later": 2.6, "gap": 46.0}   # film timing, ASSUMED: s into the shot, s to open, s and m between satellites
+
+
+def shot_sat_unfold():
+    """Ram (Dec 29, 2026): what a Starlink V3 looks like and how it opens after the deployment. Close on one: the dishes swing
+    out at its corners, the folded solar blankets ride out on their booms, and both stretch open to about 60 m across.
+    The next ones in the line open after it, with the ship behind. Same black sky as the deploy."""
+    sun = (-0.62, -0.42, 0.66)
+    pez.light_black_sky(sun_from=sun)
+    pez.area("ShipKey", (-70.0, -190.0, 95.0), (-2.0, 0.0, 30.0), (70.0, 70.0), 6.0e5, (1.0, 0.97, 0.93))
+    pez.area("ShipKeyLee", (-190.0, 40.0, 70.0), (0.0, 0.0, 28.0), (70.0, 70.0), 9.0e5, (1.0, 0.97, 0.93))
+    pez.area("SatKey", (-265.0, -75.0, 85.0), (-225.0, -45.0, 31.0), (30.0, 30.0), 5.5e4, (1.0, 0.98, 0.95))
+    stack = Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
+    hide_booster(stack)
+    stack.ship_root.location = (0, 0, 0)
+    stack.ship_root.rotation_euler = (0.0, 0.0, 0.0)
+    hardware = pez.attach_payload_hardware(stack.ship_root)
+    pez.set_door_open(hardware, 1.0)
+    for ob in hardware["sats"]:
+        ob.hide_render = True                                     # the dispenser is empty by now
+    # Each lies with its wings across the line of travel, turned a little differently.
+    line = [((-225.0 + SAT_OPEN["gap"] * i, (-45.0, -30.0, -21.0)[i], 31.0 + (0.0, -4.0, 2.0)[i]),
+             pez.sat_deployed((0.0, 0.0, 0.0), unfold=0.0)) for i in range(3)]
+    t0 = SHOTS_T0["sat_unfold"]
+
+    def pose(t):
+        hide_booster(stack)
+        stack.show(None, None, 1.0)
+        _noise_w(t)
+        s = t - t0
+        for i, ((x, y, z), sat) in enumerate(line):
+            sat.location = (x - 0.8 * s, y, z)
+            sat.rotation_euler = (math.radians(4.0 + 0.5 * s - 3.0 * i), math.radians(-5.0 + 0.4 * s + 4.0 * i),
+                                  math.radians(90.0 + 6.0 * i - 0.6 * s))
+            pez.set_unfold(sat, (s - SAT_OPEN["start"] - SAT_OPEN["later"] * i) / SAT_OPEN["takes"])
+        k = min(1.0, max(0.0, (s - 1.8) / 7.4))
+        k = k * k * (3.0 - 2.0 * k)
+        lerp = lambda a, b: tuple(p + (q - p) * k for p, q in zip(a, b))  # noqa: E731
+        sx, sy, sz = line[0][1].location
+        cx, cy, cz = lerp((-9.4, -6.0, 6.1), (-58.0, -11.0, 18.5))
+        ax, ay, az = lerp((0.4, 0.2, -0.9), (8.0, -3.0, 5.0))
+        track((sx + cx, sy + cy, sz + cz), (sx + ax, sy + ay, sz + az), 28.0 - 4.0 * k)
     return pose
 
 
@@ -1964,7 +2056,9 @@ SHOT_BUILDERS = {"fuel_site": shot_fuel_site, "fuel_frost": shot_fuel_frost, "fu
                  "pad_drone": shot_pad_drone, "pad_wide": shot_pad_wide, "deluge_top": shot_deluge_top, "ascent": shot_ascent, "deluge": shot_deluge, "release": shot_release, "rise_below": shot_rise_below, "arm_away": shot_arm_away, "ship_qd": shot_ship_qd, "clear_tower": shot_clear_tower,
                  "hot_staging": shot_hot_staging, "ship_ascent": shot_ship_ascent, "boostback": shot_boostback, "booster_fall": shot_booster_fall, "fin_steer": shot_fin_steer, "booster_glide": shot_booster_glide,
                  "landing_burn": shot_landing_burn, "catch": shot_catch, "booster_rails": shot_booster_rails, "ship_orbit": shot_ship_orbit,
-                 "orbit_burn": shot_orbit_burn, "pez_deploy": shot_pez_deploy, "deorbit_burn": shot_deorbit_burn, "reentry": shot_reentry,
+                 "stand_lower": shot_stand_lower, "stand_touch": shot_stand_touch, "stand_away": shot_stand_away,
+                 "return_road": shot_return_road, "return_home": shot_return_home,
+                 "orbit_burn": shot_orbit_burn, "pez_deploy": shot_pez_deploy, "sat_unfold": shot_sat_unfold, "deorbit_burn": shot_deorbit_burn, "reentry": shot_reentry,
                  "reentry_flapcam": shot_reentry_flapcam, "ship_flip": shot_ship_flip,
                  "ship_landing": shot_ship_landing, "ship_catch": shot_ship_catch,
                  "flap_steer": shot_flap_steer, "ship_rails": shot_ship_rails}
@@ -1975,7 +2069,7 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
     """One frame of each named shot at its most telling moment, e.g. for 4K stills. name@T asks for mission time T."""
     moments = {"fuel_site": -2085.0, "fuel_frost": -1200.0, "fuel_topping": -200.0, "liftoff_wide": -0.3,
                "pad_drone": -13.0, "pad_wide": -7.0, "deluge_top": -3.6, "ascent": 80.0, "deluge": -3.2, "release": 0.4, "rise_below": 2.5, "clear_tower": 7.5, "hot_staging": 141.6, "ship_ascent": 145.5,
-               "boostback": 173.5, "booster_fall": 337.0, "booster_glide": 364.0, "landing_burn": 381.0, "catch": 386.0, "orbit_burn": 1559.0, "ship_orbit": 2029.0, "pez_deploy": 2103.0,
+               "boostback": 173.5, "booster_fall": 337.0, "booster_glide": 364.0, "landing_burn": 381.0, "catch": 386.0, "stand_lower": 405.0, "stand_touch": 414.0, "stand_away": 422.0, "return_road": 433.5, "return_home": 443.0, "orbit_burn": 1559.0, "ship_orbit": 2029.0, "pez_deploy": 2103.0, "sat_unfold": 2137.0,
                "deorbit_burn": 77732.0, "reentry": 79785.0, "reentry_flapcam": 80000.0, "ship_flip": 81068.0,
                "ship_landing": 81076.5, "ship_catch": 81083.5, "ship_qd": -0.4, "arm_away": 5.0, "fin_steer": 344.0,
                "booster_rails": 387.0, "flap_steer": 81013.0, "ship_rails": 81083.0}
@@ -1992,6 +2086,8 @@ def stills(out: Path, res, samples, names, gpu=False, oidn=False):
         ss.setp(bpy.context.scene.cycles, "volume_step_rate", 6.0)
         if name in CLOUDY:
             march_clouds(bpy.context.scene.cycles)
+        if name in NIGHT_SITE:
+            night_site(bpy.context.scene.cycles)
         if oidn:
             bpy.context.scene.cycles.use_denoising = True
         if gpu:
