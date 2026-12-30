@@ -30,7 +30,7 @@ def sun_dir():
     return math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)
 
 
-def bake(out: Path, width: int) -> None:
+def bake(out: Path, width: int, rays: int) -> None:
     import numpy as np
     from numba import njit, prange
     rnd = np.random.default_rng(92)
@@ -54,34 +54,39 @@ def bake(out: Path, width: int) -> None:
         h = (z - BASE) / (TOP - BASE)
         if h <= 0.0 or h >= 1.0:
             return 0.0
-        # Streets of cloud, with clear lanes: a broad pattern sets how high each patch may grow.
+        # Streets of cloud, with clear lanes: a broad pattern sets where the clouds stand and how high each may grow.
         big = 0.40 * vn(x / 5200.0 + 7.3, y / 4100.0 + 1.7, 0.5) + 0.35 * vn(x / 1500.0 + 3.1, y / 1300.0 + 9.2, 4.5) \
             + 0.25 * vn(x / 620.0 + 23.1, y / 560.0 + 19.2, 8.5)
-        room = (big - 0.50) * 4.6
-        if room <= 0.0:
+        core = min(1.0, (big - 0.50) * 4.6)
+        if core < -0.35:
             return 0.0
-        room = min(room, 1.0)
-        lump, amp, f, tot = 0.0, 0.5, 1.0 / 430.0, 0.0
-        for k in range(5 if fine else 2):
-            n = vn(x * f + 11.0 * k, y * f + 5.0 * k, z * f * 1.15 + 3.0 * k)
-            lump += amp * (1.0 - abs(2.0 * n - 1.0))
+        q = h / max(core, 0.12)
+        body = min(1.5 * core, 1.0 - q * q)                             # a dome over a nearly flat foot
+        foot = 1.0 - min(1.0, h / 0.09)
+        if body - 0.5 * foot < -0.62:
+            return 0.0
+        # Lumps on lumps eat into it. Each layer is turned against the last, so the noise's own grid never shows.
+        lump, amp, tot = 0.0, 0.5, 0.0
+        u, v, w = x / 640.0 + 11.0, y / 640.0 + 5.0, z / 520.0 + 3.0
+        for k in range(9 if fine else 3):
+            n = vn(u, v, w)
+            lump += amp * (1.0 - abs(2.0 * n - 1.0) if k < 4 else n + 0.12)
             tot += amp
-            amp *= 0.55
-            f *= 2.13
-        lump /= tot
-        shape = min(1.0, h / 0.16) * (1.0 - h / max(room, 0.05))        # nearly flat below, domed above
-        d = shape * 1.25 + (lump - 0.66) * 2.1
-        return max(0.0, min(1.0, d * 3.2))
+            amp *= 0.56
+            u, v, w = 2.03 * (0.80 * u + 0.60 * v) + 17.3, 2.03 * (-0.48 * u + 0.64 * v + 0.60 * w) + 9.1, 2.03 * (0.36 * u - 0.48 * v + 0.80 * w) + 4.7
+        d = body - 0.55 * foot + (lump / tot - 0.63) * 2.3
+        return max(0.0, min(1.0, d * 1.9))
 
-    SIG = 0.020
+    SIG = 0.024
 
     @njit(fastmath=True, cache=False)
     def to_sun(x, y, z):
-        s, step, tau = 40.0, 70.0, 0.0
-        for _ in range(7):
+        step, tau = 45.0, 0.0
+        s = step * np.random.random()
+        for _ in range(9):
             tau += dens(x + S[0] * s, y + S[1] * s, z + S[2] * s, False) * step
             s += step
-            step *= 1.6
+            step *= 1.45
         return tau * SIG
 
     M = 3000
@@ -116,11 +121,12 @@ def bake(out: Path, width: int) -> None:
     def sky():
         out = np.zeros((height, width, 3), np.float32)
         for j in prange(height):
-            v = (j + 0.5) / height
-            el = math.radians(UP_MAX * v * v)
-            ce, se = math.cos(el), max(math.sin(el), 1e-4)
-            for i in range(width):
-                az = 2 * math.pi * (i + 0.5) / width - math.pi
+            for ii in range(width * rays):
+                i = ii // rays
+                v = (j + np.random.random()) / height
+                el = math.radians(UP_MAX * v * v)
+                ce, se = math.cos(el), max(math.sin(el), 1e-4)
+                az = 2 * math.pi * (i + np.random.random()) / width - math.pi
                 dx, dy = ce * math.cos(az), ce * math.sin(az)
                 cs = dx * S[0] + dy * S[1] + se * S[2]
                 near = math.exp((cs - 1.0) / 0.22)                        # toward the sun
@@ -176,7 +182,9 @@ def bake(out: Path, width: int) -> None:
                         r += cov * air * (cr - r)
                         g += cov * air * (cg - g)
                         b += cov * air * (cb - b)
-                out[j, i, 0], out[j, i, 1], out[j, i, 2] = r, g, b
+                out[j, i, 0] += r / rays
+                out[j, i, 1] += g / rays
+                out[j, i, 2] += b / rays
         return out
 
     img = sky()
@@ -193,5 +201,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
     ap.add_argument("--width", type=int, default=12288)
+    ap.add_argument("--rays", type=int, default=3, help="rays through each point of the sky picture, against grain")
     a = ap.parse_args()
-    bake(a.out, a.width)
+    bake(a.out, a.width, a.rays)
