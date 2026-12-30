@@ -670,9 +670,9 @@ def pad_cloud(*sources, voxel=1.3, fire=True, density=0.30, near=False):
     return cloud.Cloud("PadCloud", (-210.0, -150.0, APRON_Z - 1.0), (230.0, 150.0, 290.0 if fire else 62.0), voxel, mat, sources)
 
 
-def loading_fog(clear=None, voxel=1.5):
+def loading_fog(clear=None, voxel=1.0):
     """The fog that covers the whole site while propellant loads (Ram, Dec 29, 2026), from the farm out past the pad."""
-    return cloud.FogBank((-345.0, -190.0, APRON_Z - 1.5), (195.0, 200.0, APRON_Z + 102.0), voxel, APRON_Z,
+    return cloud.FogBank((-345.0, -190.0, APRON_Z - 1.5), (195.0, 200.0, APRON_Z + 36.0), voxel, APRON_Z,
                          tuple(site.farm_point(100.0, 10.0))[:2], sky.sun_vector(*sky.PAD_SUN), clear=clear)
 
 

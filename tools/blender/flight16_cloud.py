@@ -220,12 +220,12 @@ def fog_shape(x, y, src, spread, wind=(-1.0, 0.0)):
     c = -dx * wind[1] + dy * wind[0]
     s, c = s + 11.0 * np.sin(c / 24.0 + 2.0) + 6.0 * np.sin(c / 9.5), c + 13.0 * np.sin(s / 29.0 + 1.0) + 6.0 * np.sin(s / 11.0)   # ragged edges
     front = 40.0 + 470.0 * spread
-    half = 34.0 + 0.36 * np.maximum(s, 0.0)
+    half = 46.0 + 0.36 * np.maximum(s, 0.0)
     across = np.abs(c + 0.05 * s) / half
     arms = 1.0 - 0.75 * _step(s, 190.0, 420.0) * (1.0 - _step(across, 0.10, 0.60))     # the gap between the arms
     side = 1.0 - _step(across, 0.55, 1.15)
-    ends = _step(s, -42.0, 6.0) * (1.0 - _step(s, front - 90.0, front))
-    tall = 36.0 + 16.0 * np.exp(-((s - 25.0) / 45.0) ** 2) + 12.0 * _step(s, 200.0, 420.0)
+    ends = _step(s, -100.0, -30.0) * (1.0 - _step(s, front - 90.0, front))
+    tall = 13.0 + 4.0 * np.exp(-((s - 25.0) / 45.0) ** 2)          # it lies on the ground (Ram, Dec 30), deepest by the farm
     thin = np.clip(0.75 * _step(s, 60.0, 400.0) + 0.55 * _step(across, 0.45, 1.05) + 0.4 * (1.0 - ends), 0.0, 1.0)
     return tall * side * ends * arms * min(1.0, 0.35 + 1.6 * spread), thin
 
@@ -254,11 +254,11 @@ class FogBank:
         z = self.z[None, None, :]
         v, d = self.voxel, FOG["speed"]
         big = _slide(_fbm_tile(192, 5, False, 3), self.shape, (-0.55 * d * t / v, 0.6 * t / v, 0.4 * t / v))
-        lump = _slide(_fbm_tile(256, 9, True, 11), self.shape, (-d * t / v, -0.8 * t / v, FOG["rise"] * t / v))
+        lump = _slide(_fbm_tile(256, 11, True, 11), self.shape, (-d * t / v, -0.8 * t / v, FOG["rise"] * t / v))
         knob = _slide(_fbm_tile(256, 20, True, 5), self.shape, (-1.1 * d * t / v, 0.9 * t / v, 1.3 * FOG["rise"] * t / v))
         lump = 0.62 * lump + 0.38 * knob                              # cauliflower: knobs on the big heads
         rag = _slide(_fbm_tile(256, 3, False, 7), self.shape, (-1.5 * d * t / v, 1.1 * t / v, 1.2 * t / v))
-        h = h * (0.45 + 1.15 * big)                                   # hills and hollows in the top
+        h = h * (0.55 + 0.85 * big)                                   # hills and hollows in the top
         tex = lump * (1 - thin) + (0.35 * lump + 0.65 * rag) * thin
         env = 1.0 - z / h
         shape = np.minimum(env, 0.75) * 0.9 + (tex - 0.66) * (1.25 + 0.2 * thin)

@@ -1962,6 +1962,10 @@ class TestFlight16Film(unittest.TestCase):
         cloud = (REPO / "tools/blender/flight16_cloud.py").read_text(encoding="utf-8")
         for part in ("class FogBank", "def fog_shape", "def light(self, dens)", "crease"):
             self.assertIn(part, cloud)
+        # Ram (Dec 30): it stays close to the land, well below the booster's 72 m, all over the site.
+        tall, more = (float(q) for q in re.search(r"tall = ([\d.]+) \+ ([\d.]+) \* np\.exp", cloud).groups())
+        low, swell = (float(q) for q in re.search(r"h = h \* \(([\d.]+) \+ ([\d.]+) \* big\)", cloud).groups())
+        self.assertLess((tall + more) * (low + swell), 25.0)
         scene = (REPO / "tools/blender/starship_scene.py").read_text(encoding="utf-8")
         for part in ("def catch_fitting(", "def _curved_tile("):
             self.assertIn(part, scene)
