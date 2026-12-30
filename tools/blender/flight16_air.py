@@ -62,12 +62,12 @@ def air(u, v, h, s, deg, fin, seed=0):
     rag = cloud._fbm_tile(96, 33, billow=True)
     curl = _sample(rag, uu * 15.0, vv * 15.0 + seed, run * 9.0)              # round rolls, more of them further on
     k = np.clip(past / 5.0, 0.0, 1.0)
-    tatter = _soft(0.60 * beat + 0.75 * ((1 - k) * wisp + k * curl), 0.62, 0.95)
+    tatter = _soft(0.60 * beat + 0.75 * ((1 - k) * wisp + k * curl), 0.70, 1.02)
     # Only behind the lattice itself: a stretched octagon, its outline softening downstream.
     edge = 0.05 + 0.10 * past
     half = wid * np.interp(uu, [0.30, 1.30, span - 1.0, span], [0.20, 0.5, 0.5, 0.27])
     inside = _soft(half - np.abs(vv), -edge, edge) * _soft(uu - 0.35, -edge, edge) * _soft(span - 0.05 - uu, -edge, edge)
-    after = _soft(h, 0.0, 0.45) * np.exp(-past / 4.0)
+    after = _soft(h, 0.0, 0.45) * np.exp(-past / 3.0)
     out = inside * jet * tatter * after * (0.62 + 0.38 * turn)
     # Just ahead of the fin the air piles up: a thin veil of fine streaks, on the side that meets the air when it turns.
     lean = 0.5 - 0.5 * np.clip(v / (wid / 2), -1.0, 1.0) * math.copysign(1.0, deg) * turn
@@ -84,7 +84,7 @@ def air(u, v, h, s, deg, fin, seed=0):
     return np.clip(out, 0.0, 1.0).astype(np.float32)
 
 
-def mat_air(name="FinAir", density=2.4, sky_light=(0.22, 0.26, 0.33)):
+def mat_air(name="FinAir", density=0.38, sky_light=(0.22, 0.26, 0.33)):
     """Thin white vapour: sunlit, with the sky's blue in its shaded side."""
     bpy = cloud.bpy
     m = bpy.data.materials.new(name)
