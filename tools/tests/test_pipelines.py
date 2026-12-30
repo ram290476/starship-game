@@ -1955,6 +1955,11 @@ class TestFlight16Film(unittest.TestCase):
         self.assertAlmostEqual(ns["COLD_BOX_H"], 159 * 0.3048, delta=0.3)
         film = self.SRC
         self.assertIn("highway.build(APRON_Z, TOWER, CROWN_H)", film)
+        # The coast's pattern is taken at one height, so the raised ground by the pad has no seam against the wide sheet.
+        sky = (REPO / "tools/blender/flight16_sky.py").read_text(encoding="utf-8")
+        coast = sky[sky.index("def mat_coast("):]
+        self.assertIn("ShaderNodeCombineXYZ\", X=x, Y=y, Z=z)", coast[:coast.index("return m")])
+        self.assertIn("taper=420.0", (REPO / "tools/blender/flight16_highway.py").read_text(encoding="utf-8"))
 
     def test_fueling_fog_and_catch_fittings(self):
         """Ram's notes (Dec 30, 2026): the fog covers the site, and the ship's catch points are tiled ramps over a groove."""

@@ -50,8 +50,9 @@ def along(line, x):
     return line[-1][1]
 
 
-def _strip(bm, line, lo, hi, z, step=6.0, wobble=0.0):
-    """A flat ribbon between lo and hi metres to the left of a line."""
+def _strip(bm, line, lo, hi, z, step=6.0, wobble=0.0, taper=0.0):
+    """A flat ribbon between lo and hi metres to the left of a line. With taper it starts at nothing and takes that many
+    metres to reach its full width, so it has no square end when seen from the air."""
     rnd = random.Random(4)
     pts = []
     for (x0, y0), (x1, y1) in zip(line, line[1:]):
@@ -64,6 +65,9 @@ def _strip(bm, line, lo, hi, z, step=6.0, wobble=0.0):
         d = math.hypot(b[0] - a[0], b[1] - a[1])
         n = (-(b[1] - a[1]) / d, (b[0] - a[0]) / d)
         l, h = lo + rnd.uniform(-wobble, wobble), hi + rnd.uniform(-wobble, wobble)
+        if taper:
+            k = min(1.0, math.hypot(p[0] - line[0][0], p[1] - line[0][1]) / taper)
+            l, h = l * k, h * k
         row.append([bm.verts.new((p[0] + n[0] * k, p[1] + n[1] * k, z)) for k in (l, h)])
     for a, b in zip(row, row[1:]):
         bm.faces.new((a[0], b[0], b[1], a[1]))
@@ -103,7 +107,7 @@ def build_road(g):
     side, and the turning circle where it meets the beach."""
     m = frame((0, 0), 0)
     sand, tar, yellow, white, walk = (bmesh.new() for _ in range(5))
-    _strip(sand, ROAD, -11.5, 22.0, g + 0.16, wobble=1.6)
+    _strip(sand, ROAD, -11.5, 22.0, g + 0.16, wobble=1.6, taper=420.0)
     _strip(tar, ROAD, -ROAD_HALF, ROAD_HALF, g + 0.20)
     x, y, r = ROUND
     ring = [(x + r * math.cos(a), y + r * math.sin(a)) for a in (2 * math.pi * i / 40 for i in range(40))]
