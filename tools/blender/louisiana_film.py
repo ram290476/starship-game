@@ -25,7 +25,9 @@ import flight16_cloud as cloud  # noqa: E402, I001
 import flight16_exhaust as exhaust  # noqa: E402
 import flight16_film as f  # noqa: E402
 import flight16_site as site  # noqa: E402
+import flight16_pez as pez  # noqa: E402
 import louisiana_stills as stills  # noqa: E402
+import louisiana_v4 as v4  # noqa: E402
 import starship_scene as ss  # noqa: E402
 
 FLIGHT = "STARSHIP FLIGHT 92"
@@ -46,18 +48,24 @@ SHOTS = [
     ("from_the_gulf", 8.0, 16.0, -0.20, 50000.0, None),
     ("climb", 16.0, 22.5, -0.35, 80000.0, None),
     ("catch", 379.5, 388.5, -0.35, 50000.0, None),
+    ("deploy", 2100.0, 2118.0, 0.25, 0.0, "Starlink"),            # the caption counts the satellites
     # Several pads at work at once (Ram's ask, Dec 31, 2026). Their clock is their own; each pad's T+ comes from FLEET.
     ("fleet_pair", 0.0, 9.0, -0.45, 50000.0, "One lifts off as another lands"),
+    ("fleet_ship", 0.0, 10.0, -0.45, 50000.0, "A ship comes home as the next one leaves"),
     ("fleet_row", 0.0, 8.0, -0.25, 50000.0, "Pad after pad"),
     ("fleet_gulf", 0.0, 9.0, -0.20, 50000.0, "Launches and landings together"),
-    ("fleet_air", 0.0, 10.0, -0.20, 120000.0, "Starbase, Louisiana"),
+    ("fleet_air", 0.0, 10.0, -0.20, 120000.0, "Up over the Gulf, and back to the tower"),
+    ("fleet_routes", 0.0, 10.0, 0.0, 0.0, "Up over the Gulf, and back to the tower"),
 ]
 # What each pad (by its number, west to east) is doing: T+ on its own mission when the shot starts. After T+300 it is a
-# booster coming home; before that, a launch.
+# booster coming home, after T+80000 a ship; before that, a launch. STACKING: its arms set the next booster on the mount.
+STACKING = 2.0e5
 FLEET = {
+    "fleet_ship": {0: f.T_SHIP_CATCH - 7.0, 1: STACKING, 2: 1.5, 3: 13.0},
     "fleet_pair": {1: -1.5, 0: 377.0, 3: 14.0},
     "fleet_row": {1: 379.0, 2: 0.5, 5: 9.0, 4: 374.0, 7: 3.0},
     "fleet_gulf": {0: 375.5, 1: 5.0, 2: 374.0, 3: 0.0, 4: 379.0, 5: 9.0},
+    "fleet_routes": {},
     "fleet_air": {1: 3.0, 2: 374.0, 3: 11.0, 4: 371.5, 5: -1.0, 7: 7.0},
 }
 TIMES = {s[0]: s for s in SHOTS}
@@ -243,7 +251,7 @@ def shot_tower_top():
 
     def pose(t):
         k = ease(share("tower_top", t))
-        f.track(mix((-120.0, -58.0, 118.0), (-96.0, -84.0, 136.0), k), (0.0, 8.0, 126.0 + 4.0 * k), 30.0)
+        f.track(mix((-128.0, -62.0, 124.0), (-104.0, -90.0, 142.0), k), (0.0, 8.0, 134.0 + 4.0 * k), 27.0)
     return pose
 
 
@@ -288,19 +296,15 @@ def shot_clear_tower():
 
 
 def shot_from_the_gulf():
-    """From the water behind a shrimp boat, as in SpaceX's video: the stack climbs into the light over the marsh."""
+    """From the water, the view of SpaceX's video with no boat in it (Ram's ask, Dec 31, 2026): the stack climbs into the light over the marsh."""
     go = Launch(column=260.0)
     cam = Vector((-760.0, -2050.0, la.SEA + 7.5))
     look = (Vector((0.0, 0.0, 0.0)) - cam).normalized()
     side = Vector((look.y, -look.x, 0.0)).normalized()
-    boat = cam + look * 105.0 - side * 24.0
-    root = la.build_trawler((boat.x, boat.y), math.atan2(side.y, side.x) + 0.25)
 
     def pose(t):
         go.pose(t)
         s = t - TIMES["from_the_gulf"][1]
-        root.location.z = la.SEA + 0.16 * math.sin(1.1 * s)
-        root.rotation_euler.x, root.rotation_euler.y = 0.022 * math.sin(0.9 * s + 0.6), 0.012 * math.sin(1.3 * s)
         c = cam + side * 0.9 * s
         f.track((c.x, c.y, c.z + 0.12 * math.sin(1.0 * s)), (60.0, 0.0, 205.0), 26.0)
     return pose
@@ -354,18 +358,20 @@ def fall_z(t):
 
 
 class Flyer:
-    """Another of the same vehicle, sharing its meshes, with its own plumes to switch."""
+    """Another of the same vehicle, sharing its meshes, with its own plumes to switch. part: "stack", "booster" or "ship"."""
 
-    def __init__(self, like, ship=True):
+    def __init__(self, like, part="stack"):
         self.root = la.empty("Flyer", (0.0, 0.0, 0.0))
         bpy.context.view_layer.update()
-        base = like.root.matrix_world.inverted()
-        plumes = {o.name: key for key, objs in like.booster_sets.items() for o in objs}
-        other = {o.name for objs in like.ship_sets.values() for o in objs}
-        aboard = {o.name for o in like.ship_root.children_recursive}
-        self.plumes = {key: [] for key in like.booster_sets}
+        lit, dark = (like.ship_sets, like.booster_sets) if part == "ship" else (like.booster_sets, like.ship_sets)
+        base = (like.ship_root if part == "ship" else like.root).matrix_world.inverted()
+        plumes = {o.name: key for key, objs in lit.items() for o in objs}
+        other = {o.name for objs in dark.values() for o in objs}
+        if part != "stack":
+            other |= {o.name for o in (like.booster_root if part == "ship" else like.ship_root).children_recursive}
+        self.plumes = {key: [] for key in lit}
         for o in like.root.children_recursive:
-            if o.type not in ("MESH", "LIGHT") or o.name in other or (o.name in aboard and not ship):
+            if o.type not in ("MESH", "LIGHT") or o.name in other:
                 continue
             c = o.copy()
             c.parent, c.matrix_parent_inverse = self.root, la.Matrix()
@@ -380,6 +386,27 @@ class Flyer:
                 o.hide_render = k != key
 
 
+def ship_z(t):
+    """Height of a returning ship's base: its catch pins end on the arms' rails."""
+    rest = la.ARM_TOP + 0.8 - ss.SHIP_PIN_Z - v4.GROW
+    return rest + f.glide(f.RETURN_ABOVE, t) + f.settle(t, f.T_SHIP_CATCH)
+
+
+def route(xy, way, kind, until=None):
+    """World points of a path from a pad: "up" to orbit, or "back" for the booster from staging on."""
+    dx, dy = v4.heading(way)
+    if kind == "up":
+        ts = [0.5 * i for i in range(60)] + [30.0 + 2.0 * i for i in range(int(((until or 420.0) - 30.0) / 2.0) + 1)]
+        at = [v4.climb(t, lambda t: f.REST_Z + f.liftoff_height(t)) for t in ts]
+    else:
+        ts = [140.0 + 2.0 * i for i in range(113)] + [366.0 + 0.5 * i for i in range(41)]
+        at = [v4.home(t, fall_z) for t in ts]
+    return [(xy[0] + dx * d, xy[1] + dy * d, z) for d, z in at]
+
+
+WAYS = ("southeast", "south")
+
+
 class Fleet:
     """The whole site with several pads launching and catching, each on its own clock."""
 
@@ -389,11 +416,22 @@ class Fleet:
         f.frost(up)
         down = f.Stack(booster_len=90.0)
         f.scorched(down)
+        lend = [up, down]
+        self.lift = None
+        if any(80000.0 < t0 < STACKING for t0 in FLEET[name].values()):
+            lend.append(f.Stack(booster_len=40.0, ship_len=60.0, ship_sea_level=True, fwd_fold=f.SHIP_FWD_FOLD))
+            ss.set_flaps(lend[-1].ship_root, *f.flap_fold(f.T_SHIP_CATCH - 3.0))
         for i, t0 in FLEET[name].items():
             x, y = la.pads()[i]
-            launch = t0 < 300.0
-            fly = Flyer(up if launch else down, ship=launch)
-            job = {"pad": self.pads[i], "t0": t0, "fly": fly, "xy": (x, y), "launch": launch}
+            if t0 >= STACKING:
+                self._stacking(i, down, lend[-1])
+                continue
+            launch, ship = t0 < 300.0, t0 > 80000.0
+            fly = Flyer(lend[-1], "ship") if ship else Flyer(up, "stack") if launch else Flyer(down, "booster")
+            way = WAYS[(i // 2) % 2]
+            job = {"pad": self.pads[i], "t0": t0, "fly": fly, "xy": (x, y), "launch": launch, "ship": ship, "way": v4.heading(way)}
+            if not ship:
+                job["line"] = v4.Line(route((x, y), way, "up" if launch else "back"), v4.UP if launch else v4.BACK, "PathUp" if launch else "PathBack")
             if launch:
                 spot = la.empty("Spot", (x, y, 0.0))
                 job["fire"] = Launch._fire()
@@ -406,26 +444,58 @@ class Fleet:
                                            (WideSteam(seed=23 + i).at, blast.at), parent=spot)
                 job["hot"] = [mat] + [m for m in {o.active_material for o in job["fire"] if o.type == "MESH"} if m]
             self.jobs.append(job)
-        for st in (up, down):                                      # the originals only lend their meshes
+        for st in lend:                                      # the originals only lend their meshes
             for o in list(st.root.children_recursive) + [st.root]:
                 bpy.data.objects.remove(o, do_unlink=True)
 
+    def _stacking(self, i, booster, ship):
+        """The chopsticks hold the next booster over the mount; its ship waits on the transporter beside the pad."""
+        x, y = la.pads()[i]
+        fly = Flyer(booster, "booster")
+        fly.show(None)
+        rig = la.Transporter(xy=(x - 74.0, y - 34.0), z=la.APRON - 1.0)
+        up = Flyer(ship, "ship")
+        up.show(None)
+        up.root.parent, up.root.location, up.root.rotation_euler.z = rig.root, (0.0, 0.0, rig.SEAT), f.SHIP_CATCH_YAW
+        self.lift = (fly, (x, y), self.pads[i])
+
     def pose(self, s):
         f._noise_w(s)
+        if self.lift:
+            fly, xy, pad = self.lift
+            z = f.REST_Z + max(0.0, 11.0 - 0.85 * s)
+            fly.root.location = (*xy, z)
+            pad.pose(0.0, 1.0)
+            pad.raise_arms(z + f.FIN_LOW - 0.8 - la.ARM_TOP)
         for j in self.jobs:
             t = j["t0"] + s
-            j["fly"].show(f.booster_key(t))
+            j["fly"].show(f.ship_key(t) if j["ship"] else f.booster_key(t))
             if j["launch"]:
                 h = f.liftoff_height(t)
-                j["fly"].root.location = (*j["xy"], f.REST_Z + h)
+                out, _ = v4.climb(t, f.liftoff_height)
+                j["fly"].root.location = (j["xy"][0] + j["way"][0] * out, j["xy"][1] + j["way"][1] * out, f.REST_Z + h)
+                lean = math.atan2(v4.climb(t + 0.5, f.liftoff_height)[0] - out, f.liftoff_height(t + 0.5) - h) if t > 0 else 0.0
+                j["fly"].root.rotation_euler = la.Vector((j["way"][0] * math.sin(lean), j["way"][1] * math.sin(lean), math.cos(lean))).to_track_quat("Z", "Y").to_euler()
                 j["pad"].pose(OPEN, ease((t - ARM_AWAY[0]) / (ARM_AWAY[1] - ARM_AWAY[0])) if t > 0 else 0.0)
                 j["steam"].set(t)
                 heat = f._burn(j["fire"], t, h)
                 for m in j["hot"]:
                     m.node_tree.nodes["Heat"].outputs[0].default_value = heat
+            elif j["ship"]:
+                j["fly"].root.location, j["fly"].root.rotation_euler.z = (*j["xy"], ship_z(t)), f.SHIP_CATCH_YAW
+                j["pad"].pose(0.6 * (1.0 - ease(f.arm_closure(t, f.T_SHIP_CATCH + 1.0))), 1.0)
             else:
-                j["fly"].root.location = (*j["xy"], fall_z(t))
+                out, z = v4.home(t, fall_z)
+                j["fly"].root.location = (j["xy"][0] + j["way"][0] * out, j["xy"][1] + j["way"][1] * out, z)
                 j["pad"].pose(0.6 * (1.0 - ease(f.arm_closure(t, f.T_CATCH))), 1.0)
+
+
+    def view(self, pixels=3.0):
+        """Once the camera stands: size the path lines for it."""
+        cam = bpy.context.scene.camera
+        for j in self.jobs:
+            if "line" in j:
+                j["line"].view(cam.location, cam.data.lens, pixels)
 
 
 def shot_fleet_pair():
@@ -436,6 +506,7 @@ def shot_fleet_pair():
         go.pose(t)
         k = ease(share("fleet_pair", t))
         f.track_shaken((-250.0, -900.0, la.APRON + 14.0), (-250.0, 0.0, 150.0 + 40.0 * k), 21.0, t, 0.12)
+        go.view()
     return pose
 
 
@@ -447,6 +518,7 @@ def shot_fleet_row():
         go.pose(t)
         k = share("fleet_row", t)
         f.track((-2300.0 + 60.0 * k, -900.0, 120.0 + 10.0 * k), (2420.0, 110.0, 230.0), 60.0)
+        go.view()
     return pose
 
 
@@ -458,6 +530,7 @@ def shot_fleet_gulf():
         go.pose(t)
         k = share("fleet_gulf", t)
         f.track((-2200.0 + 70.0 * k, -2300.0, la.SEA + 14.0), (1750.0 + 70.0 * k, 750.0, 540.0), 29.0)
+        go.view()
     return pose
 
 
@@ -469,6 +542,104 @@ def shot_fleet_air():
         go.pose(t)
         k = share("fleet_air", t)
         f.track((-2300.0 + 160.0 * k, -1900.0, 780.0), (1700.0 + 160.0 * k, 0.0, 330.0), 30.0)
+        go.view()
+    return pose
+
+
+def shot_fleet_ship():
+    """Along the first pads from the west: the near tower catches a ship, the next sets a new booster on its mount with the
+    ship for it waiting, and beyond them two more climb away."""
+    go = Fleet("fleet_ship", voxel=2.0)
+
+    def pose(t):
+        go.pose(t)
+        k = ease(share("fleet_ship", t))
+        f.track((-1500.0 + 30.0 * k, -590.0, la.APRON + 34.0), (800.0 + 30.0 * k, 325.0, 330.0), 38.0)
+        go.view()
+    return pose
+
+
+def shot_fleet_routes():
+    """From 45 km up, off to the side: the whole of each path, up over the Gulf and the booster's way back to its tower,
+    drawn as they fly. flight16_sky's coast runs north to south with the sea on +x, so here +x is south and +y is east."""
+    alt = 45000.0
+    f.sky.altitude_world(alt, f.sky.sun_vector(16.0, 150.0), coast_x=1500.0, seed=3.0)
+    lines = []
+    for c in range(la.COMPLEXES):
+        xy, way, dots = la.pads()[2 * c + 1], WAYS[c % 2], []
+        up, back = ([(-y, x, z - alt) for x, y, z in route(xy, way, kind)] for kind in ("up", "back"))
+        for rgb, name in ((v4.UP, "PathUp"), (v4.BACK, "PathBack")):
+            bm = la.bmesh.new()
+            la.bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
+            dots.append(ss.new_obj(name + "Dot", bm, v4.mat_line(name + "Dot", tuple(0.5 + 0.5 * q for q in rgb), 6.0)))
+        lines.append((v4.Line(up, v4.UP, "PathUp"), v4.Line(back, v4.BACK, "PathBack"), dots, 28.0 * c))
+
+    def pose(t):
+        k = share("fleet_routes", t)
+        eye = (66000.0, -156000.0 + 6000.0 * k, 0.0)
+        f.track(eye, (66000.0, 0.0, 2000.0), 16.0)
+        for up, back, (d0, d1), wait in lines:
+            flown = 60.0 + 440.0 * k - wait                        # T+ on this mission, sped up about 40 times
+            for line, dot, kind in ((up, d0, "up"), (back, d1, "back")):
+                n = sum(1 for u in route_times(kind) if u <= flown)
+                line.view(eye, 16.0, 3.0, n / len(line.pts))
+                line.ob.hide_render = dot.hide_render = n < 2
+                p = line.pts[min(len(line.pts), max(1, n)) - 1]
+                dot.location, dot.scale = p, (0.0032 * math.dist(p, eye),) * 3
+    return pose
+
+
+def route_times(kind):
+    return ([0.5 * i for i in range(60)] + [30.0 + 2.0 * i for i in range(196)]) if kind == "up" else (
+        [140.0 + 2.0 * i for i in range(113)] + [366.0 + 0.5 * i for i in range(41)])
+
+
+# --- Satellites -------------------------------------------------------------------------------------------------------------
+OUT_ALREADY = 62                 # satellites gone when the shot starts
+GAP, SPEED = 0.30, 15.0          # film timing: s between releases, m/s out of the slot
+
+
+def deployed(t):
+    """How many satellites have left the ship at time t."""
+    return max(0, min(v4.SATS, OUT_ALREADY + 1 + int((t - TIMES["deploy"][1]) / GAP)))
+
+
+def shot_deploy():
+    """A V4 in orbit sends out its Starlink V3s one after another, in the black sky Ram chose for Flight 16."""
+    pez.N_STACK = v4.SATS
+    pez.DEPLOY.update(gap=GAP, speed=SPEED, drop=(0.06, 0.24), spin=1.0)
+    pez.light_black_sky(sun_from=(-0.48, -0.58, 0.66))
+    v4.long = False                                                # the bay is cut into the V3 ship, then the tanks grow
+    stack = f.Stack(sea_level=False, ship_len=20.0, ship_sea_level=False)
+    v4.long = True
+    f.hide_booster(stack)
+    stack.ship_root.location = (0, 0, 0)
+    old, pez.N_STACK = pez.N_STACK, 24                             # the dispenser's posts stay inside the nose
+    root, door = pez.open_up_ship(stack.ship_root)
+    pez.N_STACK = old
+    pez.bay_lights(70.0)
+    sats = pez.stack_in_dispenser(0.0, v4.SATS)
+    for o in sats:
+        o.parent = root
+    v4.lengthen(root, down=True)
+    pez.set_door_open({"door": door}, 1.0)
+    hardware = {"deployed": {}, "sats": sats}
+    pez.add_sat_beacons(hardware)
+    pez.area("ShipKey", (-70.0, -190.0, 95.0), (-2.0, 0.0, 20.0), (80.0, 80.0), 6.0e5, (1.0, 0.97, 0.93))
+    t0 = TIMES["deploy"][1] - OUT_ALREADY * GAP
+
+    def pose(t):
+        f.hide_booster(stack)
+        stack.show(None, None, 1.0)
+        pez.pose_deployed_sats(sats, t, t0, hardware=hardware)
+        gone = pez.stack_drop(t, t0, v4.SATS)
+        for i, o in enumerate(sats):
+            if i - gone > 36.0:                                    # the rest wait out of sight behind the closed nose
+                o.hide_render = True
+        pez.pose_sat_beacons(hardware, sats, t, t0)
+        f._noise_w(t)
+        k = ease(share("deploy", t) * 1.15)
+        f.track(mix((-52.0, -66.0, 46.0), (-190.0, -150.0, 78.0), k), mix((-14.0, 0.0, 23.0), (-92.0, 0.0, 24.0), k), 25.0 - 4.0 * k)
     return pose
 
 
@@ -478,7 +649,8 @@ BUILD = {name[5:]: fn for name, fn in list(globals().items()) if name.startswith
 def prepare(name, res, samples, gpu):
     ss.clear()
     pose = BUILD[name]()
-    la.haze_all(TIMES[name][4])
+    if TIMES[name][4]:
+        la.haze_all(TIMES[name][4])
     stills.settings(res, samples, gpu)
     sc = bpy.context.scene
     sc.view_settings.exposure = TIMES[name][3]
@@ -491,7 +663,7 @@ def prepare(name, res, samples, gpu):
 def shoot(pose, t, path):
     pose(t)
     cam = bpy.context.scene.camera.data
-    cam.clip_start, cam.clip_end = 0.5, 200000.0
+    cam.clip_start, cam.clip_end = 0.5, 2.0e5 if TIMES[path.parent.name if path.parent.name in TIMES else path.stem][4] else 1.0e7
     for m in bpy.data.materials:
         if m.get("swell_node"):
             m.node_tree.nodes[m["swell_node"]].inputs["W"].default_value = 0.10 * (t % 1000.0)
@@ -500,9 +672,21 @@ def shoot(pose, t, path):
     print(f"= {path}", flush=True)
 
 
+HEADERS = {"deploy": "STARSHIP V4 PAYLOAD DEPLOY"}
+
+
 def telemetry(name, t):
-    cap = TIMES[name][5]
-    return f.telemetry(t) | {"flight": FLIGHT} | ({"caption": cap, "header": "STARBASE LOUISIANA" if name in FLEET else "BEFORE LAUNCH"} if cap else {})
+    row, cap = f.telemetry(t) | {"flight": FLIGHT, "v4": True}, TIMES[name][5]
+    if len(row["ship_lit"]) == 6:
+        row["ship_lit"] = list(range(9))
+    if name == "deploy":
+        cap = f"{deployed(t)} of {v4.SATS} satellites"
+    if cap:
+        row |= {"caption": cap, "header": HEADERS.get(name, "STARBASE LOUISIANA" if name in FLEET else "BEFORE LAUNCH")}
+    if name in FLEET:
+        row["flight"] = "SEVERAL FLIGHTS A DAY"
+        row["legend"] = [["Starship's way up", [90, 175, 255]], ["Booster's way back", [255, 160, 60]]]
+    return row
 
 
 def main(argv):

@@ -66,6 +66,10 @@ def ship_layout():
     return sl + vac
 
 
+def ship_layout_v4():
+    return ship_layout()[:3] + [(3.1 * math.cos(math.pi * i / 3 + math.pi / 6), 3.1 * math.sin(math.pi * i / 3 + math.pi / 6), 0.95) for i in range(6)]
+
+
 def clock(t):
     sign = "T+" if t >= 0 else "T-"
     s = int(abs(t))
@@ -168,6 +172,10 @@ def overlay(img: Image.Image, tm: dict) -> Image.Image:
             d.line([(0, H - band + y), (W, H - band + y)], fill=(0, 0, 0, int(215 * min(1.0, 1.5 * y / band) ** 1.4)))
         d.text((W // 2, H - int(114 * k)), tm.get("header", "SUPER HEAVY RETURN"), font=font(int(20 * k), True), fill=(200, 205, 212, 235), anchor="mm")
         d.text((W // 2, H - int(74 * k)), tm["caption"].upper(), font=font(int(36 * k), True), fill=(255, 255, 255, 255), anchor="mm")
+        for i, (text, rgb) in enumerate(tm.get("legend", ())):       # what the lines in the picture mean
+            y = H - int((92 - 40 * i) * k)
+            d.line([(int(60 * k), y), (int(120 * k), y)], fill=(*rgb, 255), width=max(2, int(5 * k)))
+            d.text((int(138 * k), y), text, font=font(int(22 * k), True), fill=(255, 255, 255, 240), anchor="lm")
         d.text((W // 2, H - int(36 * k)), tm.get("flight", FLIGHT), font=font(int(15 * k), True), fill=(210, 210, 210, 230), anchor="mm")
         return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
     t = tm["t"]
@@ -181,7 +189,7 @@ def overlay(img: Image.Image, tm: dict) -> Image.Image:
     d.text((x0 + int(150 * k), H - int(16 * k)), "SUPER HEAVY", font=font(int(14 * k), True),
            fill=(220, 220, 220, 230), anchor="mm")
     x1 = W - int(110 * k)
-    engine_map(d, x1, cy, r, ship_layout(), set(tm["ship_lit"]), k)
+    engine_map(d, x1, cy, r, ship_layout_v4() if tm.get("v4") else ship_layout(), set(tm["ship_lit"]), k)
     dial(d, x1 - int(300 * k), cy, r, tm["ship_speed"], 30000, "SPEED", "KM/H", k)
     dial(d, x1 - int(150 * k), cy, r, tm["ship_alt"], 300, "ALTITUDE", "KM", k)
     d.text((x1 - int(150 * k), H - int(16 * k)), "STARSHIP", font=font(int(14 * k), True),

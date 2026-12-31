@@ -29,8 +29,8 @@ import louisiana_sky as lsky  # noqa: E402
 
 if bpy:
     import starship_scene as ss
-    # SpaceX's Louisiana video shows the longer Starship to come, about 142 m tall against the 144.5 m tower.
-    ss.VEHICLE.update(booster_h=80.5, ship_h=61.0)
+    ss.VEHICLE.update(booster_h=80.5)                              # Starship V4; louisiana_v4 lengthens the ship
+    import louisiana_v4 as v4  # noqa: F401
     import flight16_site as site
     import starbase_site as sb
     from flight16_sky import _G
@@ -607,6 +607,7 @@ class Pad:
         else:
             self.fixed, self.arms = [_copy(o) for o in like.fixed], [_copy(o) for o in like.arms]
             self.ship_arm = _copy(like.ship_arm)
+        self.carriage = next(o for o in self.fixed if "arriage" in o.name)
         for o in self.fixed + self.arms + [self.ship_arm]:
             o.parent = self.root
         y = REACH - TOWER_W / 2 - 1.2
@@ -620,6 +621,12 @@ class Pad:
         for s, o in zip((-1, 1), self.arms):
             o.rotation_euler.z = s * math.radians(38.0) * opened
         self.ship_arm.rotation_euler.z = math.radians(16.0) - math.radians(100.0) * swung
+
+    def raise_arms(self, dz):
+        """The chopsticks and their carriage, dz metres above their place in the catch (below it: negative)."""
+        self.carriage.location.z = dz
+        for o in self.arms:
+            o.location.z = ARM_TOP + dz
 
 
 def _copy(o):
