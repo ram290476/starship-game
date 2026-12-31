@@ -27,6 +27,7 @@ import flight16_film as f  # noqa: E402
 import flight16_site as site  # noqa: E402
 import flight16_pez as pez  # noqa: E402
 import louisiana_stills as stills  # noqa: E402
+import louisiana_barge as barge  # noqa: E402
 import louisiana_v4 as v4  # noqa: E402
 import starship_scene as ss  # noqa: E402
 
@@ -37,6 +38,8 @@ ARM_AWAY = (3.2, 7.0)            # the ship arm swings clear once the ship has c
 # name, T+ start, T+ end, exposure, haze length (m), caption before the launch
 SHOTS = [
     ("aerial", -5400.0, -5392.5, -0.20, 170000.0, "Starbase, Louisiana"),
+    ("barge_in", -5300.0, -5292.0, 0.0, 60000.0, "Boosters and ships arrive by sea"),
+    ("ashore", -5200.0, -5190.0, -0.25, 50000.0, "Rolling ashore at the Gulf wharf"),
     ("gigabay", -5000.0, -4993.0, -0.15, 50000.0, "Leaving the Gigabay"),
     ("road", -4000.0, -3993.0, 0.10, 50000.0, "On the way to the pad"),
     ("towers", -600.0, -593.0, -0.15, 50000.0, None),
@@ -196,6 +199,52 @@ def shot_aerial():
         k = share("aerial", t)
         go = Vector((900.0 * k, 160.0 * k, -110.0 * k))
         f.track(tuple(Vector(pos) + go), tuple(Vector(aim) + go), lens * (1.0 + 0.10 * k))
+    return pose
+
+
+def rolling(kind, y):
+    """A vehicle on its carriers at a berth. Returns place(x): its tail x metres along the wharf from the barge's door."""
+    root, wheels = barge.build_carrier(kind)
+
+    def place(x):
+        root.location = (barge.BAYOU[0] + x, y, barge.QUAY)
+        for w in wheels:
+            w.rotation_euler.y = x / 0.42
+    return place
+
+
+def shot_barge_in():
+    """Low over the channel: a tug brings the next covered barge in from the Gulf, another lies open at the wharf."""
+    barge.build_wharf()
+    x0, (near, far) = barge.BAYOU[0], barge.BERTHS
+    barge.build_barge((x0 + 2.0, near))
+    rolling("ship", near)(-34.0)
+    b, tug = barge.build_barge((0, 0), -math.pi / 2, shut=True), barge.build_tug((0, 0), math.pi / 2)
+
+    def pose(t):
+        k = share("barge_in", t)
+        y = -200.0 + 46.0 * k
+        b.location.x, b.location.y = x0 + 150.0, y
+        tug.location.x, tug.location.y = x0 + 150.0, y + 32.0
+        bob = 0.10 * math.sin(1.2 * t)
+        tug.location.z, tug.rotation_euler.y = la.SEA + bob, 0.010 * math.sin(1.2 * t + 0.7)
+        f.track((x0 + 370.0 - 20.0 * k, -400.0 + 20.0 * k, 46.0), (x0 - 480.0, 130.0 + 20.0 * k, 10.0), 22.0)
+    return pose
+
+
+def shot_ashore():
+    """On the wharf: a booster rolls out of the barge's lit cover, engine end first, a ship ahead of it on its own carriers."""
+    barge.build_wharf()
+    x0, (near, far) = barge.BAYOU[0], barge.BERTHS
+    barge.build_barge((x0 + 2.0, near))
+    barge.build_barge((x0 + 2.0, far))
+    boost, ship = rolling("booster", near), rolling("ship", near + 44.0)
+
+    def pose(t):
+        k = share("ashore", t)
+        boost(-2.0 - 17.0 * k)
+        ship(-74.0 - 6.0 * k)
+        f.track(mix((x0 - 92.0, near - 40.0, 7.5), (x0 - 98.0, near - 46.0, 9.5), k), (x0 - 4.0, near + 13.0, 11.0), 22.0)
     return pose
 
 
