@@ -46,7 +46,20 @@ SHOTS = [
     ("from_the_gulf", 8.0, 16.0, -0.20, 50000.0, None),
     ("climb", 16.0, 22.5, -0.35, 80000.0, None),
     ("catch", 379.5, 388.5, -0.35, 50000.0, None),
+    # Several pads at work at once (Ram's ask, Dec 31, 2026). Their clock is their own; each pad's T+ comes from FLEET.
+    ("fleet_pair", 0.0, 9.0, -0.45, 50000.0, "One lifts off as another lands"),
+    ("fleet_row", 0.0, 8.0, -0.25, 50000.0, "Pad after pad"),
+    ("fleet_gulf", 0.0, 9.0, -0.20, 50000.0, "Launches and landings together"),
+    ("fleet_air", 0.0, 10.0, -0.20, 120000.0, "Starbase, Louisiana"),
 ]
+# What each pad (by its number, west to east) is doing: T+ on its own mission when the shot starts. After T+300 it is a
+# booster coming home; before that, a launch.
+FLEET = {
+    "fleet_pair": {1: -1.5, 0: 377.0, 3: 14.0},
+    "fleet_row": {1: 379.0, 2: 0.5, 5: 9.0, 4: 374.0, 7: 3.0},
+    "fleet_gulf": {0: 375.5, 1: 5.0, 2: 374.0, 3: 0.0, 4: 379.0, 5: 9.0},
+    "fleet_air": {1: 3.0, 2: 374.0, 3: 11.0, 4: 371.5, 5: -1.0, 7: 7.0},
+}
 TIMES = {s[0]: s for s in SHOTS}
 
 
@@ -331,6 +344,134 @@ def shot_catch():
     return pose
 
 
+# --- Several pads at once ---------------------------------------------------------------------------------------------------
+def fall_z(t):
+    """Height of a booster's base from high up on its landing burn down to the arms: catch_z with the fall before it."""
+    if t >= f.T_LANDING_5:
+        return catch_z(t)
+    burn = max(0.0, f.T_LANDING_5 - max(t, f.T_LANDING_13)) / 8.0
+    return catch_z(f.T_LANDING_5) + 380.0 * burn ** 1.6 + 118.0 * max(0.0, f.T_LANDING_13 - t)
+
+
+class Flyer:
+    """Another of the same vehicle, sharing its meshes, with its own plumes to switch."""
+
+    def __init__(self, like, ship=True):
+        self.root = la.empty("Flyer", (0.0, 0.0, 0.0))
+        bpy.context.view_layer.update()
+        base = like.root.matrix_world.inverted()
+        plumes = {o.name: key for key, objs in like.booster_sets.items() for o in objs}
+        other = {o.name for objs in like.ship_sets.values() for o in objs}
+        aboard = {o.name for o in like.ship_root.children_recursive}
+        self.plumes = {key: [] for key in like.booster_sets}
+        for o in like.root.children_recursive:
+            if o.type not in ("MESH", "LIGHT") or o.name in other or (o.name in aboard and not ship):
+                continue
+            c = o.copy()
+            c.parent, c.matrix_parent_inverse = self.root, la.Matrix()
+            c.matrix_local = base @ o.matrix_world
+            bpy.context.collection.objects.link(c)
+            if o.name in plumes:
+                self.plumes[plumes[o.name]].append(c)
+
+    def show(self, key):
+        for k, objs in self.plumes.items():
+            for o in objs:
+                o.hide_render = k != key
+
+
+class Fleet:
+    """The whole site with several pads launching and catching, each on its own clock."""
+
+    def __init__(self, name, voxel=2.5, column=200.0):
+        self.pads, self.jobs = la.build_site(), []
+        up = f.Stack(booster_len=column, rough=0.9)
+        f.frost(up)
+        down = f.Stack(booster_len=90.0)
+        f.scorched(down)
+        for i, t0 in FLEET[name].items():
+            x, y = la.pads()[i]
+            launch = t0 < 300.0
+            fly = Flyer(up if launch else down, ship=launch)
+            job = {"pad": self.pads[i], "t0": t0, "fly": fly, "xy": (x, y), "launch": launch}
+            if launch:
+                spot = la.empty("Spot", (x, y, 0.0))
+                job["fire"] = Launch._fire()
+                for o in job["fire"]:
+                    o.parent = spot
+                fires = [(x + s * d, y, la.APRON + 6.0) for s in (-1, 1) for d in (15.0, 55.0)]
+                mat = cloud.mat_cloud(f"FleetCloud{i}", 0.30, fires=fires, fine=0.20, sky_light=(0.200, 0.170, 0.160))
+                blast = exhaust.GroundBlast(la.DECK + 0.4, f.liftoff_height, 8.5)
+                job["steam"] = cloud.Cloud(f"FleetCloud{i}", (-380.0, -115.0, la.APRON - 1.0), (380.0, 115.0, 330.0), voxel, mat,
+                                           (WideSteam(seed=23 + i).at, blast.at), parent=spot)
+                job["hot"] = [mat] + [m for m in {o.active_material for o in job["fire"] if o.type == "MESH"} if m]
+            self.jobs.append(job)
+        for st in (up, down):                                      # the originals only lend their meshes
+            for o in list(st.root.children_recursive) + [st.root]:
+                bpy.data.objects.remove(o, do_unlink=True)
+
+    def pose(self, s):
+        f._noise_w(s)
+        for j in self.jobs:
+            t = j["t0"] + s
+            j["fly"].show(f.booster_key(t))
+            if j["launch"]:
+                h = f.liftoff_height(t)
+                j["fly"].root.location = (*j["xy"], f.REST_Z + h)
+                j["pad"].pose(OPEN, ease((t - ARM_AWAY[0]) / (ARM_AWAY[1] - ARM_AWAY[0])) if t > 0 else 0.0)
+                j["steam"].set(t)
+                heat = f._burn(j["fire"], t, h)
+                for m in j["hot"]:
+                    m.node_tree.nodes["Heat"].outputs[0].default_value = heat
+            else:
+                j["fly"].root.location = (*j["xy"], fall_z(t))
+                j["pad"].pose(0.6 * (1.0 - ease(f.arm_closure(t, f.T_CATCH))), 1.0)
+
+
+def shot_fleet_pair():
+    """From the shore side: the first complex's east pad launches while its west pad catches a booster."""
+    go = Fleet("fleet_pair", voxel=1.8)
+
+    def pose(t):
+        go.pose(t)
+        k = ease(share("fleet_pair", t))
+        f.track_shaken((-250.0, -900.0, la.APRON + 14.0), (-250.0, 0.0, 150.0 + 40.0 * k), 21.0, t, 0.12)
+    return pose
+
+
+def shot_fleet_row():
+    """Down the row of towers from the west with a long lens."""
+    go = Fleet("fleet_row")
+
+    def pose(t):
+        go.pose(t)
+        k = share("fleet_row", t)
+        f.track((-2300.0 + 60.0 * k, -900.0, 120.0 + 10.0 * k), (2420.0, 110.0, 230.0), 60.0)
+    return pose
+
+
+def shot_fleet_gulf():
+    """From the Gulf, looking up the coast: three complexes at work, mirrored in the water."""
+    go = Fleet("fleet_gulf")
+
+    def pose(t):
+        go.pose(t)
+        k = share("fleet_gulf", t)
+        f.track((-2200.0 + 70.0 * k, -2300.0, la.SEA + 14.0), (1750.0 + 70.0 * k, 750.0, 540.0), 29.0)
+    return pose
+
+
+def shot_fleet_air():
+    """High over the shore: launches and landings all the way down the coast."""
+    go = Fleet("fleet_air", voxel=3.0)
+
+    def pose(t):
+        go.pose(t)
+        k = share("fleet_air", t)
+        f.track((-2300.0 + 160.0 * k, -1900.0, 780.0), (1700.0 + 160.0 * k, 0.0, 330.0), 30.0)
+    return pose
+
+
 BUILD = {name[5:]: fn for name, fn in list(globals().items()) if name.startswith("shot_")}
 
 
@@ -361,7 +502,7 @@ def shoot(pose, t, path):
 
 def telemetry(name, t):
     cap = TIMES[name][5]
-    return f.telemetry(t) | {"flight": FLIGHT} | ({"caption": cap, "header": "BEFORE LAUNCH"} if cap else {})
+    return f.telemetry(t) | {"flight": FLIGHT} | ({"caption": cap, "header": "STARBASE LOUISIANA" if name in FLEET else "BEFORE LAUNCH"} if cap else {})
 
 
 def main(argv):
