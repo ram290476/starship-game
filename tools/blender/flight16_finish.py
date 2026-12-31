@@ -211,7 +211,8 @@ def overlay(img: Image.Image, tm: dict) -> Image.Image:
     return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
 
 
-def finish(film: Path, out: Path, denoise: bool, strength: float, contrast: float, saturation: float):
+def finish(film: Path, out: Path, denoise: bool, strength: float, contrast: float, saturation: float,
+           even: bool = False, lift: float = 1.0):
     import cv2
     import numpy as np
     meta = json.loads((film / "shots.json").read_text())
@@ -227,8 +228,10 @@ def finish(film: Path, out: Path, denoise: bool, strength: float, contrast: floa
                     im = cv2.fastNlMeansDenoisingColoredMulti(imgs, i, 5, None, strength, strength, 7, 21)
                 else:
                     im = cv2.fastNlMeansDenoisingColored(im, None, strength, strength, 7, 21)
+            if lift != 1.0:                                                    # opens the dark areas, whites stay put
+                im = (255.0 * (im / 255.0) ** (1.0 / lift) + 0.5).astype(np.uint8)
             rgb = finish_stills.grade(cv2.cvtColor(im, cv2.COLOR_BGR2RGB), contrast,
-                                      SATURATION.get(shot, saturation))
+                                      saturation if even else SATURATION.get(shot, saturation))
             n += 1
             overlay(Image.fromarray(np.asarray(rgb)), f).save(tmp / f"{n:05d}.png")
         print("finished", shot, len(tel), "frames", flush=True)
@@ -246,6 +249,8 @@ def main():
     ap.add_argument("--strength", type=float, default=7.0)
     ap.add_argument("--contrast", type=float, default=1.1)
     ap.add_argument("--saturation", type=float, default=1.15)
+    ap.add_argument("--even", action="store_true", help="the same saturation for every shot, without this film's own list")
+    ap.add_argument("--lift", type=float, default=1.0, help="above 1 opens up the dark areas")
     a = ap.parse_args()
     if a.still:
         import cv2
@@ -259,7 +264,7 @@ def main():
         return
     film, out = a.paths
     out.parent.mkdir(parents=True, exist_ok=True)
-    finish(film, out, not a.no_denoise, a.strength, a.contrast, a.saturation)
+    finish(film, out, not a.no_denoise, a.strength, a.contrast, a.saturation, a.even, a.lift)
 
 
 if __name__ == "__main__":

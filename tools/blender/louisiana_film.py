@@ -5,7 +5,7 @@ Flight 16 film. The times, heights and flight number are film assumptions: nothi
 
     python3 tools/blender/louisiana_film.py --stills /tmp/f92 --res 960x540 --samples 12           # one frame a shot
     blender -b -P tools/blender/louisiana_film.py -- --out DIR --res 1920x1080 --samples 64 --gpu    # every frame
-    python3 tools/blender/flight16_finish.py DIR flight92.mp4 --no-denoise --contrast 1.18 --saturation 1.1
+    python3 tools/blender/flight16_finish.py DIR flight92.mp4 --no-denoise --even --lift 1.25 --contrast 1.15 --saturation 1.2
 """
 from __future__ import annotations
 
