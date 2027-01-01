@@ -133,6 +133,8 @@ _up = smooth([(CLIMB, 1057.4), (30, 1620), (40, 2950), (60, 7200), (100, 26000),
 _out = smooth([(140, 60.0), (200, 170.0), (300, 420.0), (400, 800.0), (488, 1300.0)])
 _back = smooth([(140, 60.0), (168, 91.0), (200, 108.0), (230, 98.0), (260, 74.0), (298, 42.0), (326, 19.0), (345, 6.5), (366, 0.35), (380, 0.0), (386, 0.0)])
 _fall = smooth([(140, 56000), (190, 88000), (230, 98000), (260, 92000), (298, 61100), (312, 49800), (326, 37400), (340, 22000), (366, 2300)])
+# Low down the way over the ground follows the height, so the line has no corner where the landing burn slows the fall.
+_slant = smooth([(55, 0), (100, 0.5), (300, 20), (650, 90), (1050, 205), (2700, 700), (5900, 1700), (9800, 3050), (17709, 6500)])
 AZIMUTH = {"southeast": 136.0, "south": 189.0}
 
 
@@ -149,10 +151,9 @@ def climb(t, height):
 
 def home(t, height):
     """The same for the booster on its way back, down to `height` from its landing burn on."""
-    if t >= 366.0:
-        return 1000.0 * _back(t), height(t)
     k = min(1.0, max(0.0, (t - 340.0) / 26.0))
-    return 1000.0 * _back(t), _fall(t) + (height(366.0) - 2300.0) * k * k
+    z = height(t) if t >= 366.0 else _fall(t) + (height(366.0) - 2300.0) * k * k
+    return (1000.0 * _back(t) if t < 345.0 else _slant(z)), z
 
 
 def mat_line(name, rgb, strength=1.6):

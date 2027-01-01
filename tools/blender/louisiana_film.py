@@ -56,7 +56,7 @@ SHOTS = [
     ("fleet_pair", 0.0, 9.0, -0.45, 50000.0, "One lifts off as another lands"),
     ("fleet_ship", 0.0, 10.0, -0.45, 50000.0, "A ship comes home as the next one leaves"),
     ("fleet_row", 0.0, 8.0, -0.25, 50000.0, "Pad after pad"),
-    ("fleet_gulf", 0.0, 9.0, -0.20, 50000.0, "Launches and landings together"),
+    ("fleet_gulf", 0.0, 9.0, -0.45, 50000.0, "Launches and landings together"),
     ("fleet_air", 0.0, 10.0, -0.20, 120000.0, "Up over the Gulf, and back to the tower"),
     ("fleet_routes", 0.0, 10.0, 0.0, 0.0, "Up over the Gulf, and back to the tower"),
 ]
@@ -387,7 +387,7 @@ def shot_catch():
     def pose(t):
         z = catch_z(t)
         stack.root.location = (0.0, 0.0, z)
-        stack.show(f.booster_key(t), None, 1.0)
+        stack.show(f.booster_key(t), None, dying(f.booster_key, t))
         for o in ship:
             o.hide_render = True
         pad.pose(0.6 * (1.0 - ease(f.arm_closure(t, f.T_CATCH))), 1.0)
@@ -427,12 +427,28 @@ class Flyer:
             c.matrix_local = base @ o.matrix_world
             bpy.context.collection.objects.link(c)
             if o.name in plumes:
+                if c.type == "LIGHT":
+                    c.data = c.data.copy()
+                c["full"] = c.data.energy if c.type == "LIGHT" else c.scale.z
                 self.plumes[plumes[o.name]].append(c)
 
-    def show(self, key):
+    def show(self, key, grow=1.0):
+        """Light one set of plumes, at `grow` of its length."""
         for k, objs in self.plumes.items():
             for o in objs:
                 o.hide_render = k != key
+                if o.type == "LIGHT":
+                    o.data.energy = o["full"] * grow
+                else:
+                    o.scale.z = o["full"] * max(0.03, grow)
+
+
+def dying(key, t, last=0.7):
+    """How much of its length a landing flame still has: it shrinks away over its last moments instead of cutting out."""
+    for i in range(1, 15):
+        if key(t + last * i / 14) is None:
+            return (i - 1) / 14
+    return 1.0
 
 
 def ship_z(t):
@@ -441,14 +457,13 @@ def ship_z(t):
     return rest + f.glide(f.RETURN_ABOVE, t) + f.settle(t, f.T_SHIP_CATCH)
 
 
-def route(xy, way, kind, until=None):
+def route(xy, way, kind):
     """World points of a path from a pad: "up" to orbit, or "back" for the booster from staging on."""
     dx, dy = v4.heading(way)
+    ts = route_times(kind)
     if kind == "up":
-        ts = [0.5 * i for i in range(60)] + [30.0 + 2.0 * i for i in range(int(((until or 420.0) - 30.0) / 2.0) + 1)]
         at = [v4.climb(t, lambda t: f.REST_Z + f.liftoff_height(t)) for t in ts]
     else:
-        ts = [140.0 + 2.0 * i for i in range(113)] + [366.0 + 0.5 * i for i in range(41)]
         at = [v4.home(t, fall_z) for t in ts]
     return [(xy[0] + dx * d, xy[1] + dy * d, z) for d, z in at]
 
@@ -518,7 +533,8 @@ class Fleet:
             pad.raise_arms(z + f.FIN_LOW - 0.8 - la.ARM_TOP)
         for j in self.jobs:
             t = j["t0"] + s
-            j["fly"].show(f.ship_key(t) if j["ship"] else f.booster_key(t))
+            key = f.ship_key if j["ship"] else f.booster_key
+            j["fly"].show(key(t), 1.0 if j["launch"] else dying(key, t))
             if j["launch"]:
                 h = f.liftoff_height(t)
                 out, _ = v4.climb(t, f.liftoff_height)
@@ -544,7 +560,15 @@ class Fleet:
         cam = bpy.context.scene.camera
         for j in self.jobs:
             if "line" in j:
-                j["line"].view(cam.location, cam.data.lens, pixels)
+                j["line"].view(cam.location, cam.data.lens, pixels, 1.0 if j["launch"] else self._flown(j))
+
+    @staticmethod
+    def _flown(j):
+        """How much of a returning booster's line to draw: what it has flown, down to the top of its hull."""
+        top, zs = j["fly"].root.location.z + f.BOOSTER_H - 1.0, [p[2] for p in j["line"].pts]
+        high = zs.index(max(zs))
+        i = next((i for i in range(high, len(zs)) if zs[i] < top), len(zs) - 1)
+        return (i - 1 + (zs[i - 1] - top) / (zs[i - 1] - zs[i])) / (len(zs) - 1)
 
 
 def shot_fleet_pair():
@@ -640,7 +664,7 @@ def shot_fleet_routes():
 
 def route_times(kind):
     return ([0.5 * i for i in range(60)] + [30.0 + 2.0 * i for i in range(196)]) if kind == "up" else (
-        [140.0 + 2.0 * i for i in range(113)] + [366.0 + 0.5 * i for i in range(41)])
+        [140.0 + 2.0 * i for i in range(100)] + [340.0 + 0.5 * i for i in range(93)])
 
 
 # --- Satellites -------------------------------------------------------------------------------------------------------------
