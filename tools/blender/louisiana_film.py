@@ -383,11 +383,15 @@ def shot_catch():
     stack = f.Stack(booster_len=60.0)
     f.scorched(stack)
     ship = [stack.ship_root] + list(stack.ship_root.children_recursive)
+    lamps = [(o, o.data.energy) for objs in stack.booster_sets.values() for o in objs if o.type == "LIGHT"]
 
     def pose(t):
         z = catch_z(t)
         stack.root.location = (0.0, 0.0, z)
-        stack.show(f.booster_key(t), None, dying(f.booster_key, t))
+        left = dying(f.booster_key, t)
+        stack.show(f.booster_key(t), None, left)
+        for o, full in lamps:                                          # its light on the tower dies away with the flame
+            o.data.energy = full * left
         for o in ship:
             o.hide_render = True
         pad.pose(0.6 * (1.0 - ease(f.arm_closure(t, f.T_CATCH))), 1.0)
